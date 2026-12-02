@@ -243,6 +243,9 @@ function renderJobsTable(jobs) {
   if (searchVal) {
     filtered = filtered.filter(j =>
       (j.fileRefNumber || '').toLowerCase().includes(searchVal) ||
+      (j.declaration?.decNumber || '').toLowerCase().includes(searchVal) ||
+      (j.declaration?.regNumber || '').toLowerCase().includes(searchVal) ||
+      (j.containerOpeningNo || '').toLowerCase().includes(searchVal) ||
       (j.consignee?.name || '').toLowerCase().includes(searchVal) ||
       (j.customerName || '').toLowerCase().includes(searchVal) ||
       (j.blNumber || '').toLowerCase().includes(searchVal) ||
@@ -310,11 +313,17 @@ function renderJobsTable(jobs) {
     const ctrBadge = ctrCount > 1
       ? `<span class="ml-1 inline-block text-[10px] font-bold bg-sky-100 text-sky-800 px-1.5 py-0.5 rounded">${ctrCount}×Ctr</span>`
       : '';
+    const decNo = job.declaration?.decNumber || 'Pending Dec';
+    const decBadgeClass = decNo && decNo !== 'Pending Dec' ? 'bg-emerald-50 text-emerald-800 border-emerald-200' : 'bg-slate-100 text-slate-500 border-slate-200';
+    const openingLine = job.containerOpeningNo
+      ? `<div class="text-[10px] font-mono text-amber-700 font-semibold">Open #: ${job.containerOpeningNo}</div>`
+      : '';
 
     tr.innerHTML = `
       <td class="text-center font-bold text-slate-400 text-xs">${startIndex + index + 1}</td>
       <td>
-        <span class="font-extrabold text-sky-800 text-xs tracking-tight">${job.fileRefNumber}</span>
+        <div class="font-extrabold text-sky-800 text-xs tracking-tight">${job.fileRefNumber}</div>
+        <div class="mt-0.5"><span class="inline-block text-[10px] font-mono font-bold px-1.5 py-0.5 rounded border ${decBadgeClass}">Dec: ${decNo}</span></div>
       </td>
       <td>
         <div class="font-bold text-slate-900 text-xs">${job.consignee?.name || 'N/A'}</div>
@@ -329,6 +338,7 @@ function renderJobsTable(jobs) {
       <td>
         <div class="text-xs font-semibold text-slate-800 flex items-center">${job.containerNumber}${ctrBadge}</div>
         <div class="text-[10px] text-slate-400">${job.containerType || ''}</div>
+        ${openingLine}
       </td>
       <td><span class="text-xs text-slate-600">${(job.assignedStaff || '').split(' ')[0]}</span></td>
       <td>${statusBadge}</td>
@@ -475,12 +485,22 @@ function renderCockpitDeposits(deposits) {
          <div class="text-[10px] text-slate-500">Date: ${dep.returnDate || ''}</div>`
       : `<span class="text-[11px] text-slate-400 italic">Held in Vault</span>`;
 
+    const depAttachBtn = dep.attachment?.dataUrl
+      ? `<button onclick="openViewAttachmentModal('deposit', '${dep.id}')" class="mt-1 inline-flex items-center gap-1 text-[10px] font-bold text-sky-700 bg-sky-50 hover:bg-sky-100 border border-sky-200 px-2 py-0.5 rounded transition">
+           <i data-lucide="image" class="w-3 h-3"></i>
+           <span>View Receipt</span>
+         </button>`
+      : '';
+
     tr.innerHTML = `
       <td class="font-semibold text-slate-700 text-xs">${dep.date}</td>
       <td><span class="font-bold text-xs ${dep.category === 'GUARANTEE_CPO' ? 'text-amber-800' : 'text-sky-800'}">${dep.type}</span></td>
       <td><span class="bg-slate-100 text-slate-800 px-2 py-0.5 rounded text-xs font-semibold">${dep.bank}</span></td>
       <td class="font-black text-slate-900 text-xs tabular-nums">${Number(dep.amount).toLocaleString()}.00 ETB</td>
-      <td><span class="text-xs text-slate-600">${dep.purpose || ''}</span></td>
+      <td>
+        <div class="text-xs text-slate-600">${dep.purpose || ''}</div>
+        ${depAttachBtn}
+      </td>
       <td>${statusBadge}</td>
       <td>${returnDetails}</td>
       <td class="text-center">${actionBtn}</td>
@@ -536,6 +556,12 @@ function renderCockpitExpenses(expenses) {
     const ctrBadge = exp.containerRef
       ? `<div class="text-[10px] font-mono text-sky-700">Ctr: ${exp.containerRef}</div>`
       : '';
+    const expAttachBtn = exp.attachment?.dataUrl
+      ? `<button onclick="openViewAttachmentModal('expense', '${exp.id}')" class="mt-1 inline-flex items-center gap-1 text-[10px] font-bold text-sky-700 bg-sky-50 hover:bg-sky-100 border border-sky-200 px-2 py-0.5 rounded transition">
+           <i data-lucide="image" class="w-3 h-3"></i>
+           <span>View Receipt</span>
+         </button>`
+      : '';
 
     tr.innerHTML = `
       <td class="font-semibold text-slate-700 text-xs">${exp.date}</td>
@@ -549,7 +575,10 @@ function renderCockpitExpenses(expenses) {
         ${currencyBadge}
       </td>
       <td><span class="text-xs text-slate-600 font-medium">${exp.paidTo || ''}</span></td>
-      <td><span class="font-mono text-[11px] text-slate-500">${exp.receiptNo || '-'}</span></td>
+      <td>
+        <div class="font-mono text-[11px] text-slate-500">${exp.receiptNo || '-'}</div>
+        ${expAttachBtn}
+      </td>
     `;
     tbody.appendChild(tr);
   });
@@ -907,8 +936,83 @@ async function confirmReturnCpo() {
 }
 
 // -----------------------------------------------------------------------------
-// 5. ADD DISBURSED EXPENSE
+// 5. ADD DISBURSED EXPENSE & PAYMENT SCREENSHOT ATTACHMENTS
 // -----------------------------------------------------------------------------
+const pendingAttachments = { expense: null, deposit: null };
+
+function compressImageFile(file, maxWidth = 1200, quality = 0.75) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = (ev) => {
+      const img = new Image();
+      img.onload = () => {
+        const scale = img.width > maxWidth ? maxWidth / img.width : 1;
+        const canvas = document.createElement('canvas');
+        canvas.width = Math.round(img.width * scale);
+        canvas.height = Math.round(img.height * scale);
+        const ctx = canvas.getContext('2d');
+        ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+        resolve(canvas.toDataURL('image/jpeg', quality));
+      };
+      img.onerror = () => resolve(ev.target.result);
+      img.src = ev.target.result;
+    };
+    reader.onerror = reject;
+    reader.readAsDataURL(file);
+  });
+}
+
+async function handleAttachmentSelect(event, kind) {
+  const file = event.target.files?.[0];
+  if (!file) return;
+  try {
+    const dataUrl = await compressImageFile(file);
+    pendingAttachments[kind] = { name: file.name, dataUrl };
+    const prevEl = document.getElementById(`${kind}AttachmentPreview`);
+    const thumbEl = document.getElementById(`${kind}AttachmentThumb`);
+    const nameEl = document.getElementById(`${kind}AttachmentName`);
+    if (thumbEl) thumbEl.src = dataUrl;
+    if (nameEl) nameEl.textContent = file.name;
+    if (prevEl) prevEl.classList.remove('hidden');
+  } catch (err) {
+    console.error('Failed to process image:', err);
+    alert('Could not read the selected image.');
+  }
+}
+
+function clearAttachment(kind) {
+  pendingAttachments[kind] = null;
+  const inputEl = document.getElementById(`${kind}AttachmentInput`);
+  const prevEl = document.getElementById(`${kind}AttachmentPreview`);
+  const thumbEl = document.getElementById(`${kind}AttachmentThumb`);
+  if (inputEl) inputEl.value = '';
+  if (thumbEl) thumbEl.src = '';
+  if (prevEl) prevEl.classList.add('hidden');
+}
+
+function openViewAttachmentModal(kind, itemId) {
+  if (!activeCockpitJob) return;
+  const list = kind === 'deposit' ? (activeCockpitJob.deposits || []) : (activeCockpitJob.expenses || []);
+  const item = list.find(x => x.id === itemId);
+  if (!item || !item.attachment?.dataUrl) return;
+
+  const titleEl = document.getElementById('viewAttachmentTitle');
+  const metaEl = document.getElementById('viewAttachmentMeta');
+  const imgEl = document.getElementById('viewAttachmentImg');
+  const dlEl = document.getElementById('viewAttachmentDownload');
+
+  if (titleEl) titleEl.textContent = kind === 'deposit' ? `Deposit / CPO Receipt — ${item.bank}` : `Expense Receipt — ${item.category}`;
+  if (metaEl) metaEl.textContent = `${item.date || ''} • ${Number(item.amount || 0).toLocaleString()} ETB • ${item.description || item.purpose || ''}`;
+  if (imgEl) imgEl.src = item.attachment.dataUrl;
+  if (dlEl) {
+    dlEl.href = item.attachment.dataUrl;
+    dlEl.download = item.attachment.name || `receipt-${itemId}.jpg`;
+  }
+
+  document.getElementById('modalViewAttachment').classList.remove('hidden');
+  refreshIcons();
+}
+
 function openExpenseModal() {
   document.getElementById('expenseAmountInput').value = '';
   if (document.getElementById('expenseOriginalAmountInput')) document.getElementById('expenseOriginalAmountInput').value = '';
@@ -920,6 +1024,7 @@ function openExpenseModal() {
   if (document.getElementById('expenseReceiptInput')) document.getElementById('expenseReceiptInput').value = '';
   document.getElementById('expenseDescriptionInput').value = '';
   document.getElementById('expensePaidToInput').value = '';
+  clearAttachment('expense');
   document.getElementById('modalAddExpense').classList.remove('hidden');
 }
 
@@ -977,11 +1082,13 @@ async function submitNewExpense() {
         amount: Number(amount),
         paidTo,
         containerRef: containerRef || null,
-        receiptNo: receiptNo || undefined
+        receiptNo: receiptNo || undefined,
+        attachment: pendingAttachments.expense
       })
     });
 
     if (res.ok) {
+      clearAttachment('expense');
       closeModal('modalAddExpense');
       alert('✅ Job Expense successfully added! Net balance automatically updated.');
       if (activeCockpitJob) {
@@ -1006,6 +1113,7 @@ function openDepositModal() {
     bankOther.classList.add('hidden');
   }
   document.getElementById('depositBankInput').value = 'Bank of Abyssinia (BOA)';
+  clearAttachment('deposit');
   document.getElementById('modalAddDeposit').classList.remove('hidden');
 }
 
@@ -1035,10 +1143,14 @@ async function submitNewDeposit() {
     const res = await fetch('/api/cpo/deposit', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ jobId, category, type, bank, amount, purpose })
+      body: JSON.stringify({
+        jobId, category, type, bank, amount, purpose,
+        attachment: pendingAttachments.deposit
+      })
     });
 
     if (res.ok) {
+      clearAttachment('deposit');
       closeModal('modalAddDeposit');
       alert('✅ Client Deposit / CPO successfully registered!');
       if (activeCockpitJob) {
@@ -2043,10 +2155,10 @@ function removeExtraContainerRow(btn) {
 
 function resetNewJobForm() {
   const fields = [
-    'njFileRef', 'njConsignee', 'njCustomerName', 'njTin', 'njPhone', 'njAddress', 'njRep',
+    'njFileRef', 'njDecNumber', 'njConsignee', 'njCustomerName', 'njTin', 'njPhone', 'njAddress', 'njRep',
     'njOpeningDate', 'njBl', 'njPermitNo', 'njExporter', 'njExchangeRate',
     'njCargoDesc', 'njPkgQty', 'njGrossWeight', 'njCbm',
-    'njContainer', 'njSeal', 'njArrivalDate', 'njVessel', 'njVoyage', 'njTransportDoct', 'njDepositAmount'
+    'njContainer', 'njContainerOpeningNo', 'njSeal', 'njArrivalDate', 'njVessel', 'njVoyage', 'njTransportDoct', 'njDepositAmount'
   ];
   fields.forEach(id => {
     const el = document.getElementById(id);
@@ -2101,6 +2213,7 @@ async function submitNewJobFromPage() {
   }
 
   const fileRefNumber = (document.getElementById('njFileRef')?.value || '').trim();
+  const decNumber = (document.getElementById('njDecNumber')?.value || '').trim();
   const assignedStaff = document.getElementById('njStaff')?.value || 'Imran (0911525317)';
   const operationPort = document.querySelector('input[name="njPort"]:checked')?.value || 'MOJ';
   const customerName = (document.getElementById('njCustomerName')?.value || '').trim();
@@ -2129,6 +2242,7 @@ async function submitNewJobFromPage() {
   const grossWeightKg = document.getElementById('njGrossWeight')?.value || '';
   const cbm = document.getElementById('njCbm')?.value || '';
   const containerNumber = (document.getElementById('njContainer')?.value || '').trim();
+  const containerOpeningNo = (document.getElementById('njContainerOpeningNo')?.value || '').trim();
   const containerType = document.getElementById('njContainerType')?.value || "1*20' GP";
   const sealNumber = (document.getElementById('njSeal')?.value || '').trim();
   const arrivalDate = document.getElementById('njArrivalDate')?.value || '';
@@ -2176,6 +2290,7 @@ async function submitNewJobFromPage() {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
         fileRefNumber,
+        decNumber: decNumber || undefined,
         officeCode: `DJ/${operationPort}`,
         djAgent,
         consigneeName,
@@ -2187,6 +2302,7 @@ async function submitNewJobFromPage() {
         exporterName,
         blNumber,
         permitNo,
+        containerOpeningNo,
         mark,
         operationPort,
         assignedStaff,

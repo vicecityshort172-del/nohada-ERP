@@ -9,7 +9,7 @@ const PORT = process.env.PORT || 5000;
 const DB_PATH = path.join(__dirname, '../data/db.json');
 
 app.use(cors());
-app.use(express.json());
+app.use(express.json({ limit: '10mb' }));
 
 // PostgreSQL Configuration
 const DATABASE_URL = process.env.DATABASE_URL || "postgresql://postgres:ZBXgLFndIQXgmpJgeEMRzzHDMlhLSvoy@switchback.proxy.rlwy.net:33577/railway";
@@ -300,6 +300,10 @@ app.get('/api/jobs', (req, res) => {
       (j.consignee?.tin || '').toLowerCase().includes(q) ||
       (j.blNumber || '').toLowerCase().includes(q) ||
       (j.permitNo || '').toLowerCase().includes(q) ||
+      (j.containerOpeningNo || '').toLowerCase().includes(q) ||
+      (j.declaration?.decNumber || '').toLowerCase().includes(q) ||
+      (j.declaration?.regNumber || '').toLowerCase().includes(q) ||
+      (j.declaration?.assessmentNo || '').toLowerCase().includes(q) ||
       (j.containerNumber || '').toLowerCase().includes(q) ||
       (j.containers || []).some(c => (c.containerNumber || '').toLowerCase().includes(q))
     );
@@ -366,6 +370,8 @@ app.post('/api/jobs', (req, res) => {
     exporterName,
     blNumber,
     permitNo,
+    containerOpeningNo,
+    decNumber,
     mark,
     containerNumber,
     containerType,
@@ -475,6 +481,7 @@ app.post('/api/jobs', (req, res) => {
     operationPort: resolvedPort,
     blNumber: blNumber,
     permitNo: permitNo || '',
+    containerOpeningNo: containerOpeningNo || '',
     mark: mark || 'CY/TO CY',
     shippingLine: shippingLine || 'CMA CGM',
     vesselName: vesselName || '',
@@ -502,7 +509,7 @@ app.post('/api/jobs', (req, res) => {
     remarks: remarks || '',
     declaration: {
       decRequestDate: openingDate || new Date().toISOString().split('T')[0],
-      decNumber: 'Pending Dec',
+      decNumber: decNumber || 'Pending Dec',
       decDate: null,
       regNumber: null,
       regDate: null,
@@ -762,7 +769,7 @@ app.put('/api/jobs/:id/tax-assessment', (req, res) => {
 // 5. Add Deposit / CPO
 app.post('/api/cpo/deposit', (req, res) => {
   const db = readDB();
-  const { jobId, amount, type, bank, category, purpose, remarks } = req.body;
+  const { jobId, amount, type, bank, category, purpose, remarks, attachment } = req.body;
 
   const job = db.jobs.find(j => j.id === jobId || j.fileRefNumber === jobId);
   if (!job) {
@@ -780,7 +787,8 @@ app.post('/api/cpo/deposit', (req, res) => {
     status: category === 'GUARANTEE_CPO' ? 'HELD' : 'ACTIVE',
     returnedTo: null,
     returnDate: null,
-    remarks: remarks || ''
+    remarks: remarks || '',
+    attachment: attachment || null
   };
 
   if (!job.deposits) job.deposits = [];
@@ -859,10 +867,10 @@ app.get('/api/cpo', (req, res) => {
   res.json(allDeposits);
 });
 
-// 7. Add Disbursed Expense (Supports ETB, USD, DJF with Exchange Rate)
+// 7. Add Disbursed Expense (Supports ETB, USD, DJF with Exchange Rate & Payment Screenshot Attachment)
 app.post('/api/expenses', (req, res) => {
   const db = readDB();
-  const { jobId, category, description, amount, currency, originalAmount, exchangeRate, paidTo, receiptNo, containerRef, date } = req.body;
+  const { jobId, category, description, amount, currency, originalAmount, exchangeRate, paidTo, receiptNo, containerRef, date, attachment } = req.body;
 
   const job = db.jobs.find(j => j.id === jobId || j.fileRefNumber === jobId);
   if (!job) {
@@ -887,7 +895,8 @@ app.post('/api/expenses', (req, res) => {
     amount: computedEtbAmount,
     paidTo: paidTo || 'Driver/Vendor',
     receiptNo: receiptNo || `RCP-${Math.floor(1000 + Math.random() * 9000)}`,
-    containerRef: containerRef || null
+    containerRef: containerRef || null,
+    attachment: attachment || null
   };
 
   if (!job.expenses) job.expenses = [];

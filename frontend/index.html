@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Nohada Trading PLC - Logistics & CPO Settlement ERP</title>
+  <title>Nohada Logistics - Customs Clearing &amp; CPO Settlement ERP</title>
   <!-- Tailwind CSS CDN for high-density modern enterprise utility styling -->
   <script src="https://cdn.tailwindcss.com"></script>
   <!-- Lucide Icons -->
@@ -39,10 +39,10 @@
       <!-- Brand Logo Header -->
       <div class="p-4 flex items-center justify-between border-b border-slate-800/80">
         <div class="flex items-center gap-3">
-          <img src="/assets/logo.png" alt="Nohada Logo" class="w-10 h-10 rounded-xl object-contain shadow-md border border-amber-500/30 bg-slate-900/60 p-0.5">
+          <img src="/assets/logo.png" alt="Nohada Logistics Logo" class="w-10 h-10 rounded-xl object-contain shadow-md border border-amber-500/30 bg-slate-900/60 p-0.5">
           <div class="flex flex-col">
-            <span class="text-white font-extrabold text-sm tracking-wider uppercase">Nohada Trading</span>
-            <span class="text-amber-400 font-bold text-[10px] tracking-wider uppercase">Logistics & ERP</span>
+            <span class="text-white font-extrabold text-sm tracking-wider uppercase">Nohada Logistics</span>
+            <span class="text-amber-400 font-bold text-[10px] tracking-wider uppercase">Trading &amp; Clearing ERP</span>
           </div>
         </div>
         <!-- Close button for mobile -->
@@ -538,8 +538,8 @@
               <input type="text" id="filterTin" placeholder="e.g. 0107735519..." class="w-full mt-1 px-3 py-2 text-xs border border-slate-300 rounded-lg focus:outline-none focus:ring-1 focus:ring-sky-500">
             </div>
             <div>
-              <label class="text-[11px] font-bold text-slate-600 uppercase">B/L, Permit or Container</label>
-              <input type="text" id="filterBl" placeholder="e.g. ZSN0899042, SEKU..." class="w-full mt-1 px-3 py-2 text-xs border border-slate-300 rounded-lg focus:outline-none focus:ring-1 focus:ring-sky-500">
+              <label class="text-[11px] font-bold text-slate-600 uppercase">Dec #, B/L, Permit or Container</label>
+              <input type="text" id="filterBl" placeholder="e.g. 4-006380, ZSN0899, SEKU..." class="w-full mt-1 px-3 py-2 text-xs border border-slate-300 rounded-lg focus:outline-none focus:ring-1 focus:ring-sky-500">
             </div>
             <div>
               <label class="text-[11px] font-bold text-slate-600 uppercase">Dry Port / Customs</label>
@@ -601,7 +601,7 @@
             <!-- Right: Search input -->
             <div class="flex items-center gap-2">
               <span class="text-xs text-slate-500 font-semibold">Search:</span>
-              <input type="text" id="tableQuickSearch" onkeyup="handleQuickSearch(event)" placeholder="Card #, customer, B/L, permit..." class="border border-slate-300 rounded px-3 py-1.5 text-xs focus:outline-none focus:ring-1 focus:ring-sky-500 w-56">
+              <input type="text" id="tableQuickSearch" onkeyup="handleQuickSearch(event)" placeholder="File Ref, Customs Dec #, B/L..." class="border border-slate-300 rounded px-3 py-1.5 text-xs focus:outline-none focus:ring-1 focus:ring-sky-500 w-56">
             </div>
           </div>
 
@@ -611,7 +611,7 @@
               <thead>
                 <tr>
                   <th class="w-12 text-center">NO</th>
-                  <th>FILE REF</th>
+                  <th>FILE REF ↔ CUSTOMS DEC #</th>
                   <th>CONSIGNEE (አስመጪ)</th>
                   <th>BILL OF LADING</th>
                   <th>DJ AGENT / PERMIT</th>
@@ -1352,8 +1352,13 @@
               </div>
               <!-- File Ref -->
               <div>
-                <label class="block text-xs font-semibold text-slate-600 mb-1.5">File Reference No.</label>
-                <input type="text" id="njFileRef" placeholder="e.g. ABM00246/26 (auto)" class="w-full border border-slate-300 rounded-lg px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-sky-400 focus:border-sky-400 placeholder-slate-400">
+                <label class="block text-xs font-semibold text-slate-600 mb-1.5">Company File Ref No.</label>
+                <input type="text" id="njFileRef" placeholder="e.g. ABM00246/26 (auto)" class="w-full border border-slate-300 rounded-lg px-3 py-2.5 text-sm font-mono focus:outline-none focus:ring-2 focus:ring-sky-400 focus:border-sky-400 placeholder-slate-400">
+              </div>
+              <!-- Customs Declaration No (Cross-reference) -->
+              <div>
+                <label class="block text-xs font-semibold text-slate-600 mb-1.5">Customs Declaration No. (የጉምሩክ ቁጥር)</label>
+                <input type="text" id="njDecNumber" placeholder="e.g. 4-006380 (if issued)" class="w-full border border-slate-300 rounded-lg px-3 py-2.5 text-sm font-mono focus:outline-none focus:ring-2 focus:ring-sky-400 focus:border-sky-400 placeholder-slate-400">
               </div>
               <!-- TIN -->
               <div>
@@ -1513,6 +1518,11 @@
               <div>
                 <label class="block text-xs font-semibold text-slate-600 mb-1.5">Container #1 Number *</label>
                 <input type="text" id="njContainer" placeholder="e.g. SEKU5492437" class="w-full border border-slate-300 rounded-lg px-3 py-2.5 text-sm font-mono focus:outline-none focus:ring-2 focus:ring-sky-400 placeholder-slate-400 placeholder:font-normal">
+              </div>
+              <!-- Container Opening / Release Number -->
+              <div>
+                <label class="block text-xs font-semibold text-slate-600 mb-1.5">Container Opening No. (መከፈቻ ቁጥር)</label>
+                <input type="text" id="njContainerOpeningNo" placeholder="e.g. OPN-2026-0412" class="w-full border border-slate-300 rounded-lg px-3 py-2.5 text-sm font-mono focus:outline-none focus:ring-2 focus:ring-sky-400 placeholder-slate-400 placeholder:font-normal">
               </div>
               <!-- Container Type -->
               <div>
@@ -1868,6 +1878,19 @@
             <input type="text" id="expenseReceiptInput" placeholder="e.g. Q15-1042" class="w-full border border-slate-300 rounded px-2.5 py-2 font-mono">
           </div>
         </div>
+
+        <div class="bg-slate-50 border border-dashed border-slate-300 rounded-lg p-2.5">
+          <label class="font-bold text-slate-700 block mb-1 flex items-center gap-1.5">
+            <i data-lucide="image" class="w-3.5 h-3.5 text-sky-600"></i>
+            <span>Attach Payment Screenshot / Receipt (Optional)</span>
+          </label>
+          <input type="file" id="expenseAttachmentInput" accept="image/*" onchange="handleAttachmentSelect(event, 'expense')" class="w-full text-[11px] text-slate-600 file:mr-2 file:py-1 file:px-2.5 file:rounded file:border-0 file:text-[11px] file:font-bold file:bg-sky-50 file:text-sky-700 hover:file:bg-sky-100">
+          <div id="expenseAttachmentPreview" class="hidden mt-2 flex items-center gap-2">
+            <img id="expenseAttachmentThumb" src="" alt="Preview" class="w-12 h-12 object-cover rounded border border-slate-300">
+            <span id="expenseAttachmentName" class="text-[11px] text-emerald-700 font-semibold truncate flex-1"></span>
+            <button type="button" onclick="clearAttachment('expense')" class="text-[11px] text-rose-600 font-bold hover:underline">Remove</button>
+          </div>
+        </div>
       </div>
 
       <div class="flex items-center justify-end gap-2 pt-2 border-t border-slate-100">
@@ -1934,6 +1957,19 @@
         <div>
           <label class="font-bold text-slate-700 block mb-1">Purpose / Remarks</label>
           <input type="text" id="depositPurposeInput" placeholder="e.g. 1x20' Container Guarantee..." class="w-full border border-slate-300 rounded px-3 py-2">
+        </div>
+
+        <div class="bg-slate-50 border border-dashed border-slate-300 rounded-lg p-2.5">
+          <label class="font-bold text-slate-700 block mb-1 flex items-center gap-1.5">
+            <i data-lucide="image" class="w-3.5 h-3.5 text-sky-600"></i>
+            <span>Attach CPO / Transfer Screenshot (Optional)</span>
+          </label>
+          <input type="file" id="depositAttachmentInput" accept="image/*" onchange="handleAttachmentSelect(event, 'deposit')" class="w-full text-[11px] text-slate-600 file:mr-2 file:py-1 file:px-2.5 file:rounded file:border-0 file:text-[11px] file:font-bold file:bg-sky-50 file:text-sky-700 hover:file:bg-sky-100">
+          <div id="depositAttachmentPreview" class="hidden mt-2 flex items-center gap-2">
+            <img id="depositAttachmentThumb" src="" alt="Preview" class="w-12 h-12 object-cover rounded border border-slate-300">
+            <span id="depositAttachmentName" class="text-[11px] text-emerald-700 font-semibold truncate flex-1"></span>
+            <button type="button" onclick="clearAttachment('deposit')" class="text-[11px] text-rose-600 font-bold hover:underline">Remove</button>
+          </div>
         </div>
       </div>
 
@@ -2289,6 +2325,38 @@
             Save Assessment
           </button>
         </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ========================================================================= -->
+  <!-- MODAL: VIEW PAYMENT SCREENSHOT / RECEIPT ATTACHMENT -->
+  <!-- ========================================================================= -->
+  <div id="modalViewAttachment" class="modal-overlay hidden">
+    <div class="bg-white rounded-xl shadow-2xl max-w-2xl w-full p-5 space-y-4 max-h-[92vh] flex flex-col">
+      <div class="flex items-center justify-between border-b border-slate-100 pb-3">
+        <div class="flex items-center gap-2">
+          <i data-lucide="image" class="w-5 h-5 text-sky-600"></i>
+          <div>
+            <h3 class="font-bold text-sm text-slate-900" id="viewAttachmentTitle">Payment Receipt / Screenshot</h3>
+            <p class="text-[11px] text-slate-500" id="viewAttachmentMeta"></p>
+          </div>
+        </div>
+        <button onclick="closeModal('modalViewAttachment')" class="text-slate-400 hover:text-slate-600">
+          <i data-lucide="x" class="w-4 h-4"></i>
+        </button>
+      </div>
+
+      <div class="flex-1 overflow-auto bg-slate-900/5 rounded-lg p-2 flex items-center justify-center min-h-[260px]">
+        <img id="viewAttachmentImg" src="" alt="Payment Receipt" class="max-w-full max-h-[65vh] object-contain rounded shadow-sm">
+      </div>
+
+      <div class="flex items-center justify-end gap-2 pt-2 border-t border-slate-100">
+        <a id="viewAttachmentDownload" href="#" download="receipt.jpg" class="px-4 py-2 text-xs font-bold bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg inline-flex items-center gap-1.5">
+          <i data-lucide="download" class="w-3.5 h-3.5"></i>
+          <span>Download Image</span>
+        </a>
+        <button onclick="closeModal('modalViewAttachment')" class="px-4 py-2 text-xs font-bold text-slate-600 hover:bg-slate-100 rounded-lg border border-slate-200">Close</button>
       </div>
     </div>
   </div>
