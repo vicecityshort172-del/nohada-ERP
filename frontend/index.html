@@ -1081,11 +1081,14 @@
             <div class="border-b border-slate-200 pb-3 mb-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
               <div>
                 <h3 class="text-sm font-bold text-slate-900">Ethiopian Customs Assessment Notice Details</h3>
-                <span class="text-xs text-slate-500">
-                  Declaration No: <strong id="assessmentDecNo" class="text-slate-800">4-25530/2026</strong> | 
-                  Receipt: <strong id="assessmentReceiptNo" class="text-slate-800">MOJ00-R-59983</strong> | 
-                  Mode: <strong id="assessmentMode" class="text-slate-800">CASH</strong>
-                </span>
+                <div class="text-xs text-slate-500 flex flex-wrap gap-x-3 gap-y-1 mt-0.5">
+                  <span>Declaration: <strong id="assessmentDecNo" class="text-slate-800">4-25530/2026</strong></span>
+                  <span>Reg: <strong id="assessmentRegNo" class="text-slate-800">—</strong></span>
+                  <span>Assessment: <strong id="assessmentNoticeNo" class="text-slate-800">—</strong></span>
+                  <span>Receipt: <strong id="assessmentReceiptNo" class="text-slate-800">MOJ00-R-59983</strong></span>
+                  <span>Rate: <strong id="assessmentExRate" class="text-slate-800">—</strong></span>
+                  <span>Mode: <strong id="assessmentMode" class="text-slate-800">CASH</strong></span>
+                </div>
               </div>
               <div class="flex items-center gap-2">
                 <button onclick="importFromTaxEstimatorToCockpit()" class="bg-purple-600 hover:bg-purple-700 text-white text-xs font-bold px-3 py-1.5 rounded-lg flex items-center gap-1 shadow-xs transition" title="Copy calculated values from Customs Tax Estimator (TAX.xlsx)">
@@ -1181,7 +1184,7 @@
         <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-200 pb-4">
           <div>
             <h2 class="text-xl font-extrabold text-slate-900">Customs Duty & Tax Estimator (TAX.xlsx)</h2>
-            <p class="text-xs text-slate-500">Automated DPV, Duty, Excise, Surtax, VAT & Withholding Calculation</p>
+            <p class="text-xs text-slate-500">Automated DPV, Duty (01), Excise (03), Surtax (05), Social Welfare (12), VAT (04) & WHT (15)</p>
           </div>
           <div class="flex items-center gap-2">
             <button onclick="openAddCargoModal()" class="bg-emerald-600 hover:bg-emerald-700 text-white px-3.5 py-2 rounded-lg text-xs font-bold flex items-center gap-1.5 shadow-xs transition">
@@ -1199,20 +1202,20 @@
         <div class="bg-white border border-slate-200 rounded-xl p-4 shadow-xs flex flex-wrap items-center justify-between gap-4">
           <div class="flex items-center gap-3">
             <label class="text-xs font-bold text-slate-700 uppercase">Exchange Rate (USD to ETB):</label>
-            <input type="number" id="taxExchangeRate" value="125.50" step="0.01" class="border border-slate-300 rounded px-3 py-1.5 text-xs font-bold w-28 focus:outline-none focus:ring-1 focus:ring-sky-500">
+            <input type="number" id="taxExchangeRate" value="125.50" step="0.0001" class="border border-slate-300 rounded px-3 py-1.5 text-xs font-bold w-32 focus:outline-none focus:ring-1 focus:ring-sky-500">
           </div>
           <div class="text-xs text-slate-500">
-            Formula: <code>DPV = (FOB * Rate) + Freight + Insurance + Other</code>
+            Formula: <code>DPV = (FOB * Rate) + Freight + Insurance + Other</code> | VAT Base includes Duty, Excise, Surtax &amp; Social Welfare
           </div>
         </div>
 
-        <!-- Tax Spreadsheet Table (Exact match with Image 4 TAX.xlsx) -->
+        <!-- Tax Spreadsheet Table (Exact match with Image 4 TAX.xlsx + eCMS Code 12) -->
         <div class="bg-white border border-slate-200 rounded-xl shadow-xs overflow-hidden">
           <div class="overflow-x-auto">
             <table class="custom-table text-xs">
               <thead>
                 <tr>
-                  <th>GOODS DESCRIPTION</th>
+                  <th>HS CODE &amp; DESCRIPTION</th>
                   <th class="text-right">QNTY</th>
                   <th class="text-right">INVO (USD)</th>
                   <th class="text-right">FOB (USD)</th>
@@ -1220,28 +1223,30 @@
                   <th class="text-right">INS (ETB)</th>
                   <th class="text-right">OTHER (ETB)</th>
                   <th class="text-right bg-sky-50">DPV (ETB)</th>
-                  <th class="text-right">DUTY</th>
-                  <th class="text-right">EXCISE</th>
-                  <th class="text-right">SURTAX</th>
-                  <th class="text-right">VAT (15%)</th>
-                  <th class="text-right">WHT (3%)</th>
+                  <th class="text-right">DUTY (01)</th>
+                  <th class="text-right">EXCISE (03)</th>
+                  <th class="text-right">SURTAX (05)</th>
+                  <th class="text-right">SOCIAL (12)</th>
+                  <th class="text-right">VAT (04)</th>
+                  <th class="text-right">WHT (15)</th>
                   <th class="text-right bg-amber-50 font-bold">TOTAL TAX (ETB)</th>
                   <th class="text-center w-10">ACTION</th>
                 </tr>
               </thead>
               <tbody id="taxTableBody">
-                <!-- Injected via JS with the exact 5 items from Image 4 -->
+                <!-- Injected via JS -->
               </tbody>
               <tfoot class="bg-amber-100/60 font-black border-t-2 border-amber-300">
                 <tr>
                   <td colspan="7" class="text-right uppercase tracking-wider">GRAND TOTAL ESTIMATED TAX:</td>
-                  <td class="text-right font-black" id="taxGrandDpv">12,592,658.24</td>
-                  <td class="text-right" id="taxGrandDuty">4,407,430.38</td>
-                  <td class="text-right" id="taxGrandExcise">850,004.43</td>
-                  <td class="text-right" id="taxGrandSurtax">1,785,093.05</td>
-                  <td class="text-right" id="taxGrandVat">2,546,625.35</td>
-                  <td class="text-right" id="taxGrandWht">377,779.74</td>
-                  <td class="text-right text-sm font-black text-amber-900" id="taxGrandTotal">10,375,563.35 ETB</td>
+                  <td class="text-right font-black" id="taxGrandDpv">0.00</td>
+                  <td class="text-right" id="taxGrandDuty">0.00</td>
+                  <td class="text-right" id="taxGrandExcise">0.00</td>
+                  <td class="text-right" id="taxGrandSurtax">0.00</td>
+                  <td class="text-right" id="taxGrandSocial">0.00</td>
+                  <td class="text-right" id="taxGrandVat">0.00</td>
+                  <td class="text-right" id="taxGrandWht">0.00</td>
+                  <td class="text-right text-sm font-black text-amber-900" id="taxGrandTotal">0.00 ETB</td>
                   <td></td>
                 </tr>
               </tfoot>
@@ -1615,9 +1620,15 @@
       </div>
 
       <div class="space-y-3 text-xs">
-        <div>
-          <label class="font-bold text-slate-700 block mb-1">Cargo / Goods Description *</label>
-          <input type="text" id="cargoDescInput" placeholder="e.g. TEXTILE FABRIC, INDUSTRIAL PUMP..." class="w-full border border-slate-300 rounded px-3 py-2 uppercase font-bold text-slate-900">
+        <div class="grid grid-cols-3 gap-2">
+          <div>
+            <label class="font-bold text-slate-700 block mb-1">HS Code</label>
+            <input type="text" id="cargoHsCodeInput" placeholder="e.g. 62031900" class="w-full border border-slate-300 rounded px-3 py-2 font-mono text-slate-900">
+          </div>
+          <div class="col-span-2">
+            <label class="font-bold text-slate-700 block mb-1">Cargo / Goods Description *</label>
+            <input type="text" id="cargoDescInput" placeholder="e.g. READY MADE, BABY SHOES..." class="w-full border border-slate-300 rounded px-3 py-2 uppercase font-bold text-slate-900">
+          </div>
         </div>
 
         <div class="grid grid-cols-2 gap-3">
@@ -1643,6 +1654,25 @@
           <div>
             <label class="font-bold text-slate-700 block mb-1 text-[11px]">Other (ETB)</label>
             <input type="number" id="cargoOtherInput" value="15000" class="w-full border border-slate-300 rounded px-2 py-1.5">
+          </div>
+        </div>
+
+        <div class="grid grid-cols-4 gap-2 pt-1 border-t border-slate-100">
+          <div>
+            <label class="font-bold text-slate-700 block mb-1 text-[11px]">Duty %</label>
+            <input type="number" id="cargoDutyRateInput" value="35" step="0.1" class="w-full border border-slate-300 rounded px-2 py-1.5 font-semibold">
+          </div>
+          <div>
+            <label class="font-bold text-slate-700 block mb-1 text-[11px]">Excise %</label>
+            <input type="number" id="cargoExciseRateInput" value="5" step="0.1" class="w-full border border-slate-300 rounded px-2 py-1.5">
+          </div>
+          <div>
+            <label class="font-bold text-slate-700 block mb-1 text-[11px]">Surtax %</label>
+            <input type="number" id="cargoSurtaxRateInput" value="10" step="0.1" class="w-full border border-slate-300 rounded px-2 py-1.5">
+          </div>
+          <div>
+            <label class="font-bold text-slate-700 block mb-1 text-[11px]">Social %</label>
+            <input type="number" id="cargoSocialRateInput" value="3" step="0.1" class="w-full border border-slate-300 rounded px-2 py-1.5">
           </div>
         </div>
       </div>
@@ -2092,11 +2122,26 @@
         <div class="grid grid-cols-2 gap-3">
           <div>
             <label class="font-bold text-slate-700 block mb-1">Declaration No. *</label>
-            <input type="text" id="editDecNumber" placeholder="e.g. 4-25530/2026" class="w-full border border-slate-300 rounded px-3 py-2 font-mono font-bold text-slate-800">
+            <input type="text" id="editDecNumber" placeholder="e.g. 4-006380" class="w-full border border-slate-300 rounded px-3 py-2 font-mono font-bold text-slate-800">
           </div>
           <div>
             <label class="font-bold text-slate-700 block mb-1">Receipt No.</label>
-            <input type="text" id="editReceiptNo" placeholder="e.g. MOJ00-R-59983" class="w-full border border-slate-300 rounded px-3 py-2 font-mono text-slate-800">
+            <input type="text" id="editReceiptNo" placeholder="e.g. R-025378" class="w-full border border-slate-300 rounded px-3 py-2 font-mono text-slate-800">
+          </div>
+        </div>
+
+        <div class="grid grid-cols-3 gap-2">
+          <div>
+            <label class="font-bold text-slate-700 block mb-1">Registration No.</label>
+            <input type="text" id="editRegNumber" placeholder="e.g. 4-006380" class="w-full border border-slate-300 rounded px-2.5 py-2 font-mono text-slate-800">
+          </div>
+          <div>
+            <label class="font-bold text-slate-700 block mb-1">Assessment No.</label>
+            <input type="text" id="editAssessmentNo" placeholder="e.g. A-010329" class="w-full border border-slate-300 rounded px-2.5 py-2 font-mono text-slate-800">
+          </div>
+          <div>
+            <label class="font-bold text-slate-700 block mb-1">Exchange Rate</label>
+            <input type="number" step="0.0001" id="editExRate" placeholder="161.8102" class="w-full border border-slate-300 rounded px-2.5 py-2 text-slate-800">
           </div>
         </div>
 

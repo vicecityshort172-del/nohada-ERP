@@ -686,8 +686,17 @@ function renderCockpitTaxAssessment(job) {
   const decEl = document.getElementById('assessmentDecNo');
   if (decEl) decEl.textContent = dec.decNumber || 'Pending Dec';
 
+  const regEl = document.getElementById('assessmentRegNo');
+  if (regEl) regEl.textContent = dec.regNumber || dec.decNumber || '—';
+
+  const noticeEl = document.getElementById('assessmentNoticeNo');
+  if (noticeEl) noticeEl.textContent = dec.assessmentNo || '—';
+
   const rcpEl = document.getElementById('assessmentReceiptNo');
-  if (rcpEl) rcpEl.textContent = tax.receiptNo || 'Pending';
+  if (rcpEl) rcpEl.textContent = tax.receiptNo || dec.receiptNo || 'Pending';
+
+  const rateEl = document.getElementById('assessmentExRate');
+  if (rateEl) rateEl.textContent = job.exchangeRate ? `${job.exchangeRate} ETB/USD` : '—';
 
   const modeEl = document.getElementById('assessmentMode');
   if (modeEl) modeEl.textContent = tax.mode || 'CASH';
@@ -727,7 +736,10 @@ function openEditAssessmentModal() {
   const tax = dec.taxBreakdown || {};
 
   document.getElementById('editDecNumber').value = dec.decNumber || '4-25530/2026';
-  document.getElementById('editReceiptNo').value = tax.receiptNo || 'MOJ00-R-59983';
+  document.getElementById('editReceiptNo').value = tax.receiptNo || dec.receiptNo || 'MOJ00-R-59983';
+  if (document.getElementById('editRegNumber')) document.getElementById('editRegNumber').value = dec.regNumber || '';
+  if (document.getElementById('editAssessmentNo')) document.getElementById('editAssessmentNo').value = dec.assessmentNo || '';
+  if (document.getElementById('editExRate')) document.getElementById('editExRate').value = activeCockpitJob.exchangeRate || '';
   document.getElementById('editPaymentMode').value = tax.mode || 'CASH';
   document.getElementById('editDuty').value = tax.importDuty || (activeCockpitJob.id === 'ABM00240-26' ? 114552.90 : 0);
   document.getElementById('editExcise').value = tax.exciseTax || (activeCockpitJob.id === 'ABM00240-26' ? 20987.75 : 0);
@@ -755,6 +767,9 @@ async function submitAssessmentUpdate() {
   if (!activeCockpitJob) return;
   const decNumber = document.getElementById('editDecNumber').value.trim();
   const receiptNo = document.getElementById('editReceiptNo').value.trim();
+  const regNumber = document.getElementById('editRegNumber')?.value.trim() || '';
+  const assessmentNo = document.getElementById('editAssessmentNo')?.value.trim() || '';
+  const exchangeRate = document.getElementById('editExRate')?.value || '';
   const mode = document.getElementById('editPaymentMode').value;
   const duty = Number(document.getElementById('editDuty').value) || 0;
   const excise = Number(document.getElementById('editExcise').value) || 0;
@@ -768,11 +783,16 @@ async function submitAssessmentUpdate() {
     const res = await fetch(`/api/jobs/${activeCockpitJob.id}/tax-assessment`, {
       method: 'PUT',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ decNumber, receiptNo, mode, duty, excise, surtax, socialWelfare, vat, withholding, totalTaxPaid })
+      body: JSON.stringify({
+        decNumber, receiptNo, regNumber, assessmentNo,
+        exchangeRate: exchangeRate ? Number(exchangeRate) : undefined,
+        mode, duty, excise, surtax, socialWelfare, vat, withholding, totalTaxPaid
+      })
     });
     if (res.ok) {
       const data = await res.json();
       activeCockpitJob.declaration = data.declaration;
+      if (exchangeRate) activeCockpitJob.exchangeRate = Number(exchangeRate);
       closeModal('modalEditAssessment');
       renderCockpitTaxAssessment(activeCockpitJob);
       renderCockpitStepper(activeCockpitJob);
@@ -792,9 +812,11 @@ async function importFromTaxEstimatorToCockpit() {
   const duty = Number((document.getElementById('taxGrandDuty')?.textContent || '0').replace(/,/g, '')) || 0;
   const excise = Number((document.getElementById('taxGrandExcise')?.textContent || '0').replace(/,/g, '')) || 0;
   const surtax = Number((document.getElementById('taxGrandSurtax')?.textContent || '0').replace(/,/g, '')) || 0;
+  const socialWelfare = Number((document.getElementById('taxGrandSocial')?.textContent || '0').replace(/,/g, '')) || 0;
   const vat = Number((document.getElementById('taxGrandVat')?.textContent || '0').replace(/,/g, '')) || 0;
   const withholding = Number((document.getElementById('taxGrandWht')?.textContent || '0').replace(/,/g, '')) || 0;
-  const totalTaxPaid = duty + excise + surtax + vat + withholding;
+  const exchangeRate = Number(document.getElementById('taxExchangeRate')?.value) || undefined;
+  const totalTaxPaid = duty + excise + surtax + socialWelfare + vat + withholding;
 
   try {
     const res = await fetch(`/api/jobs/${activeCockpitJob.id}/tax-assessment`, {
@@ -804,12 +826,14 @@ async function importFromTaxEstimatorToCockpit() {
         decNumber: activeCockpitJob.declaration?.decNumber || `DEC-${activeCockpitJob.blNumber}`,
         receiptNo: 'ESTIMATOR-CALC',
         mode: 'Telebirr / e-Payment',
-        duty, excise, surtax, socialWelfare: 0, vat, withholding, totalTaxPaid
+        exchangeRate,
+        duty, excise, surtax, socialWelfare, vat, withholding, totalTaxPaid
       })
     });
     if (res.ok) {
       const data = await res.json();
       activeCockpitJob.declaration = data.declaration;
+      if (exchangeRate) activeCockpitJob.exchangeRate = exchangeRate;
       renderCockpitTaxAssessment(activeCockpitJob);
       renderCockpitStepper(activeCockpitJob);
       alert(`✅ Successfully imported ${totalTaxPaid.toLocaleString()} ETB estimated tax into ${activeCockpitJob.fileRefNumber}!`);
@@ -973,11 +997,11 @@ async function submitNewDeposit() {
 // 7. TAX ESTIMATION CALCULATOR (TAX.xlsx DIGITAL TWIN)
 // -----------------------------------------------------------------------------
 let taxItems = [
-  { id: 1, description: 'MEN TRACK JACKET', qty: 600, unitPriceUsd: 7.22, fobUsd: 4332.00, freightEtb: 33704.57, insuranceEtb: 35.20, otherEtb: 9929.54 },
-  { id: 2, description: 'MEN JACKET', qty: 5530, unitPriceUsd: 9.03, fobUsd: 49935.90, freightEtb: 388519.95, insuranceEtb: 405.78, otherEtb: 114459.98 },
-  { id: 3, description: 'MEN VEST', qty: 420, unitPriceUsd: 6.52, fobUsd: 2738.40, freightEtb: 21305.77, insuranceEtb: 22.25, otherEtb: 6276.79 },
-  { id: 4, description: 'MEN PANT', qty: 1500, unitPriceUsd: 5.89, fobUsd: 8835.00, freightEtb: 68739.60, insuranceEtb: 71.79, otherEtb: 20251.04 },
-  { id: 5, description: 'MEN SOCKS', qty: 1500, unitPriceUsd: 5.33, fobUsd: 7995.00, freightEtb: 62204.08, insuranceEtb: 64.96, otherEtb: 18325.64 }
+  { id: 1, hsCode: '62031900', description: 'MEN TRACK JACKET', qty: 600, unitPriceUsd: 7.22, fobUsd: 4332.00, freightEtb: 33704.57, insuranceEtb: 35.20, otherEtb: 9929.54, dutyRate: 0.35, exciseRate: 0.05, surtaxRate: 0.10, socialRate: 0 },
+  { id: 2, hsCode: '62031900', description: 'MEN JACKET', qty: 5530, unitPriceUsd: 9.03, fobUsd: 49935.90, freightEtb: 388519.95, insuranceEtb: 405.78, otherEtb: 114459.98, dutyRate: 0.35, exciseRate: 0.05, surtaxRate: 0.10, socialRate: 0 },
+  { id: 3, hsCode: '62031900', description: 'MEN VEST', qty: 420, unitPriceUsd: 6.52, fobUsd: 2738.40, freightEtb: 21305.77, insuranceEtb: 22.25, otherEtb: 6276.79, dutyRate: 0.35, exciseRate: 0.05, surtaxRate: 0.10, socialRate: 0 },
+  { id: 4, hsCode: '62031900', description: 'MEN PANT', qty: 1500, unitPriceUsd: 5.89, fobUsd: 8835.00, freightEtb: 68739.60, insuranceEtb: 71.79, otherEtb: 20251.04, dutyRate: 0.35, exciseRate: 0.05, surtaxRate: 0.10, socialRate: 0 },
+  { id: 5, hsCode: '64059000', description: 'BABY SHOES / SOCKS', qty: 1500, unitPriceUsd: 5.33, fobUsd: 7995.00, freightEtb: 62204.08, insuranceEtb: 64.96, otherEtb: 18325.64, dutyRate: 0.25, exciseRate: 0.05, surtaxRate: 0, socialRate: 0.03 }
 ];
 
 async function initTaxEstimatorTable() {
@@ -1005,22 +1029,32 @@ async function recalculateTaxTable() {
 }
 
 function openAddCargoModal() {
+  if (document.getElementById('cargoHsCodeInput')) document.getElementById('cargoHsCodeInput').value = '';
   document.getElementById('cargoDescInput').value = '';
   document.getElementById('cargoQtyInput').value = '1000';
   document.getElementById('cargoUnitPriceInput').value = '10.00';
   document.getElementById('cargoFreightInput').value = '50000';
   document.getElementById('cargoInsuranceInput').value = '50';
   document.getElementById('cargoOtherInput').value = '15000';
+  if (document.getElementById('cargoDutyRateInput')) document.getElementById('cargoDutyRateInput').value = '35';
+  if (document.getElementById('cargoExciseRateInput')) document.getElementById('cargoExciseRateInput').value = '5';
+  if (document.getElementById('cargoSurtaxRateInput')) document.getElementById('cargoSurtaxRateInput').value = '10';
+  if (document.getElementById('cargoSocialRateInput')) document.getElementById('cargoSocialRateInput').value = '3';
   document.getElementById('modalAddCargo').classList.remove('hidden');
 }
 
 function submitNewCargoItem() {
+  const hsCode = (document.getElementById('cargoHsCodeInput')?.value || '').trim();
   const desc = document.getElementById('cargoDescInput').value.trim();
   const qty = Number(document.getElementById('cargoQtyInput').value) || 1;
   const unitPriceUsd = Number(document.getElementById('cargoUnitPriceInput').value) || 0;
   const freightEtb = Number(document.getElementById('cargoFreightInput').value) || 0;
   const insuranceEtb = Number(document.getElementById('cargoInsuranceInput').value) || 0;
   const otherEtb = Number(document.getElementById('cargoOtherInput').value) || 0;
+  const dutyRate = (Number(document.getElementById('cargoDutyRateInput')?.value ?? 35)) / 100;
+  const exciseRate = (Number(document.getElementById('cargoExciseRateInput')?.value ?? 5)) / 100;
+  const surtaxRate = (Number(document.getElementById('cargoSurtaxRateInput')?.value ?? 10)) / 100;
+  const socialRate = (Number(document.getElementById('cargoSocialRateInput')?.value ?? 3)) / 100;
 
   if (!desc) {
     alert('Please enter cargo description.');
@@ -1029,13 +1063,18 @@ function submitNewCargoItem() {
 
   const newItem = {
     id: Date.now(),
+    hsCode,
     description: desc.toUpperCase(),
     qty,
     unitPriceUsd,
     fobUsd: qty * unitPriceUsd,
     freightEtb,
     insuranceEtb,
-    otherEtb
+    otherEtb,
+    dutyRate,
+    exciseRate,
+    surtaxRate,
+    socialRate
   };
 
   taxItems.push(newItem);
@@ -1061,8 +1100,13 @@ function renderTaxSpreadsheet(items, totals) {
     const tr = document.createElement('tr');
     tr.className = 'border-b border-slate-100 hover:bg-slate-50';
 
+    const rateSummary = `${Math.round((item.dutyRate ?? 0.35) * 100)}% / ${Math.round((item.exciseRate ?? 0.05) * 100)}% / ${Math.round((item.surtaxRate ?? 0.10) * 100)}% / ${Math.round((item.socialRate ?? 0.03) * 100)}%`;
+
     tr.innerHTML = `
-      <td class="font-bold text-slate-800">${item.description}</td>
+      <td>
+        <div class="font-bold text-slate-800">${item.description}</div>
+        <div class="text-[10px] font-mono text-slate-400">${item.hsCode ? 'HS ' + item.hsCode + ' • ' : ''}${rateSummary}</div>
+      </td>
       <td class="text-right tabular-nums">${item.qty.toLocaleString()}</td>
       <td class="text-right tabular-nums">$${item.unitPriceUsd.toFixed(2)}</td>
       <td class="text-right tabular-nums font-semibold">$${item.fobUsd.toLocaleString()}</td>
@@ -1073,6 +1117,7 @@ function renderTaxSpreadsheet(items, totals) {
       <td class="text-right tabular-nums">${item.dutyEtb.toLocaleString()}</td>
       <td class="text-right tabular-nums">${item.exciseEtb.toLocaleString()}</td>
       <td class="text-right tabular-nums">${item.surtaxEtb.toLocaleString()}</td>
+      <td class="text-right tabular-nums">${(item.socialEtb || 0).toLocaleString()}</td>
       <td class="text-right tabular-nums">${item.vatEtb.toLocaleString()}</td>
       <td class="text-right tabular-nums">${item.whtEtb.toLocaleString()}</td>
       <td class="text-right tabular-nums font-black bg-amber-50 text-amber-900">${item.totalTaxEtb.toLocaleString()} ETB</td>
@@ -1088,6 +1133,9 @@ function renderTaxSpreadsheet(items, totals) {
     document.getElementById('taxGrandDuty').textContent = totals.totalDutyEtb.toLocaleString();
     document.getElementById('taxGrandExcise').textContent = totals.totalExciseEtb.toLocaleString();
     document.getElementById('taxGrandSurtax').textContent = totals.totalSurtaxEtb.toLocaleString();
+    if (document.getElementById('taxGrandSocial')) {
+      document.getElementById('taxGrandSocial').textContent = (totals.totalSocialEtb || 0).toLocaleString();
+    }
     document.getElementById('taxGrandVat').textContent = totals.totalVatEtb.toLocaleString();
     document.getElementById('taxGrandWht').textContent = totals.totalWhtEtb.toLocaleString();
     document.getElementById('taxGrandTotal').textContent = `${totals.grandTotalTaxEtb.toLocaleString()} ETB`;
