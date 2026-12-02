@@ -522,26 +522,36 @@
             <i data-lucide="search" class="w-4 h-4 text-sky-600"></i>
             <span>File & Consignee Quick Search</span>
           </div>
-          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
             <div>
-              <label class="text-[11px] font-bold text-slate-600 uppercase">Consignee Name</label>
-              <input type="text" id="filterConsignee" placeholder="e.g. Bilal Sadik, Wesen..." class="w-full mt-1 px-3 py-2 text-xs border border-slate-300 rounded-lg focus:outline-none focus:ring-1 focus:ring-sky-500">
+              <label class="text-[11px] font-bold text-slate-600 uppercase">Consignee / Customer</label>
+              <input type="text" id="filterConsignee" placeholder="e.g. Bilal Sadik, Alemu..." class="w-full mt-1 px-3 py-2 text-xs border border-slate-300 rounded-lg focus:outline-none focus:ring-1 focus:ring-sky-500">
             </div>
             <div>
               <label class="text-[11px] font-bold text-slate-600 uppercase">TIN Number</label>
               <input type="text" id="filterTin" placeholder="e.g. 0107735519..." class="w-full mt-1 px-3 py-2 text-xs border border-slate-300 rounded-lg focus:outline-none focus:ring-1 focus:ring-sky-500">
             </div>
             <div>
-              <label class="text-[11px] font-bold text-slate-600 uppercase">Bill of Lading / Container</label>
-              <input type="text" id="filterBl" placeholder="e.g. ZSN0899042, TEMU..." class="w-full mt-1 px-3 py-2 text-xs border border-slate-300 rounded-lg focus:outline-none focus:ring-1 focus:ring-sky-500">
+              <label class="text-[11px] font-bold text-slate-600 uppercase">B/L, Permit or Container</label>
+              <input type="text" id="filterBl" placeholder="e.g. ZSN0899042, SEKU..." class="w-full mt-1 px-3 py-2 text-xs border border-slate-300 rounded-lg focus:outline-none focus:ring-1 focus:ring-sky-500">
             </div>
             <div>
-              <label class="text-[11px] font-bold text-slate-600 uppercase">Dry Port</label>
+              <label class="text-[11px] font-bold text-slate-600 uppercase">Dry Port / Customs</label>
               <select id="filterPort" class="w-full mt-1 px-3 py-2 text-xs border border-slate-300 rounded-lg focus:outline-none focus:ring-1 focus:ring-sky-500 bg-white">
-                <option value="ALL">All Ports (MOJ, KAL, DDL)</option>
+                <option value="ALL">All Ports (MOJ, NAZ, KAL, DDL)</option>
                 <option value="MOJ">Mojo Dry Port (MOJ)</option>
+                <option value="NAZ">Adama / Nazreth (NAZ00)</option>
                 <option value="KAL">Kality Dry Port (KAL)</option>
                 <option value="DDL">Dewele / Djibouti (DDL)</option>
+              </select>
+            </div>
+            <div>
+              <label class="text-[11px] font-bold text-slate-600 uppercase">Djibouti Agent</label>
+              <select id="filterDjAgent" class="w-full mt-1 px-3 py-2 text-xs border border-slate-300 rounded-lg focus:outline-none focus:ring-1 focus:ring-sky-500 bg-white">
+                <option value="ALL">All Agents</option>
+                <option value="DJIBODDA TRANSIT">DJIBODDA TRANSIT</option>
+                <option value="NIFAN">NIFAN</option>
+                <option value="MULTI MODAL">MULTI MODAL</option>
               </select>
             </div>
           </div>
@@ -585,7 +595,7 @@
             <!-- Right: Search input -->
             <div class="flex items-center gap-2">
               <span class="text-xs text-slate-500 font-semibold">Search:</span>
-              <input type="text" id="tableQuickSearch" onkeyup="handleQuickSearch(event)" placeholder="Card #, customer, B/L..." class="border border-slate-300 rounded px-3 py-1.5 text-xs focus:outline-none focus:ring-1 focus:ring-sky-500 w-56">
+              <input type="text" id="tableQuickSearch" onkeyup="handleQuickSearch(event)" placeholder="Card #, customer, B/L, permit..." class="border border-slate-300 rounded px-3 py-1.5 text-xs focus:outline-none focus:ring-1 focus:ring-sky-500 w-56">
             </div>
           </div>
 
@@ -598,8 +608,9 @@
                   <th>FILE REF</th>
                   <th>CONSIGNEE (አስመጪ)</th>
                   <th>BILL OF LADING</th>
+                  <th>DJ AGENT / PERMIT</th>
                   <th>PORT</th>
-                  <th>CONTAINER</th>
+                  <th>CONTAINER(S)</th>
                   <th>STAFF</th>
                   <th>STATUS</th>
                   <th>CPO STATUS</th>
@@ -1306,30 +1317,58 @@
                 <label class="block text-xs font-semibold text-slate-600 mb-1.5">Customer Representative</label>
                 <input type="text" id="njRep" placeholder="e.g. Hamid / 0938542494" class="w-full border border-slate-300 rounded-lg px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-sky-400 placeholder-slate-400">
               </div>
+              <!-- Customer Name (if different from Consignee) -->
+              <div>
+                <label class="block text-xs font-semibold text-slate-600 mb-1.5">Customer Name (If Different)</label>
+                <input type="text" id="njCustomerName" placeholder="e.g. Mekamu, Zekariyas..." class="w-full border border-slate-300 rounded-lg px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-sky-400 placeholder-slate-400">
+              </div>
+              <!-- Djibouti Agent -->
+              <div>
+                <label class="block text-xs font-semibold text-slate-600 mb-1.5">Djibouti Transit Agent</label>
+                <select id="njDjAgent" onchange="toggleOtherInput(this, 'njDjAgentOther')" class="w-full border border-slate-300 rounded-lg px-3 py-2.5 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-sky-400">
+                  <option value="DJIBODDA TRANSIT">DJIBODDA TRANSIT</option>
+                  <option value="NIFAN">NIFAN</option>
+                  <option value="MULTI MODAL">MULTI MODAL</option>
+                  <option value="Other">Other Agent...</option>
+                </select>
+                <input type="text" id="njDjAgentOther" placeholder="Enter custom Djibouti agent..." class="hidden w-full mt-2 border border-sky-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-sky-400 bg-sky-50/50">
+              </div>
+              <!-- Opening Date -->
+              <div>
+                <label class="block text-xs font-semibold text-slate-600 mb-1.5">File Opening Date</label>
+                <input type="date" id="njOpeningDate" class="w-full border border-slate-300 rounded-lg px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-sky-400">
+              </div>
               <!-- Address -->
               <div>
                 <label class="block text-xs font-semibold text-slate-600 mb-1.5">Client Address</label>
                 <input type="text" id="njAddress" placeholder="e.g. Addis Ababa, Kolfe W-07" class="w-full border border-slate-300 rounded-lg px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-sky-400 placeholder-slate-400">
               </div>
               <!-- Dry Port (Wise Digital style: radio as select-like group) -->
-              <div class="lg:col-span-2">
-                <label class="block text-xs font-semibold text-slate-600 mb-1.5">Operation Dry Port *</label>
-                <div class="flex gap-2">
-                  <label class="flex-1 flex items-center gap-2 border border-slate-300 rounded-lg px-3 py-2.5 cursor-pointer hover:border-sky-400 hover:bg-sky-50 transition has-[:checked]:border-sky-500 has-[:checked]:bg-sky-50 has-[:checked]:ring-1 has-[:checked]:ring-sky-400">
+              <div class="lg:col-span-4">
+                <label class="block text-xs font-semibold text-slate-600 mb-1.5">Operation Dry Port / Customs Office *</label>
+                <div class="grid grid-cols-2 lg:grid-cols-4 gap-2">
+                  <label class="flex items-center gap-2 border border-slate-300 rounded-lg px-3 py-2.5 cursor-pointer hover:border-sky-400 hover:bg-sky-50 transition has-[:checked]:border-sky-500 has-[:checked]:bg-sky-50 has-[:checked]:ring-1 has-[:checked]:ring-sky-400">
                     <input type="radio" name="njPort" value="MOJ" checked class="accent-sky-600">
                     <div>
                       <div class="text-xs font-bold text-slate-800">Mojo (MOJ)</div>
                       <div class="text-[10px] text-slate-500">Primary Corridor</div>
                     </div>
                   </label>
-                  <label class="flex-1 flex items-center gap-2 border border-slate-300 rounded-lg px-3 py-2.5 cursor-pointer hover:border-sky-400 hover:bg-sky-50 transition has-[:checked]:border-sky-500 has-[:checked]:bg-sky-50 has-[:checked]:ring-1 has-[:checked]:ring-sky-400">
+                  <label class="flex items-center gap-2 border border-slate-300 rounded-lg px-3 py-2.5 cursor-pointer hover:border-sky-400 hover:bg-sky-50 transition has-[:checked]:border-sky-500 has-[:checked]:bg-sky-50 has-[:checked]:ring-1 has-[:checked]:ring-sky-400">
+                    <input type="radio" name="njPort" value="NAZ" class="accent-sky-600">
+                    <div>
+                      <div class="text-xs font-bold text-slate-800">Adama (NAZ00)</div>
+                      <div class="text-[10px] text-slate-500">Nazreth Clearance</div>
+                    </div>
+                  </label>
+                  <label class="flex items-center gap-2 border border-slate-300 rounded-lg px-3 py-2.5 cursor-pointer hover:border-sky-400 hover:bg-sky-50 transition has-[:checked]:border-sky-500 has-[:checked]:bg-sky-50 has-[:checked]:ring-1 has-[:checked]:ring-sky-400">
                     <input type="radio" name="njPort" value="KAL" class="accent-sky-600">
                     <div>
                       <div class="text-xs font-bold text-slate-800">Kality (KAL)</div>
                       <div class="text-[10px] text-slate-500">Addis Direct</div>
                     </div>
                   </label>
-                  <label class="flex-1 flex items-center gap-2 border border-slate-300 rounded-lg px-3 py-2.5 cursor-pointer hover:border-sky-400 hover:bg-sky-50 transition has-[:checked]:border-sky-500 has-[:checked]:bg-sky-50 has-[:checked]:ring-1 has-[:checked]:ring-sky-400">
+                  <label class="flex items-center gap-2 border border-slate-300 rounded-lg px-3 py-2.5 cursor-pointer hover:border-sky-400 hover:bg-sky-50 transition has-[:checked]:border-sky-500 has-[:checked]:bg-sky-50 has-[:checked]:ring-1 has-[:checked]:ring-sky-400">
                     <input type="radio" name="njPort" value="DDL" class="accent-sky-600">
                     <div>
                       <div class="text-xs font-bold text-slate-800">Dewele (DDL)</div>
@@ -1355,6 +1394,20 @@
                 <label class="block text-xs font-semibold text-slate-600 mb-1.5">Bill of Lading (B/L) Number *</label>
                 <input type="text" id="njBl" placeholder="e.g. ZSN0899042, MAEU224549004..." class="w-full border border-slate-300 rounded-lg px-3 py-2.5 text-sm font-mono font-semibold focus:outline-none focus:ring-2 focus:ring-sky-400 focus:border-sky-400 placeholder-slate-400 placeholder:font-normal">
               </div>
+              <!-- Bank Permit No -->
+              <div>
+                <label class="block text-xs font-semibold text-slate-600 mb-1.5">Bank Permit No.</label>
+                <input type="text" id="njPermitNo" placeholder="e.g. WGBCPU01025372026" class="w-full border border-slate-300 rounded-lg px-3 py-2.5 text-sm font-mono focus:outline-none focus:ring-2 focus:ring-sky-400 placeholder-slate-400 placeholder:font-normal">
+              </div>
+              <!-- Mark -->
+              <div>
+                <label class="block text-xs font-semibold text-slate-600 mb-1.5">Shipping Mark</label>
+                <select id="njMark" class="w-full border border-slate-300 rounded-lg px-3 py-2.5 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-sky-400">
+                  <option value="CY/TO CY">CY / TO CY</option>
+                  <option value="CO">CO</option>
+                  <option value="LCL">LCL</option>
+                </select>
+              </div>
               <!-- Shipping Line -->
               <div>
                 <label class="block text-xs font-semibold text-slate-600 mb-1.5">Shipping Line</label>
@@ -1378,10 +1431,20 @@
                   <option>EXW</option>
                 </select>
               </div>
+              <!-- Exporter / Consignor -->
+              <div>
+                <label class="block text-xs font-semibold text-slate-600 mb-1.5">Exporter / Consignor</label>
+                <input type="text" id="njExporter" placeholder="e.g. ALPHA FZCO (Djibouti)" class="w-full border border-slate-300 rounded-lg px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-sky-400 placeholder-slate-400">
+              </div>
+              <!-- Exchange Rate -->
+              <div>
+                <label class="block text-xs font-semibold text-slate-600 mb-1.5">Exchange Rate (USD/ETB)</label>
+                <input type="number" step="0.0001" id="njExchangeRate" placeholder="e.g. 161.8102" class="w-full border border-slate-300 rounded-lg px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-sky-400 placeholder-slate-400">
+              </div>
               <!-- Cargo Description -->
               <div class="lg:col-span-2">
                 <label class="block text-xs font-semibold text-slate-600 mb-1.5">Cargo / Goods Description</label>
-                <input type="text" id="njCargoDesc" placeholder="e.g. Ready Made Garment, Industrial Hardware..." class="w-full border border-slate-300 rounded-lg px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-sky-400 placeholder-slate-400">
+                <input type="text" id="njCargoDesc" placeholder="e.g. Ready Made Garment, Polyester Fabric..." class="w-full border border-slate-300 rounded-lg px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-sky-400 placeholder-slate-400">
               </div>
               <!-- Package Qty -->
               <div>
@@ -1393,10 +1456,10 @@
                 <label class="block text-xs font-semibold text-slate-600 mb-1.5">Gross Weight (KG)</label>
                 <input type="number" id="njGrossWeight" placeholder="e.g. 9600" class="w-full border border-slate-300 rounded-lg px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-sky-400 placeholder-slate-400">
               </div>
-              <!-- Container Number -->
+              <!-- Container Number (Primary #1) -->
               <div>
-                <label class="block text-xs font-semibold text-slate-600 mb-1.5">Container Number *</label>
-                <input type="text" id="njContainer" placeholder="e.g. TEMU3176663" class="w-full border border-slate-300 rounded-lg px-3 py-2.5 text-sm font-mono focus:outline-none focus:ring-2 focus:ring-sky-400 placeholder-slate-400 placeholder:font-normal">
+                <label class="block text-xs font-semibold text-slate-600 mb-1.5">Container #1 Number *</label>
+                <input type="text" id="njContainer" placeholder="e.g. SEKU5492437" class="w-full border border-slate-300 rounded-lg px-3 py-2.5 text-sm font-mono focus:outline-none focus:ring-2 focus:ring-sky-400 placeholder-slate-400 placeholder:font-normal">
               </div>
               <!-- Container Type -->
               <div>
@@ -1405,13 +1468,19 @@
                   <option value="1*20' GP">1×20' GP (20 Foot)</option>
                   <option value="1*40' HQ">1×40' HQ (40 Foot High Cube)</option>
                   <option value="1*40' GP">1×40' GP (40 Foot)</option>
-                  <option value="2*20' GP">2×20' GP (Two 20-Foot)</option>
+                  <option value="42GP">42GP (40' High Cube)</option>
+                  <option value="20GP">20GP</option>
                 </select>
               </div>
               <!-- Seal Number -->
               <div>
                 <label class="block text-xs font-semibold text-slate-600 mb-1.5">Seal Number</label>
-                <input type="text" id="njSeal" placeholder="e.g. J3146427" class="w-full border border-slate-300 rounded-lg px-3 py-2.5 text-sm font-mono focus:outline-none focus:ring-2 focus:ring-sky-400 placeholder-slate-400 placeholder:font-normal">
+                <input type="text" id="njSeal" placeholder="e.g. J1951459" class="w-full border border-slate-300 rounded-lg px-3 py-2.5 text-sm font-mono focus:outline-none focus:ring-2 focus:ring-sky-400 placeholder-slate-400 placeholder:font-normal">
+              </div>
+              <!-- Arrival Date -->
+              <div>
+                <label class="block text-xs font-semibold text-slate-600 mb-1.5">Container Arrival Date</label>
+                <input type="date" id="njArrivalDate" class="w-full border border-slate-300 rounded-lg px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-sky-400">
               </div>
               <!-- Free Days -->
               <div>
@@ -1427,6 +1496,25 @@
               <div>
                 <label class="block text-xs font-semibold text-slate-600 mb-1.5">Voyage Number</label>
                 <input type="text" id="njVoyage" placeholder="e.g. 0RDAW1MA" class="w-full border border-slate-300 rounded-lg px-3 py-2.5 text-sm font-mono focus:outline-none focus:ring-2 focus:ring-sky-400 placeholder-slate-400 placeholder:font-normal">
+              </div>
+              <!-- Transport Doct / Remarks -->
+              <div>
+                <label class="block text-xs font-semibold text-slate-600 mb-1.5">Transport Doct / Remarks</label>
+                <input type="text" id="njTransportDoct" placeholder="e.g. Paid Semira / Truck Ref..." class="w-full border border-slate-300 rounded-lg px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-sky-400 placeholder-slate-400">
+              </div>
+
+              <!-- Multi-Container Dynamic List -->
+              <div class="lg:col-span-4 border-t border-slate-100 pt-4 mt-1">
+                <div class="flex items-center justify-between mb-2">
+                  <span class="text-xs font-bold text-slate-700 uppercase tracking-wider">Additional Containers (For Multi-Container Shipments)</span>
+                  <button type="button" onclick="addExtraContainerRow()" class="inline-flex items-center gap-1 text-xs font-bold text-[#0284c7] hover:text-[#0369a1] bg-sky-50 hover:bg-sky-100 px-3 py-1.5 rounded-lg border border-sky-200 transition">
+                    <i data-lucide="plus" class="w-3.5 h-3.5"></i>
+                    <span>Add Container</span>
+                  </button>
+                </div>
+                <div id="njExtraContainersList" class="space-y-2">
+                  <!-- Additional container rows injected here -->
+                </div>
               </div>
             </div>
           </div>

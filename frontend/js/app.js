@@ -244,8 +244,12 @@ function renderJobsTable(jobs) {
     filtered = filtered.filter(j =>
       (j.fileRefNumber || '').toLowerCase().includes(searchVal) ||
       (j.consignee?.name || '').toLowerCase().includes(searchVal) ||
+      (j.customerName || '').toLowerCase().includes(searchVal) ||
       (j.blNumber || '').toLowerCase().includes(searchVal) ||
+      (j.permitNo || '').toLowerCase().includes(searchVal) ||
+      (j.djAgent || '').toLowerCase().includes(searchVal) ||
       (j.containerNumber || '').toLowerCase().includes(searchVal) ||
+      (j.containers || []).some(c => (c.containerNumber || '').toLowerCase().includes(searchVal)) ||
       (j.operationPort || '').toLowerCase().includes(searchVal)
     );
   }
@@ -271,7 +275,7 @@ function renderJobsTable(jobs) {
   renderPaginationControls('jobsPaginationControls', jobsCurrentPage, totalPages, 'setJobsPage');
 
   if (pageItems.length === 0) {
-    tbody.innerHTML = `<tr><td colspan="11" class="text-center py-8 text-slate-400 italic">No job files found matching your search.</td></tr>`;
+    tbody.innerHTML = `<tr><td colspan="12" class="text-center py-8 text-slate-400 italic">No job files found matching your search.</td></tr>`;
     refreshIcons();
     return;
   }
@@ -301,6 +305,12 @@ function renderJobsTable(jobs) {
     const balanceColor = netBal < 0 ? 'text-red-600 font-bold' : netBal > 0 ? 'text-emerald-600 font-bold' : 'text-slate-500';
     const balanceText = `${netBal < 0 ? '' : '+'}${netBal.toLocaleString()} ETB`;
 
+    // Multi-container display
+    const ctrCount = Array.isArray(job.containers) && job.containers.length > 0 ? job.containers.length : 1;
+    const ctrBadge = ctrCount > 1
+      ? `<span class="ml-1 inline-block text-[10px] font-bold bg-sky-100 text-sky-800 px-1.5 py-0.5 rounded">${ctrCount}×Ctr</span>`
+      : '';
+
     tr.innerHTML = `
       <td class="text-center font-bold text-slate-400 text-xs">${startIndex + index + 1}</td>
       <td>
@@ -308,12 +318,16 @@ function renderJobsTable(jobs) {
       </td>
       <td>
         <div class="font-bold text-slate-900 text-xs">${job.consignee?.name || 'N/A'}</div>
-        <div class="text-[10px] text-slate-500">${job.consignee?.phone || ''} ${job.consignee?.tin ? '• TIN: ' + job.consignee.tin : ''}</div>
+        <div class="text-[10px] text-slate-500">${job.customerName && job.customerName !== job.consignee?.name ? 'Cust: ' + job.customerName + ' • ' : ''}${job.consignee?.tin ? 'TIN: ' + job.consignee.tin : (job.consignee?.phone || '')}</div>
       </td>
       <td><span class="font-mono text-xs text-slate-700">${job.blNumber}</span></td>
+      <td>
+        <div class="text-xs font-semibold text-slate-700">${job.djAgent || '—'}</div>
+        <div class="text-[10px] font-mono text-slate-400">${job.permitNo || 'No Permit'}</div>
+      </td>
       <td><span class="font-bold text-xs bg-slate-100 px-2 py-0.5 rounded text-slate-700">${job.operationPort}</span></td>
       <td>
-        <div class="text-xs font-semibold text-slate-800">${job.containerNumber}</div>
+        <div class="text-xs font-semibold text-slate-800 flex items-center">${job.containerNumber}${ctrBadge}</div>
         <div class="text-[10px] text-slate-400">${job.containerType || ''}</div>
       </td>
       <td><span class="text-xs text-slate-600">${(job.assignedStaff || '').split(' ')[0]}</span></td>
@@ -1651,11 +1665,13 @@ function applyFilters() {
   const tin = document.getElementById('filterTin').value.trim();
   const bl = document.getElementById('filterBl').value.trim();
   const port = document.getElementById('filterPort').value;
+  const djAgent = document.getElementById('filterDjAgent')?.value || 'ALL';
 
   const search = consignee || tin || bl;
   let query = '?';
   if (search) query += `search=${encodeURIComponent(search)}&`;
-  if (port) query += `port=${encodeURIComponent(port)}`;
+  if (port) query += `port=${encodeURIComponent(port)}&`;
+  if (djAgent && djAgent !== 'ALL') query += `djAgent=${encodeURIComponent(djAgent)}`;
 
   jobsCurrentPage = 1;
   loadJobsTable(query);
@@ -1666,6 +1682,8 @@ function resetFilters() {
   document.getElementById('filterTin').value = '';
   document.getElementById('filterBl').value = '';
   document.getElementById('filterPort').value = 'ALL';
+  const djSelect = document.getElementById('filterDjAgent');
+  if (djSelect) djSelect.value = 'ALL';
   const quickSearch = document.getElementById('tableQuickSearch');
   if (quickSearch) quickSearch.value = '';
   jobsCurrentPage = 1;
@@ -1811,18 +1829,46 @@ function toggleOtherInput(selectEl, inputId) {
   }
 }
 
+function addExtraContainerRow() {
+  const list = document.getElementById('njExtraContainersList');
+  if (!list) return;
+  const row = document.createElement('div');
+  row.className = 'nj-extra-ctr-row grid grid-cols-1 sm:grid-cols-4 gap-2 items-center bg-slate-50 p-2.5 rounded-lg border border-slate-200';
+  row.innerHTML = `
+    <input type="text" placeholder="Container No (e.g. CMAU2574342)" class="nj-ctr-num border border-slate-300 rounded px-2.5 py-1.5 text-xs font-mono bg-white focus:outline-none focus:ring-1 focus:ring-sky-500">
+    <select class="nj-ctr-type border border-slate-300 rounded px-2.5 py-1.5 text-xs bg-white focus:outline-none focus:ring-1 focus:ring-sky-500">
+      <option value="20GP">20GP (20 Foot)</option>
+      <option value="42GP">42GP (40' High Cube)</option>
+      <option value="1*20' GP">1×20' GP</option>
+      <option value="1*40' HQ">1×40' HQ</option>
+    </select>
+    <input type="text" placeholder="Seal No (e.g. J1978036)" class="nj-ctr-seal border border-slate-300 rounded px-2.5 py-1.5 text-xs font-mono bg-white focus:outline-none focus:ring-1 focus:ring-sky-500">
+    <button type="button" onclick="removeExtraContainerRow(this)" class="text-xs font-bold text-rose-600 hover:text-rose-800 hover:bg-rose-50 px-2.5 py-1.5 rounded border border-rose-200 transition">Remove</button>
+  `;
+  list.appendChild(row);
+}
+
+function removeExtraContainerRow(btn) {
+  const row = btn.closest('.nj-extra-ctr-row');
+  if (row) row.remove();
+}
+
 function resetNewJobForm() {
   const fields = [
-    'njFileRef', 'njConsignee', 'njTin', 'njPhone', 'njAddress', 'njRep',
-    'njBl', 'njCargoDesc', 'njPkgQty', 'njGrossWeight', 'njCbm',
-    'njContainer', 'njSeal', 'njVessel', 'njVoyage', 'njDepositAmount'
+    'njFileRef', 'njConsignee', 'njCustomerName', 'njTin', 'njPhone', 'njAddress', 'njRep',
+    'njOpeningDate', 'njBl', 'njPermitNo', 'njExporter', 'njExchangeRate',
+    'njCargoDesc', 'njPkgQty', 'njGrossWeight', 'njCbm',
+    'njContainer', 'njSeal', 'njArrivalDate', 'njVessel', 'njVoyage', 'njTransportDoct', 'njDepositAmount'
   ];
   fields.forEach(id => {
     const el = document.getElementById(id);
     if (el) el.value = '';
   });
 
-  const otherInputs = ['njShippingLineOther', 'njDepositBankOther'];
+  const extraList = document.getElementById('njExtraContainersList');
+  if (extraList) extraList.innerHTML = '';
+
+  const otherInputs = ['njShippingLineOther', 'njDepositBankOther', 'njDjAgentOther'];
   otherInputs.forEach(id => {
     const el = document.getElementById(id);
     if (el) {
@@ -1834,6 +1880,8 @@ function resetNewJobForm() {
   // Reset dropdowns to defaults
   const selects = {
     'njStaff': 'Imran (0911525317)',
+    'njDjAgent': 'DJIBODDA TRANSIT',
+    'njMark': 'CY/TO CY',
     'njShippingLine': 'CMA CGM',
     'njDeliveryTerms': 'FOB',
     'njContainerType': "1*20' GP",
@@ -1867,10 +1915,21 @@ async function submitNewJobFromPage() {
   const fileRefNumber = (document.getElementById('njFileRef')?.value || '').trim();
   const assignedStaff = document.getElementById('njStaff')?.value || 'Imran (0911525317)';
   const operationPort = document.querySelector('input[name="njPort"]:checked')?.value || 'MOJ';
+  const customerName = (document.getElementById('njCustomerName')?.value || '').trim();
+  let djAgent = document.getElementById('njDjAgent')?.value || 'DJIBODDA TRANSIT';
+  if (djAgent === 'Other') {
+    djAgent = (document.getElementById('njDjAgentOther')?.value || '').trim() || 'Other Agent';
+  }
+  const openingDate = document.getElementById('njOpeningDate')?.value || '';
   const consigneeTin = (document.getElementById('njTin')?.value || '').trim();
   const consigneePhone = (document.getElementById('njPhone')?.value || '').trim();
   const consigneeAddress = (document.getElementById('njAddress')?.value || '').trim();
   const consigneeRep = (document.getElementById('njRep')?.value || '').trim();
+  const permitNo = (document.getElementById('njPermitNo')?.value || '').trim();
+  const mark = document.getElementById('njMark')?.value || 'CY/TO CY';
+  const exporterName = (document.getElementById('njExporter')?.value || '').trim();
+  const exchangeRate = document.getElementById('njExchangeRate')?.value || '';
+
   let shippingLine = document.getElementById('njShippingLine')?.value || 'CMA CGM';
   if (shippingLine === 'Other') {
     const customShip = (document.getElementById('njShippingLineOther')?.value || '').trim();
@@ -1884,9 +1943,36 @@ async function submitNewJobFromPage() {
   const containerNumber = (document.getElementById('njContainer')?.value || '').trim();
   const containerType = document.getElementById('njContainerType')?.value || "1*20' GP";
   const sealNumber = (document.getElementById('njSeal')?.value || '').trim();
+  const arrivalDate = document.getElementById('njArrivalDate')?.value || '';
   const freeDaysRemaining = document.getElementById('njFreeDays')?.value || '14';
   const vesselName = (document.getElementById('njVessel')?.value || '').trim();
   const voyageNumber = (document.getElementById('njVoyage')?.value || '').trim();
+  const transportDoct = (document.getElementById('njTransportDoct')?.value || '').trim();
+
+  // Build containers array from primary + extra rows
+  const containers = [];
+  if (containerNumber) {
+    containers.push({
+      containerNumber,
+      containerType,
+      sealNumber,
+      arrivalDate: arrivalDate || null,
+      freeDays: Number(freeDaysRemaining) || 14
+    });
+  }
+  document.querySelectorAll('#njExtraContainersList .nj-extra-ctr-row').forEach(row => {
+    const num = (row.querySelector('.nj-ctr-num')?.value || '').trim();
+    if (num) {
+      containers.push({
+        containerNumber: num,
+        containerType: row.querySelector('.nj-ctr-type')?.value || '20GP',
+        sealNumber: (row.querySelector('.nj-ctr-seal')?.value || '').trim(),
+        arrivalDate: arrivalDate || null,
+        freeDays: Number(freeDaysRemaining) || 14
+      });
+    }
+  });
+
   const initialDepositCategory = document.getElementById('njDepositCategory')?.value || '';
   const initialDepositAmount = document.getElementById('njDepositAmount')?.value || '';
   const initialDepositType = document.getElementById('njDepositType')?.value || '';
@@ -1902,12 +1988,18 @@ async function submitNewJobFromPage() {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
         fileRefNumber,
+        officeCode: `DJ/${operationPort}`,
+        djAgent,
         consigneeName,
+        customerName: customerName || consigneeRep || consigneeName,
         consigneeTin,
         consigneePhone,
         consigneeAddress,
         consigneeRep,
+        exporterName,
         blNumber,
+        permitNo,
+        mark,
         operationPort,
         assignedStaff,
         shippingLine,
@@ -1916,9 +2008,14 @@ async function submitNewJobFromPage() {
         packageQty: Number(packageQty) || 100,
         grossWeightKg: Number(grossWeightKg) || 0,
         cbm: Number(cbm) || 0,
-        containerNumber,
+        containerNumber: containerNumber || (containers[0]?.containerNumber || 'PENDING'),
         containerType,
         sealNumber,
+        containers,
+        openingDate: openingDate || null,
+        arrivalDate: arrivalDate || null,
+        exchangeRate: exchangeRate ? Number(exchangeRate) : null,
+        transportDoct,
         freeDaysRemaining: Number(freeDaysRemaining) || 14,
         vesselName,
         voyageNumber,
@@ -1931,7 +2028,7 @@ async function submitNewJobFromPage() {
 
     if (res.ok) {
       const data = await res.json();
-      alert(`✅ Blue File Jacket "${data.job.fileRefNumber}" opened successfully!\n\nConsignee: ${consigneeName}\nPort: ${operationPort}\nB/L: ${blNumber}`);
+      alert(`✅ Blue File Jacket "${data.job.fileRefNumber}" opened successfully!\n\nConsignee: ${consigneeName}\nPort: ${operationPort}\nContainers: ${containers.length || 1}\nB/L: ${blNumber}`);
       await loadDashboardData();
       await loadJobCockpit(data.job.id);
     } else {
