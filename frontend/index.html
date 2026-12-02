@@ -80,6 +80,12 @@
           <span>CPO Guarantees</span>
         </a>
 
+        <!-- 3b. Client Running Balances -->
+        <a href="#clients" onclick="switchView('clients')" id="nav-clients" class="sidebar-nav-item">
+          <span class="sidebar-icon-wrap"><i data-lucide="users" class="w-4 h-4 text-cyan-400"></i></span>
+          <span>Client Accounts</span>
+        </a>
+
         <!-- 4. Customs Duty & Tax Estimator -->
         <a href="#tax" onclick="switchView('tax')" id="nav-tax" class="sidebar-nav-item">
           <span class="sidebar-icon-wrap"><i data-lucide="calculator" class="w-4 h-4 text-purple-400"></i></span>
@@ -1256,6 +1262,48 @@
       </div>
 
       <!-- ===================================================================== -->
+      <!-- VIEW 5b: CLIENT RUNNING BALANCES (PREVIOUS + CURRENT OUTSTANDING) -->
+      <!-- ===================================================================== -->
+      <div id="view-clients" class="space-y-6 hidden">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-200 pb-4">
+          <div>
+            <h1 class="text-2xl font-extrabold text-slate-900 tracking-tight">Client Account Balances (Running Ledger)</h1>
+            <p class="text-xs text-slate-500 mt-1">Aggregated operational cash, disbursed expenses, held CPOs &amp; outstanding balance across all job files per client</p>
+          </div>
+          <div class="flex items-center gap-2">
+            <input type="text" id="clientSummarySearch" onkeyup="renderClientsSummaryTable()" placeholder="Search client name or TIN..." class="border border-slate-300 rounded-lg px-3 py-2 text-xs focus:outline-none focus:ring-1 focus:ring-sky-500 w-56">
+            <button onclick="loadClientsSummary()" class="bg-[#0284c7] hover:bg-[#0369a1] text-white px-4 py-2 rounded-lg text-xs font-bold flex items-center gap-1.5 shadow-sm transition">
+              <i data-lucide="refresh-cw" class="w-3.5 h-3.5"></i>
+              <span>Refresh</span>
+            </button>
+          </div>
+        </div>
+
+        <div class="bg-white border border-slate-200 rounded-xl shadow-xs overflow-hidden">
+          <div class="overflow-x-auto">
+            <table class="custom-table text-xs">
+              <thead>
+                <tr>
+                  <th class="w-12 text-center">NO</th>
+                  <th>CONSIGNEE / CLIENT</th>
+                  <th>TIN / PHONE</th>
+                  <th class="text-center">JOB FILES</th>
+                  <th class="text-right">OPERATING CASH (ETB)</th>
+                  <th class="text-right">DISBURSED EXPENSES (ETB)</th>
+                  <th class="text-right">HELD CPO (ETB)</th>
+                  <th class="text-right">NET RUNNING BALANCE</th>
+                  <th class="text-center">ACTION</th>
+                </tr>
+              </thead>
+              <tbody id="clientsSummaryTableBody">
+                <!-- Injected via JS -->
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <!-- ===================================================================== -->
       <!-- VIEW 6: CREATE NEW JOB FILE — WISE DIGITAL STYLE -->
       <!-- ===================================================================== -->
       <div id="view-newjob" class="hidden">
@@ -1752,30 +1800,73 @@
       </div>
 
       <div class="space-y-3 text-xs">
-        <div>
-          <label class="font-bold text-slate-700 block mb-1">Expense Category *</label>
-          <select id="expenseCategoryInput" class="w-full border border-slate-300 rounded px-3 py-2 bg-white">
-            <option value="Transport">Inland Transport (Djibouti to Mojo Truck)</option>
-            <option value="Djibouti Port & Transit">Djibouti Port & Handling Fee</option>
-            <option value="Customs Duty">Customs Tax & Penalties</option>
-            <option value="Service Charge">Nohada Agency Service Fee</option>
-            <option value="Other">Other Operational Cost</option>
-          </select>
+        <div class="grid grid-cols-2 gap-2">
+          <div>
+            <label class="font-bold text-slate-700 block mb-1">Expense Category *</label>
+            <select id="expenseCategoryInput" class="w-full border border-slate-300 rounded px-2.5 py-2 bg-white">
+              <optgroup label="Djibouti Port &amp; Shipping Line">
+                <option value="Delivery Order (DO)">Delivery Order (DO)</option>
+                <option value="Demurrage">Demurrage / Detention</option>
+                <option value="Port &amp; Capitainerie">Port Charges &amp; Capitainerie</option>
+                <option value="ECTN / War Surcharge">ECTN / War Surcharge</option>
+                <option value="Bill Print / Correction">Bill Print / Correction / Consignee Change</option>
+                <option value="Unstuffing / Labour">Unstuffing / Labour / Offloading</option>
+                <option value="Seal / Gate Pass / Stamp">Seal / Gate Pass / Stamp / Courier</option>
+                <option value="Djibouti Transit Commission">Djibouti Transit Commission</option>
+              </optgroup>
+              <optgroup label="Ethiopia Inland &amp; Customs">
+                <option value="Transport">Inland Transport (Djibouti-Mojo/AA)</option>
+                <option value="Customs Duty">Customs Tax &amp; Penalties</option>
+                <option value="Service Charge">Nohada Agency Service Fee</option>
+                <option value="Staff Advance">Staff Advance (e.g. Semira / Driver)</option>
+                <option value="Other">Other Operational Cost</option>
+              </optgroup>
+            </select>
+          </div>
+          <div>
+            <label class="font-bold text-slate-700 block mb-1">Container Ref (Optional)</label>
+            <input type="text" id="expenseContainerInput" placeholder="e.g. SEKU5492437" class="w-full border border-slate-300 rounded px-2.5 py-2 font-mono">
+          </div>
         </div>
 
         <div>
           <label class="font-bold text-slate-700 block mb-1">Description *</label>
-          <input type="text" id="expenseDescriptionInput" placeholder="e.g. Djibouti to Mojo Truck Freight..." class="w-full border border-slate-300 rounded px-3 py-2">
+          <input type="text" id="expenseDescriptionInput" placeholder="e.g. DO &amp; Port Charges, Djibouti to Mojo Freight..." class="w-full border border-slate-300 rounded px-3 py-2">
+        </div>
+
+        <div class="grid grid-cols-3 gap-2 bg-slate-50 p-2.5 rounded-lg border border-slate-200">
+          <div>
+            <label class="font-bold text-slate-700 block mb-1 text-[11px]">Currency</label>
+            <select id="expenseCurrencyInput" onchange="handleExpenseCurrencyChange()" class="w-full border border-slate-300 rounded px-2 py-1.5 bg-white font-bold">
+              <option value="ETB">ETB (Birr)</option>
+              <option value="USD">USD ($)</option>
+              <option value="DJF">DJF (Franc)</option>
+            </select>
+          </div>
+          <div>
+            <label class="font-bold text-slate-700 block mb-1 text-[11px]">Orig. Amount</label>
+            <input type="number" step="0.01" id="expenseOriginalAmountInput" oninput="recalculateExpenseEtb()" placeholder="e.g. 150" class="w-full border border-slate-300 rounded px-2 py-1.5 font-bold">
+          </div>
+          <div>
+            <label class="font-bold text-slate-700 block mb-1 text-[11px]">Ex. Rate ➔ ETB</label>
+            <input type="number" step="0.0001" id="expenseExchangeRateInput" value="1" oninput="recalculateExpenseEtb()" class="w-full border border-slate-300 rounded px-2 py-1.5">
+          </div>
         </div>
 
         <div>
-          <label class="font-bold text-slate-700 block mb-1">Amount (ETB) *</label>
-          <input type="number" id="expenseAmountInput" placeholder="e.g. 146500" class="w-full border border-slate-300 rounded px-3 py-2 font-bold text-slate-900">
+          <label class="font-bold text-slate-700 block mb-1">Total Disbursed Amount (ETB) *</label>
+          <input type="number" step="0.01" id="expenseAmountInput" placeholder="e.g. 146500" class="w-full border border-slate-300 rounded px-3 py-2 font-bold text-slate-900 bg-amber-50/40">
         </div>
 
-        <div>
-          <label class="font-bold text-slate-700 block mb-1">Paid To / Driver Plate / Vendor</label>
-          <input type="text" id="expensePaidToInput" placeholder="e.g. Driver Ahmed (Plate 2-86432)..." class="w-full border border-slate-300 rounded px-3 py-2">
+        <div class="grid grid-cols-2 gap-2">
+          <div>
+            <label class="font-bold text-slate-700 block mb-1">Paid To / Driver / Agent</label>
+            <input type="text" id="expensePaidToInput" placeholder="e.g. Semira, Djibodda..." class="w-full border border-slate-300 rounded px-2.5 py-2">
+          </div>
+          <div>
+            <label class="font-bold text-slate-700 block mb-1">Receipt / Facture #</label>
+            <input type="text" id="expenseReceiptInput" placeholder="e.g. Q15-1042" class="w-full border border-slate-300 rounded px-2.5 py-2 font-mono">
+          </div>
         </div>
       </div>
 

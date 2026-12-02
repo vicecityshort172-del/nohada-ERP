@@ -530,11 +530,24 @@ function renderCockpitExpenses(expenses) {
     const tr = document.createElement('tr');
     tr.className = 'border-b border-slate-100';
 
+    const currencyBadge = exp.currency && exp.currency !== 'ETB'
+      ? `<div class="text-[10px] font-mono text-slate-500">${Number(exp.originalAmount || 0).toLocaleString()} ${exp.currency} @ ${exp.exchangeRate || 1}</div>`
+      : '';
+    const ctrBadge = exp.containerRef
+      ? `<div class="text-[10px] font-mono text-sky-700">Ctr: ${exp.containerRef}</div>`
+      : '';
+
     tr.innerHTML = `
       <td class="font-semibold text-slate-700 text-xs">${exp.date}</td>
       <td><span class="bg-rose-50 text-rose-800 border border-rose-200 px-2 py-0.5 rounded text-xs font-bold">${exp.category}</span></td>
-      <td><span class="text-xs text-slate-800 font-medium">${exp.description}</span></td>
-      <td class="font-black text-rose-700 text-xs tabular-nums">${Number(exp.amount).toLocaleString()}.00 ETB</td>
+      <td>
+        <div class="text-xs text-slate-800 font-medium">${exp.description}</div>
+        ${ctrBadge}
+      </td>
+      <td>
+        <div class="font-black text-rose-700 text-xs tabular-nums">${Number(exp.amount).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} ETB</div>
+        ${currencyBadge}
+      </td>
       <td><span class="text-xs text-slate-600 font-medium">${exp.paidTo || ''}</span></td>
       <td><span class="font-mono text-[11px] text-slate-500">${exp.receiptNo || '-'}</span></td>
     `;
@@ -898,19 +911,55 @@ async function confirmReturnCpo() {
 // -----------------------------------------------------------------------------
 function openExpenseModal() {
   document.getElementById('expenseAmountInput').value = '';
+  if (document.getElementById('expenseOriginalAmountInput')) document.getElementById('expenseOriginalAmountInput').value = '';
+  if (document.getElementById('expenseCurrencyInput')) document.getElementById('expenseCurrencyInput').value = 'ETB';
+  if (document.getElementById('expenseExchangeRateInput')) document.getElementById('expenseExchangeRateInput').value = '1';
+  if (document.getElementById('expenseContainerInput')) {
+    document.getElementById('expenseContainerInput').value = activeCockpitJob?.containerNumber || '';
+  }
+  if (document.getElementById('expenseReceiptInput')) document.getElementById('expenseReceiptInput').value = '';
   document.getElementById('expenseDescriptionInput').value = '';
   document.getElementById('expensePaidToInput').value = '';
   document.getElementById('modalAddExpense').classList.remove('hidden');
 }
 
+function handleExpenseCurrencyChange() {
+  const cur = document.getElementById('expenseCurrencyInput')?.value || 'ETB';
+  const rateEl = document.getElementById('expenseExchangeRateInput');
+  if (!rateEl) return;
+  if (cur === 'ETB') {
+    rateEl.value = '1';
+  } else if (cur === 'USD') {
+    rateEl.value = activeCockpitJob?.exchangeRate || '161.8102';
+  } else if (cur === 'DJF') {
+    const usdRate = Number(activeCockpitJob?.exchangeRate) || 161.8102;
+    rateEl.value = (usdRate / 175).toFixed(4);
+  }
+  recalculateExpenseEtb();
+}
+
+function recalculateExpenseEtb() {
+  const orig = Number(document.getElementById('expenseOriginalAmountInput')?.value) || 0;
+  const rate = Number(document.getElementById('expenseExchangeRateInput')?.value) || 1;
+  const etbEl = document.getElementById('expenseAmountInput');
+  if (etbEl && orig > 0) {
+    etbEl.value = (orig * rate).toFixed(2);
+  }
+}
+
 async function submitNewExpense() {
   const category = document.getElementById('expenseCategoryInput').value;
-  const description = document.getElementById('expenseDescriptionInput').value;
+  const description = document.getElementById('expenseDescriptionInput').value.trim();
+  const currency = document.getElementById('expenseCurrencyInput')?.value || 'ETB';
+  const exchangeRate = Number(document.getElementById('expenseExchangeRateInput')?.value) || 1;
+  const originalAmount = Number(document.getElementById('expenseOriginalAmountInput')?.value) || 0;
   const amount = document.getElementById('expenseAmountInput').value;
-  const paidTo = document.getElementById('expensePaidToInput').value;
+  const paidTo = document.getElementById('expensePaidToInput').value.trim();
+  const containerRef = document.getElementById('expenseContainerInput')?.value.trim() || '';
+  const receiptNo = document.getElementById('expenseReceiptInput')?.value.trim() || '';
 
   if (!description || !amount || Number(amount) <= 0) {
-    alert('Please provide a valid description and amount.');
+    alert('Please provide a valid description and ETB amount.');
     return;
   }
 
@@ -920,7 +969,16 @@ async function submitNewExpense() {
     const res = await fetch('/api/expenses', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ jobId, category, description, amount, paidTo })
+      body: JSON.stringify({
+        jobId, category, description,
+        currency,
+        originalAmount: originalAmount || Number(amount),
+        exchangeRate,
+        amount: Number(amount),
+        paidTo,
+        containerRef: containerRef || null,
+        receiptNo: receiptNo || undefined
+      })
     });
 
     if (res.ok) {
@@ -1385,8 +1443,8 @@ function switchView(viewName) {
     toggleMobileSidebar(false);
   }
 
-  // Hide all 6 distinct views
-  const views = ['dashboard', 'jobs', 'cpo', 'tax', 'cockpit', 'newjob'];
+  // Hide all views
+  const views = ['dashboard', 'jobs', 'cpo', 'clients', 'tax', 'cockpit', 'newjob'];
   views.forEach(v => {
     const el = document.getElementById(`view-${v}`);
     if (el) el.classList.add('hidden');
@@ -1410,6 +1468,9 @@ function switchView(viewName) {
   } else if (viewName === 'cpo') {
     breadcrumb.textContent = 'Multi-Bank CPO Guarantees Registry';
     loadCpoTable();
+  } else if (viewName === 'clients') {
+    breadcrumb.textContent = 'Client Account Balances (Running Ledger)';
+    loadClientsSummary();
   } else if (viewName === 'tax') {
     breadcrumb.textContent = 'Customs Duty & Tax Estimator (TAX.xlsx)';
   } else if (viewName === 'cockpit') {
@@ -1423,6 +1484,85 @@ function switchView(viewName) {
   window.scrollTo({ top: 0, behavior: 'smooth' });
   const mainScroll = document.querySelector('div.flex-1.overflow-y-auto');
   if (mainScroll) mainScroll.scrollTo({ top: 0, behavior: 'smooth' });
+}
+
+let cachedClientsSummary = [];
+
+async function loadClientsSummary() {
+  try {
+    const res = await fetch('/api/clients/summary');
+    if (res.ok) {
+      cachedClientsSummary = await res.json();
+      renderClientsSummaryTable();
+    }
+  } catch (err) {
+    console.error('Error loading clients summary:', err);
+  }
+}
+
+function renderClientsSummaryTable() {
+  const tbody = document.getElementById('clientsSummaryTableBody');
+  if (!tbody) return;
+  tbody.innerHTML = '';
+
+  const q = (document.getElementById('clientSummarySearch')?.value || '').toLowerCase().trim();
+  const list = q
+    ? cachedClientsSummary.filter(c =>
+        (c.clientName || '').toLowerCase().includes(q) ||
+        (c.tin || '').toLowerCase().includes(q) ||
+        (c.phone || '').toLowerCase().includes(q)
+      )
+    : cachedClientsSummary;
+
+  if (list.length === 0) {
+    tbody.innerHTML = `<tr><td colspan="9" class="text-center py-8 text-slate-400 italic">No client account records found.</td></tr>`;
+    return;
+  }
+
+  list.forEach((c, idx) => {
+    const tr = document.createElement('tr');
+    tr.className = 'border-b border-slate-100 hover:bg-slate-50';
+
+    const bal = Number(c.netBalance || 0);
+    const balClass = bal < 0 ? 'text-rose-600 font-black' : bal > 0 ? 'text-emerald-600 font-black' : 'text-slate-600 font-bold';
+    const balLabel = bal < 0 ? 'OWES NOHADA' : bal > 0 ? 'CREDIT / REFUND DUE' : 'SETTLED';
+
+    tr.innerHTML = `
+      <td class="text-center font-bold text-slate-400">${idx + 1}</td>
+      <td><div class="font-bold text-slate-900">${c.clientName}</div></td>
+      <td>
+        <div class="font-mono text-[11px] text-slate-700">${c.tin || '—'}</div>
+        <div class="text-[10px] text-slate-400">${c.phone || ''}</div>
+      </td>
+      <td class="text-center">
+        <span class="font-bold text-slate-800">${c.jobCount}</span>
+        <span class="text-[10px] text-slate-400">(${c.activeJobs} Act / ${c.clearedJobs} Clr)</span>
+      </td>
+      <td class="text-right tabular-nums font-semibold text-slate-800">${Number(c.totalOperatingCash || 0).toLocaleString()} ETB</td>
+      <td class="text-right tabular-nums font-semibold text-rose-700">${Number(c.totalExpenses || 0).toLocaleString()} ETB</td>
+      <td class="text-right tabular-nums font-semibold text-amber-700">${Number(c.totalGuaranteeCpo || 0).toLocaleString()} ETB</td>
+      <td class="text-right tabular-nums">
+        <div class="${balClass}">${bal > 0 ? '+' : ''}${bal.toLocaleString()} ETB</div>
+        <div class="text-[9px] font-bold tracking-wider text-slate-400">${balLabel}</div>
+      </td>
+      <td class="text-center">
+        <button onclick="viewClientJobs('${c.clientName.replace(/'/g, "\\'")}')" class="btn-card-action">
+          <i data-lucide="folder-open" class="w-3.5 h-3.5"></i>
+          <span>View Files</span>
+        </button>
+      </td>
+    `;
+    tbody.appendChild(tr);
+  });
+
+  refreshIcons();
+}
+
+function viewClientJobs(clientName) {
+  switchView('jobs');
+  const input = document.getElementById('filterConsignee');
+  if (input) input.value = clientName;
+  applyFilters();
 }
 
 function filterByPortAndSwitch(port) {
