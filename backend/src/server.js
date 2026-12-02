@@ -27,13 +27,72 @@ async function initPostgres() {
       connectionTimeoutMillis: 4000
     });
 
-    // Create state table if not exists
+    // Create state table & evolve relational schema if not exists
     await pgPool.query(`
       CREATE TABLE IF NOT EXISTS erp_state (
         id INT PRIMARY KEY DEFAULT 1,
         data JSONB NOT NULL,
         updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
       );
+      CREATE TABLE IF NOT EXISTS job_containers (
+        id VARCHAR(100) PRIMARY KEY,
+        job_id VARCHAR(100),
+        file_ref VARCHAR(100),
+        container_number VARCHAR(100) NOT NULL,
+        container_type VARCHAR(50),
+        seal_number VARCHAR(100),
+        arrival_date DATE,
+        free_days INT DEFAULT 14,
+        empty_returned BOOLEAN DEFAULT FALSE,
+        return_date DATE,
+        interchange_receipt VARCHAR(100),
+        created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+      );
+      CREATE TABLE IF NOT EXISTS job_items (
+        id VARCHAR(100) PRIMARY KEY,
+        job_id VARCHAR(100),
+        file_ref VARCHAR(100),
+        item_no INT,
+        hs_code VARCHAR(50),
+        description TEXT,
+        origin_country VARCHAR(50),
+        qty NUMERIC(12,2),
+        unit VARCHAR(30),
+        net_mass_kg NUMERIC(12,2),
+        gross_mass_kg NUMERIC(12,2),
+        fob_usd NUMERIC(15,2),
+        freight_etb NUMERIC(15,2),
+        insurance_etb NUMERIC(15,2),
+        other_costs_etb NUMERIC(15,2),
+        dpv_etb NUMERIC(15,2),
+        duty_rate NUMERIC(6,2),
+        excise_rate NUMERIC(6,2),
+        surtax_rate NUMERIC(6,2),
+        social_rate NUMERIC(6,2),
+        vat_rate NUMERIC(6,2),
+        wht_rate NUMERIC(6,2),
+        total_tax_etb NUMERIC(15,2),
+        created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+      );
+      ALTER TABLE jobs ADD COLUMN IF NOT EXISTS office_code VARCHAR(30);
+      ALTER TABLE jobs ADD COLUMN IF NOT EXISTS dj_agent VARCHAR(100);
+      ALTER TABLE jobs ADD COLUMN IF NOT EXISTS customer_name VARCHAR(255);
+      ALTER TABLE jobs ADD COLUMN IF NOT EXISTS declarant_name VARCHAR(255);
+      ALTER TABLE jobs ADD COLUMN IF NOT EXISTS exporter_name VARCHAR(255);
+      ALTER TABLE jobs ADD COLUMN IF NOT EXISTS permit_no VARCHAR(100);
+      ALTER TABLE jobs ADD COLUMN IF NOT EXISTS mark VARCHAR(100);
+      ALTER TABLE jobs ADD COLUMN IF NOT EXISTS opening_date DATE;
+      ALTER TABLE jobs ADD COLUMN IF NOT EXISTS arrival_date DATE;
+      ALTER TABLE jobs ADD COLUMN IF NOT EXISTS assessment_date DATE;
+      ALTER TABLE jobs ADD COLUMN IF NOT EXISTS exchange_rate NUMERIC(10,4);
+      ALTER TABLE jobs ADD COLUMN IF NOT EXISTS transport_doct VARCHAR(255);
+      ALTER TABLE jobs ADD COLUMN IF NOT EXISTS remarks TEXT;
+      ALTER TABLE jobs ADD COLUMN IF NOT EXISTS containers_data JSONB;
+      ALTER TABLE jobs ADD COLUMN IF NOT EXISTS items_data JSONB;
+      ALTER TABLE expenses ADD COLUMN IF NOT EXISTS currency VARCHAR(10) DEFAULT 'ETB';
+      ALTER TABLE expenses ADD COLUMN IF NOT EXISTS original_amount NUMERIC(15,2);
+      ALTER TABLE expenses ADD COLUMN IF NOT EXISTS exchange_rate NUMERIC(10,4) DEFAULT 1;
+      ALTER TABLE expenses ADD COLUMN IF NOT EXISTS container_ref VARCHAR(100);
     `);
 
     const res = await pgPool.query('SELECT data FROM erp_state WHERE id = 1');
@@ -81,32 +140,49 @@ async function syncRelationalTables(data) {
       [JSON.stringify(data)]
     );
 
+    const parseDate = (d) => (d && !isNaN(Date.parse(d))) ? new Date(d) : null;
+
     // 2. Sync Jobs & child tables
     if (Array.isArray(data.jobs)) {
       for (const j of data.jobs) {
         await pgPool.query(
           `INSERT INTO jobs (
-            id, file_ref_number, consignee_name, consignee_tin, consignee_phone, consignee_address,
-            assigned_staff, status, status_step, operation_port, bl_number, shipping_line,
-            vessel_name, voyage_number, origin_port, destination_port, delivery_terms, cargo_description,
-            package_qty, package_type, gross_weight_kg, tare_weight_kg, cbm, container_number,
-            container_type, seal_number, free_days_remaining, declaration_data, raw_data
+            id, file_ref_number, office_code, dj_agent, consignee_name, customer_name,
+            consignee_tin, consignee_phone, consignee_address, declarant_name, exporter_name,
+            assigned_staff, status, status_step, operation_port, bl_number, permit_no, mark,
+            shipping_line, vessel_name, voyage_number, origin_port, destination_port, delivery_terms,
+            cargo_description, package_qty, package_type, gross_weight_kg, tare_weight_kg, cbm,
+            container_number, container_type, seal_number, free_days_remaining,
+            opening_date, arrival_date, assessment_date, exchange_rate, transport_doct, remarks,
+            declaration_data, containers_data, items_data, raw_data
           ) VALUES (
-            $1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22,$23,$24,$25,$26,$27,$28,$29
+            $1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22,$23,$24,$25,$26,$27,$28,$29,$30,$31,$32,$33,$34,$35,$36,$37,$38,$39,$40,$41,$42,$43,$44
           ) ON CONFLICT (id) DO UPDATE SET
             file_ref_number = EXCLUDED.file_ref_number,
+            office_code = EXCLUDED.office_code,
+            dj_agent = EXCLUDED.dj_agent,
             consignee_name = EXCLUDED.consignee_name,
+            customer_name = EXCLUDED.customer_name,
+            permit_no = EXCLUDED.permit_no,
             status = EXCLUDED.status,
             status_step = EXCLUDED.status_step,
             free_days_remaining = EXCLUDED.free_days_remaining,
             declaration_data = EXCLUDED.declaration_data,
+            containers_data = EXCLUDED.containers_data,
+            items_data = EXCLUDED.items_data,
             raw_data = EXCLUDED.raw_data`,
           [
-            j.id, j.fileRefNumber || j.id, j.consignee ? j.consignee.name : null, j.consignee ? j.consignee.tin : null, j.consignee ? j.consignee.phone : null, j.consignee ? j.consignee.address : null,
-            j.assignedStaff, j.status, j.statusStep || 1, j.operationPort, j.blNumber, j.shippingLine,
-            j.vesselName, j.voyageNumber, j.originPort, j.destinationPort, j.deliveryTerms, j.cargoDescription,
-            j.packageQty, j.packageType, j.grossWeightKg, j.tareWeightKg, j.cbm, j.containerNumber,
-            j.containerType, j.sealNumber, j.freeDaysRemaining, JSON.stringify(j.declaration || {}), JSON.stringify(j)
+            j.id, j.fileRefNumber || j.id, j.officeCode || null, j.djAgent || null,
+            j.consignee ? j.consignee.name : null, j.customerName || (j.consignee ? j.consignee.customerRep : null),
+            j.consignee ? j.consignee.tin : null, j.consignee ? j.consignee.phone : null, j.consignee ? j.consignee.address : null,
+            j.declarantName || 'ABEMHUT TRADING PLC', j.exporterName || null,
+            j.assignedStaff, j.status, j.statusStep || 1, j.operationPort, j.blNumber, j.permitNo || null, j.mark || null,
+            j.shippingLine, j.vesselName, j.voyageNumber, j.originPort, j.destinationPort, j.deliveryTerms,
+            j.cargoDescription, j.packageQty, j.packageType, j.grossWeightKg, j.tareWeightKg, j.cbm,
+            j.containerNumber, j.containerType, j.sealNumber, j.freeDaysRemaining,
+            parseDate(j.openingDate), parseDate(j.arrivalDate), parseDate(j.assessmentDate),
+            j.exchangeRate || null, j.transportDoct || null, j.remarks || null,
+            JSON.stringify(j.declaration || {}), JSON.stringify(j.containers || []), JSON.stringify(j.items || []), JSON.stringify(j)
           ]
         );
       }
@@ -188,7 +264,7 @@ app.get('/api/alerts', (req, res) => {
 // 3. Get all jobs (with search & filter)
 app.get('/api/jobs', (req, res) => {
   const db = readDB();
-  const { search, port, status } = req.query;
+  const { search, port, status, djAgent } = req.query;
   
   let jobs = db.jobs.map(job => {
     // calculate ledger totals
@@ -200,13 +276,17 @@ app.get('/api/jobs', (req, res) => {
     const netBalance = operatingCash - totalExpenses;
     
     const heldCpo = (job.deposits || []).find(d => d.category === 'GUARANTEE_CPO' && d.status === 'HELD');
-    
+    const containersCount = Array.isArray(job.containers) && job.containers.length > 0
+      ? job.containers.length
+      : (job.containerNumber && job.containerNumber !== 'PENDING' ? 1 : 0);
+
     return {
       ...job,
       totalDeposits,
       operatingCash,
       totalExpenses,
       netBalance,
+      containersCount,
       cpoStatus: heldCpo ? 'HELD' : 'RETURNED'
     };
   });
@@ -216,9 +296,12 @@ app.get('/api/jobs', (req, res) => {
     jobs = jobs.filter(j => 
       j.fileRefNumber.toLowerCase().includes(q) ||
       (j.consignee?.name || '').toLowerCase().includes(q) ||
+      (j.customerName || '').toLowerCase().includes(q) ||
       (j.consignee?.tin || '').toLowerCase().includes(q) ||
       (j.blNumber || '').toLowerCase().includes(q) ||
-      (j.containerNumber || '').toLowerCase().includes(q)
+      (j.permitNo || '').toLowerCase().includes(q) ||
+      (j.containerNumber || '').toLowerCase().includes(q) ||
+      (j.containers || []).some(c => (c.containerNumber || '').toLowerCase().includes(q))
     );
   }
 
@@ -228,6 +311,10 @@ app.get('/api/jobs', (req, res) => {
 
   if (status && status !== 'ALL') {
     jobs = jobs.filter(j => j.status.toLowerCase() === status.toLowerCase());
+  }
+
+  if (djAgent && djAgent !== 'ALL') {
+    jobs = jobs.filter(j => (j.djAgent || '').toLowerCase() === djAgent.toLowerCase());
   }
 
   res.json(jobs);
@@ -262,19 +349,28 @@ app.get('/api/jobs/:id', (req, res) => {
   });
 });
 
-// 4b. Create New Job File (Digital Blue File Jacket)
+// 4b. Create New Job File (Digital Blue File Jacket - Full Master Registry Support)
 app.post('/api/jobs', (req, res) => {
   const db = readDB();
   const {
     fileRefNumber,
+    officeCode,
+    djAgent,
     consigneeName,
+    customerName,
     consigneeTin,
     consigneePhone,
     consigneeAddress,
     consigneeRep,
+    declarantName,
+    exporterName,
     blNumber,
+    permitNo,
+    mark,
     containerNumber,
     containerType,
+    containers,
+    items,
     operationPort,
     assignedStaff,
     shippingLine,
@@ -285,6 +381,12 @@ app.post('/api/jobs', (req, res) => {
     cbm,
     sealNumber,
     freeDaysRemaining,
+    openingDate,
+    arrivalDate,
+    assessmentDate,
+    exchangeRate,
+    transportDoct,
+    remarks,
     vesselName,
     voyageNumber,
     initialDepositAmount,
@@ -297,14 +399,14 @@ app.post('/api/jobs', (req, res) => {
     return res.status(400).json({ error: 'Consignee Name and Bill of Lading Number are required.' });
   }
 
-  const generatedRef = fileRefNumber || `NOH-${String(db.jobs.length + 246).padStart(5, '0')}/26`;
-  const jobId = generatedRef.replace('/', '-');
+  const generatedRef = fileRefNumber || `ABM${String(db.jobs.length + 241).padStart(3, '0')}/26`;
+  const jobId = generatedRef.replace(/\//g, '-');
 
   const initialDeposits = [];
   if (initialDepositAmount && Number(initialDepositAmount) > 0 && initialDepositCategory) {
     initialDeposits.push({
       id: `dep-${Date.now()}`,
-      date: new Date().toISOString().split('T')[0],
+      date: openingDate || new Date().toISOString().split('T')[0],
       amount: Number(initialDepositAmount),
       type: initialDepositType || 'CPO Guarantee',
       bank: initialDepositBank || 'Bank of Abyssinia (BOA)',
@@ -317,28 +419,68 @@ app.post('/api/jobs', (req, res) => {
     });
   }
 
-  const portNames = { 'MOJ': 'Mojo Dry Port', 'KAL': 'Kality Dry Port', 'DDL': 'Dewele / Djibouti' };
+  const portNames = {
+    'MOJ': 'Mojo Dry Port',
+    'NAZ': 'Adama / Nazreth Dry Port (NAZ00)',
+    'KAL': 'Kality Dry Port',
+    'DDL': 'Dewele / Djibouti'
+  };
+
+  // Normalize multi-container array (supports both containers[] array and legacy single container fields)
+  const normalizedContainers = Array.isArray(containers) && containers.length > 0
+    ? containers.map((c, idx) => ({
+        id: c.id || `ctr-${Date.now()}-${idx + 1}`,
+        containerNumber: c.containerNumber || 'PENDING',
+        containerType: c.containerType || containerType || "1*20' GP",
+        sealNumber: c.sealNumber || sealNumber || '',
+        arrivalDate: c.arrivalDate || arrivalDate || null,
+        freeDays: Number(c.freeDays || freeDaysRemaining) || 14,
+        emptyReturned: !!c.emptyReturned,
+        returnDate: c.returnDate || null,
+        interchangeReceipt: c.interchangeReceipt || null
+      }))
+    : [{
+        id: `ctr-${Date.now()}-1`,
+        containerNumber: containerNumber || 'PENDING',
+        containerType: containerType || "1*20' GP",
+        sealNumber: sealNumber || 'SEAL-' + Math.floor(1000000 + Math.random() * 9000000),
+        arrivalDate: arrivalDate || null,
+        freeDays: Number(freeDaysRemaining) || 14,
+        emptyReturned: false,
+        returnDate: null,
+        interchangeReceipt: null
+      }];
+
+  const primaryContainer = normalizedContainers[0];
+  const resolvedPort = operationPort || (officeCode && officeCode.includes('NAZ') ? 'NAZ' : officeCode && officeCode.includes('KAL') ? 'KAL' : officeCode && officeCode.includes('DDL') ? 'DDL' : 'MOJ');
 
   const newJob = {
     id: jobId,
     fileRefNumber: generatedRef,
+    officeCode: officeCode || `DJ/${resolvedPort}`,
+    djAgent: djAgent || 'DJIBODDA TRANSIT',
+    customerName: customerName || consigneeRep || consigneeName,
     consignee: {
       name: consigneeName,
       tin: consigneeTin || 'Pending TIN',
       phone: consigneePhone || '',
       address: consigneeAddress || 'Addis Ababa',
-      customerRep: consigneeRep || consigneeName
+      customerRep: customerName || consigneeRep || consigneeName
     },
+    declarantName: declarantName || 'ABEMHUT TRADING PLC',
+    exporterName: exporterName || '',
     assignedStaff: assignedStaff || 'Imran (0911525317)',
     status: 'In Transit',
     statusStep: 2,
-    operationPort: operationPort || 'MOJ',
+    operationPort: resolvedPort,
     blNumber: blNumber,
+    permitNo: permitNo || '',
+    mark: mark || 'CY/TO CY',
     shippingLine: shippingLine || 'CMA CGM',
     vesselName: vesselName || '',
     voyageNumber: voyageNumber || '',
     originPort: 'Nansha Pt (China)',
-    destinationPort: portNames[operationPort] || 'Mojo Dry Port',
+    destinationPort: portNames[resolvedPort] || 'Mojo Dry Port',
     deliveryTerms: deliveryTerms || 'FOB',
     cargoDescription: cargoDescription || 'General Commercial Cargo',
     packageQty: Number(packageQty) || 100,
@@ -346,14 +488,28 @@ app.post('/api/jobs', (req, res) => {
     grossWeightKg: Number(grossWeightKg) || 0,
     tareWeightKg: 2180,
     cbm: Number(cbm) || 0,
-    containerNumber: containerNumber || 'PENDING',
-    containerType: containerType || "1*20' GP",
-    sealNumber: sealNumber || 'SEAL-' + Math.floor(1000000 + Math.random() * 9000000),
-    freeDaysRemaining: Number(freeDaysRemaining) || 14,
+    containerNumber: primaryContainer.containerNumber,
+    containerType: primaryContainer.containerType,
+    sealNumber: primaryContainer.sealNumber,
+    freeDaysRemaining: primaryContainer.freeDays,
+    containers: normalizedContainers,
+    items: Array.isArray(items) ? items : [],
+    openingDate: openingDate || new Date().toISOString().split('T')[0],
+    arrivalDate: arrivalDate || null,
+    assessmentDate: assessmentDate || null,
+    exchangeRate: exchangeRate ? Number(exchangeRate) : null,
+    transportDoct: transportDoct || '',
+    remarks: remarks || '',
     declaration: {
-      decRequestDate: new Date().toISOString().split('T')[0],
+      decRequestDate: openingDate || new Date().toISOString().split('T')[0],
       decNumber: 'Pending Dec',
       decDate: null,
+      regNumber: null,
+      regDate: null,
+      assessmentNo: null,
+      assessmentDate: assessmentDate || null,
+      receiptNo: null,
+      receiptDate: null,
       customsTaxTotal: 0,
       transitPermitted: true,
       emptyGuaranteeApproved: false
@@ -366,7 +522,7 @@ app.post('/api/jobs', (req, res) => {
       { code: '005', name: 'Packing List', ref: 'PL-' + blNumber, date: new Date().toISOString().split('T')[0], status: 'verified' },
       { code: '006', name: 'Bill of Lading', ref: blNumber, date: new Date().toISOString().split('T')[0], status: 'verified' },
       { code: '007', name: 'Certificate of Origin', ref: 'CO-CN', date: new Date().toISOString().split('T')[0], status: 'verified' },
-      { code: '008', name: 'Bank Permit / Debit Advice', ref: 'BP-PENDING', date: null, status: 'missing' },
+      { code: '008', name: 'Bank Permit / Debit Advice', ref: permitNo || 'BP-PENDING', date: permitNo ? new Date().toISOString().split('T')[0] : null, status: permitNo ? 'verified' : 'missing' },
       { code: '034', name: 'Insurance Cost Voucher', ref: 'INS-PENDING', date: null, status: 'missing' },
       { code: 'DEC', name: 'Customs Assessment Notice', ref: 'Assessment Pending', date: null, status: 'missing' },
       { code: 'GRN', name: 'Guarantee Letter for Empty Return', ref: 'Pending Approval', date: null, status: 'missing' },
@@ -378,6 +534,107 @@ app.post('/api/jobs', (req, res) => {
   writeDB(db);
 
   res.status(201).json({ success: true, job: newJob });
+});
+
+// 4b-2. Update Job Master Fields / Containers / Items
+app.put('/api/jobs/:id', (req, res) => {
+  const db = readDB();
+  const idOrRef = req.params.id;
+  const job = db.jobs.find(j => j.id === idOrRef || j.fileRefNumber.replace('/', '-') === idOrRef || j.fileRefNumber === idOrRef);
+  if (!job) {
+    return res.status(404).json({ error: 'Job file not found' });
+  }
+
+  const updatable = [
+    'officeCode', 'djAgent', 'customerName', 'declarantName', 'exporterName',
+    'permitNo', 'mark', 'openingDate', 'arrivalDate', 'assessmentDate',
+    'exchangeRate', 'transportDoct', 'remarks', 'operationPort', 'assignedStaff',
+    'blNumber', 'shippingLine', 'cargoDescription', 'deliveryTerms', 'containers', 'items'
+  ];
+
+  updatable.forEach(field => {
+    if (req.body[field] !== undefined) {
+      job[field] = req.body[field];
+    }
+  });
+
+  if (Array.isArray(job.containers) && job.containers.length > 0) {
+    job.containerNumber = job.containers[0].containerNumber;
+    job.containerType = job.containers[0].containerType;
+    job.sealNumber = job.containers[0].sealNumber;
+  }
+
+  writeDB(db);
+  res.json({ success: true, job });
+});
+
+// 4b-3. Add Container to an Existing Job
+app.post('/api/jobs/:id/containers', (req, res) => {
+  const db = readDB();
+  const idOrRef = req.params.id;
+  const job = db.jobs.find(j => j.id === idOrRef || j.fileRefNumber.replace('/', '-') === idOrRef || j.fileRefNumber === idOrRef);
+  if (!job) {
+    return res.status(404).json({ error: 'Job file not found' });
+  }
+
+  const { containerNumber, containerType, sealNumber, arrivalDate, freeDays } = req.body;
+  if (!containerNumber) {
+    return res.status(400).json({ error: 'Container Number is required.' });
+  }
+
+  if (!Array.isArray(job.containers)) {
+    job.containers = job.containerNumber && job.containerNumber !== 'PENDING'
+      ? [{
+          id: `ctr-${job.id}-1`,
+          containerNumber: job.containerNumber,
+          containerType: job.containerType || "1*20' GP",
+          sealNumber: job.sealNumber || '',
+          arrivalDate: job.arrivalDate || null,
+          freeDays: job.freeDaysRemaining || 14,
+          emptyReturned: false
+        }]
+      : [];
+  }
+
+  const newCtr = {
+    id: `ctr-${Date.now()}`,
+    containerNumber,
+    containerType: containerType || "1*20' GP",
+    sealNumber: sealNumber || '',
+    arrivalDate: arrivalDate || job.arrivalDate || null,
+    freeDays: Number(freeDays) || 14,
+    emptyReturned: false,
+    returnDate: null,
+    interchangeReceipt: null
+  };
+
+  job.containers.push(newCtr);
+  if (!job.containerNumber || job.containerNumber === 'PENDING') {
+    job.containerNumber = newCtr.containerNumber;
+    job.containerType = newCtr.containerType;
+  }
+
+  writeDB(db);
+  res.status(201).json({ success: true, container: newCtr, containers: job.containers });
+});
+
+// 4b-4. Mark Container Empty Returned / Update Container
+app.put('/api/jobs/:id/containers/:containerId', (req, res) => {
+  const db = readDB();
+  const idOrRef = req.params.id;
+  const job = db.jobs.find(j => j.id === idOrRef || j.fileRefNumber.replace('/', '-') === idOrRef || j.fileRefNumber === idOrRef);
+  if (!job) {
+    return res.status(404).json({ error: 'Job file not found' });
+  }
+
+  const ctr = (job.containers || []).find(c => c.id === req.params.containerId || c.containerNumber === req.params.containerId);
+  if (!ctr) {
+    return res.status(404).json({ error: 'Container not found' });
+  }
+
+  Object.assign(ctr, req.body);
+  writeDB(db);
+  res.json({ success: true, container: ctr });
 });
 
 // 4c. Toggle Document Verified Status
@@ -453,7 +710,11 @@ app.put('/api/jobs/:id/stage', (req, res) => {
 app.put('/api/jobs/:id/tax-assessment', (req, res) => {
   const db = readDB();
   const idOrRef = req.params.id;
-  const { decNumber, receiptNo, mode, duty, excise, surtax, socialWelfare, vat, withholding, totalTaxPaid } = req.body;
+  const {
+    decNumber, decDate, regNumber, regDate, assessmentNo, assessmentDate,
+    receiptNo, receiptDate, mode, exchangeRate, bankPermitNo, items,
+    duty, excise, surtax, socialWelfare, vat, withholding, totalTaxPaid
+  } = req.body;
 
   const job = db.jobs.find(j => j.id === idOrRef || j.fileRefNumber === idOrRef);
   if (!job) {
@@ -461,11 +722,27 @@ app.put('/api/jobs/:id/tax-assessment', (req, res) => {
   }
 
   if (!job.declaration) job.declaration = {};
-  if (decNumber) job.declaration.decNumber = decNumber;
+  if (decNumber !== undefined) job.declaration.decNumber = decNumber;
+  if (decDate !== undefined) job.declaration.decDate = decDate;
+  if (regNumber !== undefined) job.declaration.regNumber = regNumber;
+  if (regDate !== undefined) job.declaration.regDate = regDate;
+  if (assessmentNo !== undefined) job.declaration.assessmentNo = assessmentNo;
+  if (assessmentDate !== undefined) {
+    job.declaration.assessmentDate = assessmentDate;
+    job.assessmentDate = assessmentDate;
+  }
+  if (receiptDate !== undefined) job.declaration.receiptDate = receiptDate;
+  if (exchangeRate !== undefined) job.exchangeRate = Number(exchangeRate) || job.exchangeRate;
+  if (bankPermitNo !== undefined) job.permitNo = bankPermitNo;
+  if (Array.isArray(items)) job.items = items;
+
   if (!job.declaration.taxBreakdown) job.declaration.taxBreakdown = {};
 
   const tax = job.declaration.taxBreakdown;
-  if (receiptNo !== undefined) tax.receiptNo = receiptNo;
+  if (receiptNo !== undefined) {
+    tax.receiptNo = receiptNo;
+    job.declaration.receiptNo = receiptNo;
+  }
   if (mode !== undefined) tax.mode = mode;
   if (duty !== undefined) tax.importDuty = Number(duty) || 0;
   if (excise !== undefined) tax.exciseTax = Number(excise) || 0;
@@ -582,24 +859,35 @@ app.get('/api/cpo', (req, res) => {
   res.json(allDeposits);
 });
 
-// 7. Add Disbursed Expense
+// 7. Add Disbursed Expense (Supports ETB, USD, DJF with Exchange Rate)
 app.post('/api/expenses', (req, res) => {
   const db = readDB();
-  const { jobId, category, description, amount, paidTo, receiptNo } = req.body;
+  const { jobId, category, description, amount, currency, originalAmount, exchangeRate, paidTo, receiptNo, containerRef, date } = req.body;
 
   const job = db.jobs.find(j => j.id === jobId || j.fileRefNumber === jobId);
   if (!job) {
     return res.status(404).json({ error: 'Job file not found' });
   }
 
+  const resolvedCurrency = currency || 'ETB';
+  const resolvedRate = Number(exchangeRate) || 1;
+  const resolvedOriginal = originalAmount !== undefined ? Number(originalAmount) : Number(amount);
+  const computedEtbAmount = amount !== undefined && amount !== ''
+    ? Number(amount)
+    : Number((resolvedOriginal * resolvedRate).toFixed(2));
+
   const newExpense = {
     id: `exp-${Date.now()}`,
-    date: new Date().toISOString().split('T')[0],
+    date: date || new Date().toISOString().split('T')[0],
     category: category || 'Transport',
     description: description || 'Port clearance expense',
-    amount: Number(amount),
+    currency: resolvedCurrency,
+    originalAmount: resolvedOriginal,
+    exchangeRate: resolvedRate,
+    amount: computedEtbAmount,
     paidTo: paidTo || 'Driver/Vendor',
-    receiptNo: receiptNo || `RCP-${Math.floor(1000 + Math.random() * 9000)}`
+    receiptNo: receiptNo || `RCP-${Math.floor(1000 + Math.random() * 9000)}`,
+    containerRef: containerRef || null
   };
 
   if (!job.expenses) job.expenses = [];
@@ -609,7 +897,58 @@ app.post('/api/expenses', (req, res) => {
   res.status(201).json({ success: true, expense: newExpense });
 });
 
-// 8. Tax Calculation Engine (Direct formula from TAX.xlsx)
+// 7b. Client Running Balance Summary (Previous Outstanding + Current Sum across Jobs)
+app.get('/api/clients/summary', (req, res) => {
+  const db = readDB();
+  const clientMap = {};
+
+  (db.jobs || []).forEach(job => {
+    const clientName = (job.consignee?.name || job.customerName || 'Unknown Client').trim();
+    const key = clientName.toUpperCase();
+
+    if (!clientMap[key]) {
+      clientMap[key] = {
+        clientName,
+        tin: job.consignee?.tin || '',
+        phone: job.consignee?.phone || '',
+        jobCount: 0,
+        activeJobs: 0,
+        clearedJobs: 0,
+        totalOperatingCash: 0,
+        totalGuaranteeCpo: 0,
+        totalExpenses: 0,
+        netBalance: 0,
+        jobs: []
+      };
+    }
+
+    const c = clientMap[key];
+    c.jobCount += 1;
+    if (job.status === 'Cleared') c.clearedJobs += 1;
+    else c.activeJobs += 1;
+
+    const opCash = (job.deposits || []).filter(d => d.category === 'OPERATIONAL_CASH').reduce((s, d) => s + (Number(d.amount) || 0), 0);
+    const cpoHeld = (job.deposits || []).filter(d => d.category === 'GUARANTEE_CPO' && d.status === 'HELD').reduce((s, d) => s + (Number(d.amount) || 0), 0);
+    const expTotal = (job.expenses || []).reduce((s, e) => s + (Number(e.amount) || 0), 0);
+
+    c.totalOperatingCash += opCash;
+    c.totalGuaranteeCpo += cpoHeld;
+    c.totalExpenses += expTotal;
+    c.netBalance = c.totalOperatingCash - c.totalExpenses;
+    c.jobs.push({
+      id: job.id,
+      fileRefNumber: job.fileRefNumber,
+      status: job.status,
+      operatingCash: opCash,
+      expenses: expTotal,
+      netBalance: opCash - expTotal
+    });
+  });
+
+  res.json(Object.values(clientMap));
+});
+
+// 8. Tax Calculation Engine (Direct formula from TAX.xlsx & eCMS Declaration)
 app.post('/api/tax/estimate', (req, res) => {
   const { exchangeRate = 125.50, items = [] } = req.body;
 
@@ -621,6 +960,7 @@ app.post('/api/tax/estimate', (req, res) => {
   let grandTotalDutyEtb = 0;
   let grandTotalExciseEtb = 0;
   let grandTotalSurtaxEtb = 0;
+  let grandTotalSocialEtb = 0;
   let grandTotalVatEtb = 0;
   let grandTotalWhtEtb = 0;
   let grandTotalTaxEtb = 0;
@@ -637,16 +977,21 @@ app.post('/api/tax/estimate', (req, res) => {
     // DPV Formula
     const dpvEtb = (fobUsd * exchangeRate) + freightEtb + insuranceEtb + otherEtb;
     
-    // Ethiopian Tariff Rates (Ready made garments: Duty 35%, Excise 30%, Surtax 10%, VAT 15%, WHT 3%)
+    // Per-item Ethiopian Tariff Rates (defaults match standard garments, overridable per HS code)
     const dutyRate = item.dutyRate !== undefined ? Number(item.dutyRate) : 0.35;
-    const exciseRate = item.exciseRate !== undefined ? Number(item.exciseRate) : 0.057; // effective excise base
+    const exciseRate = item.exciseRate !== undefined ? Number(item.exciseRate) : 0.057;
+    const surtaxRate = item.surtaxRate !== undefined ? Number(item.surtaxRate) : 0.10;
+    const socialRate = item.socialRate !== undefined ? Number(item.socialRate) : 0.03;
+    const vatRate = item.vatRate !== undefined ? Number(item.vatRate) : 0.15;
+    const whtRate = item.whtRate !== undefined ? Number(item.whtRate) : 0.03;
     
     const dutyEtb = dpvEtb * dutyRate;
     const exciseEtb = (dpvEtb + dutyEtb) * exciseRate;
-    const surtaxEtb = (dpvEtb + dutyEtb + exciseEtb) * 0.10;
-    const vatEtb = (dpvEtb + dutyEtb + exciseEtb + surtaxEtb) * 0.15;
-    const whtEtb = dpvEtb * 0.03;
-    const totalTaxEtb = dutyEtb + exciseEtb + surtaxEtb + vatEtb + whtEtb;
+    const surtaxEtb = (dpvEtb + dutyEtb + exciseEtb) * surtaxRate;
+    const socialEtb = dpvEtb * socialRate;
+    const vatEtb = (dpvEtb + dutyEtb + exciseEtb + surtaxEtb + socialEtb) * vatRate;
+    const whtEtb = dpvEtb * whtRate;
+    const totalTaxEtb = dutyEtb + exciseEtb + surtaxEtb + socialEtb + vatEtb + whtEtb;
 
     grandTotalFobUsd += fobUsd;
     grandTotalFreightEtb += freightEtb;
@@ -656,12 +1001,14 @@ app.post('/api/tax/estimate', (req, res) => {
     grandTotalDutyEtb += dutyEtb;
     grandTotalExciseEtb += exciseEtb;
     grandTotalSurtaxEtb += surtaxEtb;
+    grandTotalSocialEtb += socialEtb;
     grandTotalVatEtb += vatEtb;
     grandTotalWhtEtb += whtEtb;
     grandTotalTaxEtb += totalTaxEtb;
 
     return {
       id: item.id || index + 1,
+      hsCode: item.hsCode || '',
       description: item.description,
       qty,
       unitPriceUsd,
@@ -670,9 +1017,14 @@ app.post('/api/tax/estimate', (req, res) => {
       insuranceEtb: Number(insuranceEtb.toFixed(2)),
       otherEtb: Number(otherEtb.toFixed(2)),
       dpvEtb: Number(dpvEtb.toFixed(2)),
+      dutyRate,
+      exciseRate,
+      surtaxRate,
+      socialRate,
       dutyEtb: Number(dutyEtb.toFixed(2)),
       exciseEtb: Number(exciseEtb.toFixed(2)),
       surtaxEtb: Number(surtaxEtb.toFixed(2)),
+      socialEtb: Number(socialEtb.toFixed(2)),
       vatEtb: Number(vatEtb.toFixed(2)),
       whtEtb: Number(whtEtb.toFixed(2)),
       totalTaxEtb: Number(totalTaxEtb.toFixed(2))
@@ -691,6 +1043,7 @@ app.post('/api/tax/estimate', (req, res) => {
       totalDutyEtb: Number(grandTotalDutyEtb.toFixed(2)),
       totalExciseEtb: Number(grandTotalExciseEtb.toFixed(2)),
       totalSurtaxEtb: Number(grandTotalSurtaxEtb.toFixed(2)),
+      totalSocialEtb: Number(grandTotalSocialEtb.toFixed(2)),
       totalVatEtb: Number(grandTotalVatEtb.toFixed(2)),
       totalWhtEtb: Number(grandTotalWhtEtb.toFixed(2)),
       grandTotalTaxEtb: Number(grandTotalTaxEtb.toFixed(2))

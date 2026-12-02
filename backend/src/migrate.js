@@ -46,6 +46,7 @@ async function runMigration() {
         transit_mojo INT DEFAULT 0,
         transit_kality INT DEFAULT 0,
         transit_djibouti INT DEFAULT 0,
+        transit_naz INT DEFAULT 0,
         total_disbursed NUMERIC(15,2) DEFAULT 0,
         updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
       );
@@ -54,15 +55,22 @@ async function runMigration() {
       CREATE TABLE IF NOT EXISTS jobs (
         id VARCHAR(100) PRIMARY KEY,
         file_ref_number VARCHAR(100) NOT NULL,
+        office_code VARCHAR(30),
+        dj_agent VARCHAR(100),
         consignee_name VARCHAR(255),
+        customer_name VARCHAR(255),
         consignee_tin VARCHAR(50),
         consignee_phone VARCHAR(50),
         consignee_address TEXT,
+        declarant_name VARCHAR(255),
+        exporter_name VARCHAR(255),
         assigned_staff VARCHAR(100),
         status VARCHAR(50),
         status_step INT DEFAULT 1,
         operation_port VARCHAR(50),
         bl_number VARCHAR(100),
+        permit_no VARCHAR(100),
+        mark VARCHAR(100),
         shipping_line VARCHAR(100),
         vessel_name VARCHAR(100),
         voyage_number VARCHAR(50),
@@ -79,9 +87,61 @@ async function runMigration() {
         container_type VARCHAR(50),
         seal_number VARCHAR(100),
         free_days_remaining INT,
+        opening_date DATE,
+        arrival_date DATE,
+        assessment_date DATE,
+        exchange_rate NUMERIC(10,4),
+        transport_doct VARCHAR(255),
+        remarks TEXT,
         declaration_data JSONB,
+        containers_data JSONB,
+        items_data JSONB,
         created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
         raw_data JSONB
+      );
+
+      -- Job Containers Table (Multi-Container Support)
+      CREATE TABLE IF NOT EXISTS job_containers (
+        id VARCHAR(100) PRIMARY KEY,
+        job_id VARCHAR(100),
+        file_ref VARCHAR(100),
+        container_number VARCHAR(100) NOT NULL,
+        container_type VARCHAR(50),
+        seal_number VARCHAR(100),
+        arrival_date DATE,
+        free_days INT DEFAULT 14,
+        empty_returned BOOLEAN DEFAULT FALSE,
+        return_date DATE,
+        interchange_receipt VARCHAR(100),
+        created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+      );
+
+      -- Job Declaration Items Table (HS Code & Tax Breakdown per Item)
+      CREATE TABLE IF NOT EXISTS job_items (
+        id VARCHAR(100) PRIMARY KEY,
+        job_id VARCHAR(100),
+        file_ref VARCHAR(100),
+        item_no INT,
+        hs_code VARCHAR(50),
+        description TEXT,
+        origin_country VARCHAR(50),
+        qty NUMERIC(12,2),
+        unit VARCHAR(30),
+        net_mass_kg NUMERIC(12,2),
+        gross_mass_kg NUMERIC(12,2),
+        fob_usd NUMERIC(15,2),
+        freight_etb NUMERIC(15,2),
+        insurance_etb NUMERIC(15,2),
+        other_costs_etb NUMERIC(15,2),
+        dpv_etb NUMERIC(15,2),
+        duty_rate NUMERIC(6,2),
+        excise_rate NUMERIC(6,2),
+        surtax_rate NUMERIC(6,2),
+        social_rate NUMERIC(6,2),
+        vat_rate NUMERIC(6,2),
+        wht_rate NUMERIC(6,2),
+        total_tax_etb NUMERIC(15,2),
+        created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
       );
 
       -- Deposits / CPO Guarantees Table
@@ -102,7 +162,7 @@ async function runMigration() {
         created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
       );
 
-      -- Expenses / Disbursements Table
+      -- Expenses / Disbursements Table (Multi-Currency Support)
       CREATE TABLE IF NOT EXISTS expenses (
         id VARCHAR(100) PRIMARY KEY,
         job_id VARCHAR(100),
@@ -110,9 +170,13 @@ async function runMigration() {
         date DATE,
         category VARCHAR(100),
         description TEXT,
+        currency VARCHAR(10) DEFAULT 'ETB',
+        original_amount NUMERIC(15,2),
+        exchange_rate NUMERIC(10,4) DEFAULT 1,
         amount NUMERIC(15,2) NOT NULL,
         paid_to VARCHAR(255),
         receipt_no VARCHAR(100),
+        container_ref VARCHAR(100),
         created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
       );
 
@@ -134,8 +198,30 @@ async function runMigration() {
         data JSONB NOT NULL,
         updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
       );
+
+      -- Safe schema evolution for existing tables
+      ALTER TABLE erp_stats ADD COLUMN IF NOT EXISTS transit_naz INT DEFAULT 0;
+      ALTER TABLE jobs ADD COLUMN IF NOT EXISTS office_code VARCHAR(30);
+      ALTER TABLE jobs ADD COLUMN IF NOT EXISTS dj_agent VARCHAR(100);
+      ALTER TABLE jobs ADD COLUMN IF NOT EXISTS customer_name VARCHAR(255);
+      ALTER TABLE jobs ADD COLUMN IF NOT EXISTS declarant_name VARCHAR(255);
+      ALTER TABLE jobs ADD COLUMN IF NOT EXISTS exporter_name VARCHAR(255);
+      ALTER TABLE jobs ADD COLUMN IF NOT EXISTS permit_no VARCHAR(100);
+      ALTER TABLE jobs ADD COLUMN IF NOT EXISTS mark VARCHAR(100);
+      ALTER TABLE jobs ADD COLUMN IF NOT EXISTS opening_date DATE;
+      ALTER TABLE jobs ADD COLUMN IF NOT EXISTS arrival_date DATE;
+      ALTER TABLE jobs ADD COLUMN IF NOT EXISTS assessment_date DATE;
+      ALTER TABLE jobs ADD COLUMN IF NOT EXISTS exchange_rate NUMERIC(10,4);
+      ALTER TABLE jobs ADD COLUMN IF NOT EXISTS transport_doct VARCHAR(255);
+      ALTER TABLE jobs ADD COLUMN IF NOT EXISTS remarks TEXT;
+      ALTER TABLE jobs ADD COLUMN IF NOT EXISTS containers_data JSONB;
+      ALTER TABLE jobs ADD COLUMN IF NOT EXISTS items_data JSONB;
+      ALTER TABLE expenses ADD COLUMN IF NOT EXISTS currency VARCHAR(10) DEFAULT 'ETB';
+      ALTER TABLE expenses ADD COLUMN IF NOT EXISTS original_amount NUMERIC(15,2);
+      ALTER TABLE expenses ADD COLUMN IF NOT EXISTS exchange_rate NUMERIC(10,4) DEFAULT 1;
+      ALTER TABLE expenses ADD COLUMN IF NOT EXISTS container_ref VARCHAR(100);
     `);
-    console.log('✅ Structured PostgreSQL tables created (jobs, deposits, expenses, demurrage_alerts, erp_stats, company_info, erp_state)!');
+    console.log('✅ Structured PostgreSQL tables created & migrated (jobs, job_containers, job_items, deposits, expenses, demurrage_alerts, erp_stats, company_info, erp_state)!');
 
     // 2. Populate company_info
     await pool.query('DELETE FROM company_info');
@@ -168,31 +254,76 @@ async function runMigration() {
       }
     }
 
-    // 5. Populate Jobs, Deposits, Expenses
+    // 5. Populate Jobs, Containers, Items, Deposits, Expenses
+    await pool.query('DELETE FROM job_items');
+    await pool.query('DELETE FROM job_containers');
     await pool.query('DELETE FROM expenses');
     await pool.query('DELETE FROM deposits');
     await pool.query('DELETE FROM jobs');
 
     if (Array.isArray(data.jobs)) {
       for (const j of data.jobs) {
+        const parseDate = (d) => (d && !isNaN(Date.parse(d))) ? new Date(d) : null;
         await pool.query(
           `INSERT INTO jobs (
-            id, file_ref_number, consignee_name, consignee_tin, consignee_phone, consignee_address,
-            assigned_staff, status, status_step, operation_port, bl_number, shipping_line,
-            vessel_name, voyage_number, origin_port, destination_port, delivery_terms, cargo_description,
-            package_qty, package_type, gross_weight_kg, tare_weight_kg, cbm, container_number,
-            container_type, seal_number, free_days_remaining, declaration_data, raw_data
+            id, file_ref_number, office_code, dj_agent, consignee_name, customer_name,
+            consignee_tin, consignee_phone, consignee_address, declarant_name, exporter_name,
+            assigned_staff, status, status_step, operation_port, bl_number, permit_no, mark,
+            shipping_line, vessel_name, voyage_number, origin_port, destination_port, delivery_terms,
+            cargo_description, package_qty, package_type, gross_weight_kg, tare_weight_kg, cbm,
+            container_number, container_type, seal_number, free_days_remaining,
+            opening_date, arrival_date, assessment_date, exchange_rate, transport_doct, remarks,
+            declaration_data, containers_data, items_data, raw_data
           ) VALUES (
-            $1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22,$23,$24,$25,$26,$27,$28,$29
+            $1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22,$23,$24,$25,$26,$27,$28,$29,$30,$31,$32,$33,$34,$35,$36,$37,$38,$39,$40,$41,$42,$43,$44
           )`,
           [
-            j.id, j.fileRefNumber || j.id, j.consignee ? j.consignee.name : null, j.consignee ? j.consignee.tin : null, j.consignee ? j.consignee.phone : null, j.consignee ? j.consignee.address : null,
-            j.assignedStaff, j.status, j.statusStep || 1, j.operationPort, j.blNumber, j.shippingLine,
-            j.vesselName, j.voyageNumber, j.originPort, j.destinationPort, j.deliveryTerms, j.cargoDescription,
-            j.packageQty, j.packageType, j.grossWeightKg, j.tareWeightKg, j.cbm, j.containerNumber,
-            j.containerType, j.sealNumber, j.freeDaysRemaining, JSON.stringify(j.declaration || {}), JSON.stringify(j)
+            j.id, j.fileRefNumber || j.id, j.officeCode || null, j.djAgent || null,
+            j.consignee ? j.consignee.name : null, j.customerName || (j.consignee ? j.consignee.customerRep : null),
+            j.consignee ? j.consignee.tin : null, j.consignee ? j.consignee.phone : null, j.consignee ? j.consignee.address : null,
+            j.declarantName || 'ABEMHUT TRADING PLC', j.exporterName || null,
+            j.assignedStaff, j.status, j.statusStep || 1, j.operationPort, j.blNumber, j.permitNo || null, j.mark || null,
+            j.shippingLine, j.vesselName, j.voyageNumber, j.originPort, j.destinationPort, j.deliveryTerms,
+            j.cargoDescription, j.packageQty, j.packageType, j.grossWeightKg, j.tareWeightKg, j.cbm,
+            j.containerNumber, j.containerType, j.sealNumber, j.freeDaysRemaining,
+            parseDate(j.openingDate), parseDate(j.arrivalDate), parseDate(j.assessmentDate),
+            j.exchangeRate || null, j.transportDoct || null, j.remarks || null,
+            JSON.stringify(j.declaration || {}), JSON.stringify(j.containers || []), JSON.stringify(j.items || []), JSON.stringify(j)
           ]
         );
+
+        // Containers
+        const containersList = Array.isArray(j.containers) && j.containers.length > 0
+          ? j.containers
+          : (j.containerNumber ? [{
+              id: `ctr-${j.id}-1`,
+              containerNumber: j.containerNumber,
+              containerType: j.containerType || "1*20' GP",
+              sealNumber: j.sealNumber || null,
+              arrivalDate: j.arrivalDate || null,
+              freeDays: j.freeDaysRemaining || 14,
+              emptyReturned: false
+            }] : []);
+
+        for (const c of containersList) {
+          await pool.query(
+            `INSERT INTO job_containers (id, job_id, file_ref, container_number, container_type, seal_number, arrival_date, free_days, empty_returned, return_date, interchange_receipt)
+             VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11)`,
+            [c.id || `ctr-${j.id}-${c.containerNumber}`, j.id, j.fileRefNumber || j.id, c.containerNumber, c.containerType, c.sealNumber, parseDate(c.arrivalDate), c.freeDays || 14, !!c.emptyReturned, parseDate(c.returnDate), c.interchangeReceipt || null]
+          );
+        }
+
+        // Declaration Items
+        if (Array.isArray(j.items)) {
+          for (let idx = 0; idx < j.items.length; idx++) {
+            const it = j.items[idx];
+            await pool.query(
+              `INSERT INTO job_items (id, job_id, file_ref, item_no, hs_code, description, origin_country, qty, unit, net_mass_kg, gross_mass_kg, fob_usd, freight_etb, insurance_etb, other_costs_etb, dpv_etb, duty_rate, excise_rate, surtax_rate, social_rate, vat_rate, wht_rate, total_tax_etb)
+               VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22,$23)`,
+              [it.id || `itm-${j.id}-${idx + 1}`, j.id, j.fileRefNumber || j.id, it.itemNo || idx + 1, it.hsCode || null, it.description || null, it.originCountry || 'CN', it.qty || 0, it.unit || 'UNT', it.netMassKg || 0, it.grossMassKg || 0, it.fobUsd || 0, it.freightEtb || 0, it.insuranceEtb || 0, it.otherCostsEtb || 0, it.dpvEtb || 0, it.dutyRate || 0, it.exciseRate || 0, it.surtaxRate || 0, it.socialRate || 0, it.vatRate || 15, it.whtRate || 3, it.totalTaxEtb || 0]
+            );
+          }
+        }
 
         // Deposits
         if (Array.isArray(j.deposits)) {
@@ -200,7 +331,7 @@ async function runMigration() {
             await pool.query(
               `INSERT INTO deposits (id, job_id, file_ref, date, amount, type, bank, category, purpose, status, returned_to, return_date, remarks)
                VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13)`,
-              [dep.id, j.id, j.fileRefNumber || j.id, dep.date ? new Date(dep.date) : null, dep.amount, dep.type, dep.bank, dep.category, dep.purpose, dep.status, dep.returnedTo, dep.returnDate ? new Date(dep.returnDate) : null, dep.remarks]
+              [dep.id, j.id, j.fileRefNumber || j.id, parseDate(dep.date), dep.amount, dep.type, dep.bank, dep.category, dep.purpose, dep.status, dep.returnedTo, parseDate(dep.returnDate), dep.remarks]
             );
           }
         }
@@ -209,9 +340,9 @@ async function runMigration() {
         if (Array.isArray(j.expenses)) {
           for (const exp of j.expenses) {
             await pool.query(
-              `INSERT INTO expenses (id, job_id, file_ref, date, category, description, amount, paid_to, receipt_no)
-               VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9)`,
-              [exp.id, j.id, j.fileRefNumber || j.id, exp.date ? new Date(exp.date) : null, exp.category, exp.description, exp.amount, exp.paidTo, exp.receiptNo]
+              `INSERT INTO expenses (id, job_id, file_ref, date, category, description, currency, original_amount, exchange_rate, amount, paid_to, receipt_no, container_ref)
+               VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13)`,
+              [exp.id, j.id, j.fileRefNumber || j.id, parseDate(exp.date), exp.category, exp.description, exp.currency || 'ETB', exp.originalAmount ?? exp.amount, exp.exchangeRate || 1, exp.amount, exp.paidTo, exp.receiptNo, exp.containerRef || null]
             );
           }
         }
