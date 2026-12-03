@@ -230,6 +230,68 @@ async function syncRelationalTables(data) {
         );
       }
     }
+
+    // 3. Sync Petty Cash (Module 2)
+    if (Array.isArray(data.pettyCash)) {
+      for (const p of data.pettyCash) {
+        await pgPool.query(
+          `INSERT INTO petty_cash (id, entry_date, entry_type, account_source, from_person, category, description, qty, amount, linked_job_ref, nb_note, attachment)
+           VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12)
+           ON CONFLICT (id) DO UPDATE SET
+             entry_date = EXCLUDED.entry_date,
+             entry_type = EXCLUDED.entry_type,
+             account_source = EXCLUDED.account_source,
+             from_person = EXCLUDED.from_person,
+             category = EXCLUDED.category,
+             description = EXCLUDED.description,
+             qty = EXCLUDED.qty,
+             amount = EXCLUDED.amount,
+             linked_job_ref = EXCLUDED.linked_job_ref,
+             nb_note = EXCLUDED.nb_note,
+             attachment = EXCLUDED.attachment`,
+          [
+            p.id, parseDate(p.date), p.entryType, p.accountSource || null, p.fromPerson || null,
+            p.category || null, p.description || null, Number(p.qty) || 1, Number(p.amount) || 0,
+            p.linkedJobRef || null, p.nbNote || null, p.attachment ? JSON.stringify(p.attachment) : null
+          ]
+        );
+      }
+    }
+
+    // 4. Sync Transport Dispatches (Module 3)
+    if (Array.isArray(data.transportDispatches)) {
+      for (const t of data.transportDispatches) {
+        await pgPool.query(
+          `INSERT INTO transport_dispatches (id, job_id, file_ref, container_number, waybill_no, truck_plate, driver_name, driver_phone, route, dispatch_date, delivery_date, total_freight_etb, advance_paid_etb, paid_by, status, remarks, attachment)
+           VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17)
+           ON CONFLICT (id) DO UPDATE SET
+             job_id = EXCLUDED.job_id,
+             file_ref = EXCLUDED.file_ref,
+             container_number = EXCLUDED.container_number,
+             waybill_no = EXCLUDED.waybill_no,
+             truck_plate = EXCLUDED.truck_plate,
+             driver_name = EXCLUDED.driver_name,
+             driver_phone = EXCLUDED.driver_phone,
+             route = EXCLUDED.route,
+             dispatch_date = EXCLUDED.dispatch_date,
+             delivery_date = EXCLUDED.delivery_date,
+             total_freight_etb = EXCLUDED.total_freight_etb,
+             advance_paid_etb = EXCLUDED.advance_paid_etb,
+             paid_by = EXCLUDED.paid_by,
+             status = EXCLUDED.status,
+             remarks = EXCLUDED.remarks,
+             attachment = EXCLUDED.attachment`,
+          [
+            t.id, t.jobId || null, t.fileRef || null, t.containerNumber || null,
+            t.waybillNo || null, t.truckPlate || null, t.driverName || null, t.driverPhone || null,
+            t.route || null, parseDate(t.dispatchDate), parseDate(t.deliveryDate),
+            Number(t.totalFreightEtb) || 0, Number(t.advancePaidEtb) || 0,
+            t.paidBy || null, t.status || 'IN_TRANSIT', t.remarks || null,
+            t.attachment ? JSON.stringify(t.attachment) : null
+          ]
+        );
+      }
+    }
   } catch (e) {
     console.error('Relational sync error:', e.message);
   }
@@ -321,6 +383,23 @@ app.get('/api/stats', (req, res) => {
     });
   });
 
+  const pettyList = Array.isArray(db.pettyCash) ? db.pettyCash : [];
+  let totalGebi = 0;
+  let totalWochi = 0;
+  pettyList.forEach(p => {
+    if ((p.entryType || '').toUpperCase() === 'GEBI') totalGebi += Number(p.amount) || 0;
+    else totalWochi += Number(p.amount) || 0;
+  });
+
+  const dispatches = Array.isArray(db.transportDispatches) ? db.transportDispatches : [];
+  let trucksInTransit = 0;
+  let transportBalanceDueEtb = 0;
+  dispatches.forEach(d => {
+    const st = (d.status || '').toUpperCase();
+    if (st === 'IN_TRANSIT' || st === 'DISPATCHED') trucksInTransit++;
+    transportBalanceDueEtb += (Number(d.totalFreightEtb || 0) - Number(d.advancePaidEtb || 0));
+  });
+
   res.json({
     activeJobFiles: db.jobs.length,
     activeCount,
@@ -335,7 +414,10 @@ app.get('/api/stats', (req, res) => {
     transitNaz,
     transitKality,
     transitDjibouti,
-    totalDisbursed: totalExpenses
+    totalDisbursed: totalExpenses,
+    pettyCashBalance: totalGebi - totalWochi,
+    trucksInTransit,
+    transportBalanceDueEtb
   });
 });
 
@@ -472,8 +554,19 @@ app.get('/api/jobs/:id', (req, res) => {
   const totalExpenses = (job.expenses || []).reduce((sum, e) => sum + (Number(e.amount) || 0), 0);
   const netBalance = operatingCash - totalExpenses;
 
+  const jobRefNorm = (job.fileRefNumber || '').trim().toLowerCase();
+  const linkedPettyCash = (db.pettyCash || []).filter(p =>
+    p.linkedJobRef && p.linkedJobRef.trim().toLowerCase() === jobRefNorm
+  );
+  const linkedTransport = (db.transportDispatches || []).filter(t =>
+    (t.jobId && t.jobId === job.id) ||
+    (t.fileRef && t.fileRef.trim().toLowerCase() === jobRefNorm)
+  );
+
   res.json({
     ...job,
+    linkedPettyCash,
+    linkedTransport,
     financialSummary: {
       totalGuaranteeCpo: guaranteeCpos.reduce((sum, d) => sum + (Number(d.amount) || 0), 0),
       totalOperatingCash: operatingCash,
@@ -1389,6 +1482,37 @@ app.post('/api/finance/petty-cash', (req, res) => {
   res.status(201).json({ success: true, entry: newEntry });
 });
 
+// 11b. Update Petty Cash Entry
+app.put('/api/finance/petty-cash/:id', (req, res) => {
+  const db = readDB();
+  if (!Array.isArray(db.pettyCash)) db.pettyCash = [];
+  const idx = db.pettyCash.findIndex(e => e.id === req.params.id);
+  if (idx === -1) {
+    return res.status(404).json({ error: 'Petty cash entry not found' });
+  }
+  const existing = db.pettyCash[idx];
+  const { date, entryType, accountSource, fromPerson, category, description, qty, amount, linkedJobRef, nbNote, attachment } = req.body;
+  const typeNormalized = entryType ? (entryType.toUpperCase() === 'GEBI' ? 'GEBI' : 'WOCHI') : existing.entryType;
+
+  db.pettyCash[idx] = {
+    ...existing,
+    date: date !== undefined ? date : existing.date,
+    entryType: typeNormalized,
+    accountSource: accountSource !== undefined ? accountSource : existing.accountSource,
+    fromPerson: fromPerson !== undefined ? fromPerson : existing.fromPerson,
+    category: category !== undefined ? category : existing.category,
+    description: description !== undefined ? description : existing.description,
+    qty: qty !== undefined ? (Number(qty) || 1) : existing.qty,
+    amount: amount !== undefined ? Number(amount) : existing.amount,
+    linkedJobRef: linkedJobRef !== undefined ? linkedJobRef : existing.linkedJobRef,
+    nbNote: nbNote !== undefined ? nbNote : existing.nbNote,
+    attachment: attachment !== undefined ? attachment : existing.attachment
+  };
+
+  writeDB(db);
+  res.json({ success: true, entry: db.pettyCash[idx] });
+});
+
 // 12. Delete Petty Cash Entry
 app.delete('/api/finance/petty-cash/:id', (req, res) => {
   const db = readDB();
@@ -1484,9 +1608,13 @@ app.post('/api/transport', (req, res) => {
   const db = readDB();
   if (!db.transportDispatches) db.transportDispatches = [];
 
+  const cleanRef = (fileRef || '').trim().toLowerCase();
   const matchedJob = (db.jobs || []).find(j =>
     (jobId && j.id === jobId) ||
-    (fileRef && j.fileRef && j.fileRef.toLowerCase() === fileRef.trim().toLowerCase())
+    (cleanRef && j.fileRefNumber && (
+      j.fileRefNumber.toLowerCase() === cleanRef ||
+      j.fileRefNumber.replace('/', '-').toLowerCase() === cleanRef
+    ))
   );
 
   const freight = Number(totalFreightEtb || 0);
@@ -1496,7 +1624,7 @@ app.post('/api/transport', (req, res) => {
   const newDispatch = {
     id: `tr-${Date.now()}`,
     jobId: matchedJob ? matchedJob.id : (jobId || ''),
-    fileRef: matchedJob ? matchedJob.fileRef : (fileRef || ''),
+    fileRef: matchedJob ? matchedJob.fileRefNumber : (fileRef || ''),
     containerNumber: (containerNumber || '').trim(),
     waybillNo: (waybillNo || '').trim(),
     truckPlate: (truckPlate || '').trim(),

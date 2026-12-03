@@ -274,6 +274,41 @@
           </div>
         </div>
 
+        <!-- CROSS-MODULE LIVE PULSE: MODULE 2 (FINANCE) & MODULE 3 (INLAND TRANSPORT) -->
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <div onclick="switchView('pettycash')" class="bg-white border border-sky-200 hover:border-sky-400 rounded-xl p-4 shadow-xs flex items-center justify-between cursor-pointer transition">
+            <div class="flex items-center gap-3">
+              <div class="w-10 h-10 rounded-xl bg-sky-50 text-sky-600 flex items-center justify-center">
+                <i data-lucide="wallet" class="w-5 h-5"></i>
+              </div>
+              <div>
+                <div class="text-[10px] font-bold uppercase tracking-wider text-sky-600">Module 2 · Office Petty Cash</div>
+                <div class="text-sm font-bold text-slate-800">GEBI / WOCHI Net Balance</div>
+              </div>
+            </div>
+            <div class="text-right">
+              <div id="kpiPettyCashBalance" class="text-lg font-extrabold text-slate-900 tabular-nums">0.00 ETB</div>
+              <div class="text-[10px] text-sky-600 font-semibold">Open Petty Cash ➔</div>
+            </div>
+          </div>
+
+          <div onclick="switchView('transport')" class="bg-white border border-orange-200 hover:border-orange-400 rounded-xl p-4 shadow-xs flex items-center justify-between cursor-pointer transition">
+            <div class="flex items-center gap-3">
+              <div class="w-10 h-10 rounded-xl bg-orange-50 text-orange-600 flex items-center justify-center">
+                <i data-lucide="truck" class="w-5 h-5"></i>
+              </div>
+              <div>
+                <div class="text-[10px] font-bold uppercase tracking-wider text-orange-600">Module 3 · Inland Transport</div>
+                <div class="text-sm font-bold text-slate-800"><span id="kpiTrucksInTransit">0</span> Trucks In Transit</div>
+              </div>
+            </div>
+            <div class="text-right">
+              <div id="kpiTransportDue" class="text-lg font-extrabold text-rose-600 tabular-nums">0.00 ETB</div>
+              <div class="text-[10px] text-orange-600 font-semibold">Freight Balance Due ➔</div>
+            </div>
+          </div>
+        </div>
+
         <!-- TWO-COLUMN ENTERPRISE SECTION: LIVE PULSE + CPO EXPOSURE -->
         <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
 
@@ -1104,6 +1139,9 @@
             </div>
           </div>
 
+          <!-- Section C: Cross-Module Linked Records (Module 2 Petty Cash & Module 3 Inland Transport) -->
+          <div id="cockpitLinkedModules" class="grid grid-cols-1 lg:grid-cols-2 gap-4"></div>
+
         </div>
 
         <!-- TAB 2: 10-POINT DOCUMENT VAULT -->
@@ -1654,7 +1692,7 @@
             <div class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-orange-50 border border-orange-200 text-orange-700 text-[10px] font-bold uppercase tracking-wider mb-1">
               Module 3 · Inland Transport &amp; Fleet
             </div>
-            <h1 class="text-2xl font-bold text-slate-900">New Truck Dispatch &amp; Waybill</h1>
+            <h1 id="newTransportTitle" class="text-2xl font-bold text-slate-900">New Truck Dispatch &amp; Waybill</h1>
             <p class="text-sm text-slate-500 mt-1">Record truck plate, driver info, waybill #, freight charges, and Semira/driver advance</p>
           </div>
           <button onclick="switchView('transport')" class="inline-flex items-center gap-1.5 border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 px-3.5 py-2 rounded-lg text-xs font-semibold shadow-xs transition cursor-pointer">
@@ -1700,7 +1738,7 @@
               <i data-lucide="truck" class="w-4 h-4 text-orange-600"></i>
               <h2 class="font-semibold text-sm text-orange-700">2. Truck &amp; Driver Information</h2>
             </div>
-            <div class="p-6 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+            <div class="p-6 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-6 gap-4">
               <div>
                 <label class="block text-xs font-semibold text-slate-600 mb-1.5">Truck Plate # *</label>
                 <input type="text" id="trTruckPlateInput" placeholder="e.g. ET-3-45821" class="w-full border border-slate-300 rounded-lg px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-orange-400 focus:border-orange-400">
@@ -1712,6 +1750,17 @@
               <div>
                 <label class="block text-xs font-semibold text-slate-600 mb-1.5">Driver Phone</label>
                 <input type="text" id="trDriverPhoneInput" placeholder="e.g. +251 911 234567" class="w-full border border-slate-300 rounded-lg px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-orange-400 focus:border-orange-400">
+              </div>
+              <div>
+                <label class="block text-xs font-semibold text-slate-600 mb-1.5">Status</label>
+                <select id="trStatusInput" class="w-full border border-slate-300 rounded-lg px-3 py-2.5 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-orange-400 focus:border-orange-400">
+                  <option value="IN_TRANSIT">In Transit</option>
+                  <option value="DELIVERED">Delivered</option>
+                </select>
+              </div>
+              <div>
+                <label class="block text-xs font-semibold text-slate-600 mb-1.5">Delivery Date</label>
+                <input type="date" id="trDeliveryDateInput" class="w-full border border-slate-300 rounded-lg px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-orange-400 focus:border-orange-400">
               </div>
               <div>
                 <label class="block text-xs font-semibold text-slate-600 mb-1.5">Remarks / Notes</label>
@@ -1733,7 +1782,7 @@
                   <input type="number" id="trTotalFreightInput" placeholder="e.g. 95000" class="w-full border border-slate-300 rounded-lg px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-orange-400 focus:border-orange-400">
                 </div>
                 <div>
-                  <label class="block text-xs font-semibold text-slate-600 mb-1.5">Advance Paid (ETB)</label>
+                  <label class="block text-xs font-semibold text-slate-600 mb-1.5">Advance / Total Paid (ETB)</label>
                   <input type="number" id="trAdvancePaidInput" placeholder="e.g. 40000" class="w-full border border-slate-300 rounded-lg px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-orange-400 focus:border-orange-400">
                 </div>
                 <div>
@@ -1742,7 +1791,7 @@
                 </div>
               </div>
 
-              <div class="flex items-center gap-2.5 bg-orange-50 border border-orange-200 rounded-xl p-3.5">
+              <div id="trSyncJobExpenseRow" class="flex items-center gap-2.5 bg-orange-50 border border-orange-200 rounded-xl p-3.5">
                 <input type="checkbox" id="trSyncJobExpenseInput" class="w-4 h-4 accent-orange-600 rounded">
                 <label for="trSyncJobExpenseInput" class="text-xs font-medium text-orange-900 cursor-pointer">
                   Auto-sync Advance/Freight to Linked Job's <span class="font-bold">Expenses</span> (Transport category)
@@ -1766,7 +1815,7 @@
             <button onclick="switchView('transport')" class="px-5 py-2.5 text-xs font-bold text-slate-600 bg-white border border-slate-300 hover:bg-slate-50 rounded-xl cursor-pointer">
               Cancel
             </button>
-            <button onclick="submitTransportDispatch()" class="px-6 py-2.5 text-xs font-bold bg-orange-600 hover:bg-orange-700 text-white rounded-xl shadow-xs cursor-pointer">
+            <button id="newTransportSubmitBtn" onclick="submitTransportDispatch()" class="px-6 py-2.5 text-xs font-bold bg-orange-600 hover:bg-orange-700 text-white rounded-xl shadow-xs cursor-pointer">
               Save Truck Dispatch
             </button>
           </div>

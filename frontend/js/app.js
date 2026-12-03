@@ -142,6 +142,17 @@ async function loadDashboardData() {
 
       document.getElementById('kpiTransitTotal').textContent = stats.containersInTransit || 18;
       document.getElementById('kpiTotalDisbursed').textContent = `ETB ${Number(stats.totalDisbursed || 801000).toLocaleString()}`;
+
+      const pcBalEl = document.getElementById('kpiPettyCashBalance');
+      if (pcBalEl) {
+        pcBalEl.textContent = `${Number(stats.pettyCashBalance || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} ETB`;
+      }
+      const trCntEl = document.getElementById('kpiTrucksInTransit');
+      if (trCntEl) trCntEl.textContent = stats.trucksInTransit || 0;
+      const trDueEl = document.getElementById('kpiTransportDue');
+      if (trDueEl) {
+        trDueEl.textContent = `${Number(stats.transportBalanceDueEtb || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} ETB`;
+      }
     }
 
     // Fetch jobs table data
@@ -433,11 +444,78 @@ async function loadJobCockpit(jobId = 'ABM00240-26') {
 
     // Populate Tab 4: Containers & Till Date Tracker
     renderCockpitContainers(job);
+    renderCockpitLinkedModules(job);
 
     refreshIcons();
   } catch (err) {
     console.error('Error loading cockpit:', err);
   }
+}
+
+function renderCockpitLinkedModules(job) {
+  const container = document.getElementById('cockpitLinkedModules');
+  if (!container) return;
+
+  const transports = Array.isArray(job.linkedTransport) ? job.linkedTransport : [];
+  const pettyList = Array.isArray(job.linkedPettyCash) ? job.linkedPettyCash : [];
+
+  const transportHtml = transports.length === 0
+    ? `<p class="text-xs text-slate-400 italic py-3">No inland truck dispatches linked to ${job.fileRefNumber} yet.</p>`
+    : `<div class="divide-y divide-slate-100">${transports.map(t => {
+        const bal = Number(t.totalFreightEtb || 0) - Number(t.advancePaidEtb || 0);
+        return `
+          <div class="py-2.5 flex items-center justify-between gap-2 text-xs">
+            <div>
+              <div class="font-bold text-slate-800">${t.truckPlate || '—'} <span class="font-normal text-slate-500">· WB ${t.waybillNo || '—'}</span></div>
+              <div class="text-[11px] text-slate-500">${t.driverName || '—'} · ${t.route || ''}</div>
+            </div>
+            <div class="text-right">
+              <span class="inline-block px-2 py-0.5 rounded-full text-[10px] font-bold ${(t.status || '').toUpperCase() === 'DELIVERED' ? 'bg-emerald-50 text-emerald-700' : 'bg-amber-50 text-amber-700'}">${t.status || 'IN_TRANSIT'}</span>
+              <div class="text-[11px] font-bold ${bal > 0 ? 'text-rose-600' : 'text-emerald-700'} mt-0.5">Bal: ${Number(bal).toLocaleString()} ETB</div>
+            </div>
+          </div>
+        `;
+      }).join('')}</div>`;
+
+  const pettyHtml = pettyList.length === 0
+    ? `<p class="text-xs text-slate-400 italic py-3">No petty cash (GEBI/WOCHI) entries linked to ${job.fileRefNumber} yet.</p>`
+    : `<div class="divide-y divide-slate-100">${pettyList.map(p => {
+        const isGebi = (p.entryType || '').toUpperCase() === 'GEBI';
+        return `
+          <div class="py-2.5 flex items-center justify-between gap-2 text-xs">
+            <div>
+              <div class="font-bold text-slate-800">${p.description || p.category || 'Entry'}</div>
+              <div class="text-[11px] text-slate-500">${p.date || ''} · ${p.accountSource || ''}</div>
+            </div>
+            <div class="text-right font-bold tabular-nums ${isGebi ? 'text-emerald-700' : 'text-rose-700'}">
+              ${isGebi ? '+' : '-'}${Number(p.amount || 0).toLocaleString()} ETB
+            </div>
+          </div>
+        `;
+      }).join('')}</div>`;
+
+  container.innerHTML = `
+    <div class="bg-white border border-orange-200 rounded-xl p-4 shadow-xs">
+      <div class="flex items-center justify-between border-b border-slate-100 pb-2.5 mb-2">
+        <div class="flex items-center gap-2">
+          <i data-lucide="truck" class="w-4 h-4 text-orange-600"></i>
+          <h4 class="text-xs font-bold uppercase tracking-wider text-slate-800">Module 3 · Linked Truck Dispatches (${transports.length})</h4>
+        </div>
+        <button onclick="switchView('transport')" class="text-[11px] font-bold text-orange-600 hover:underline cursor-pointer">Open Fleet ➔</button>
+      </div>
+      ${transportHtml}
+    </div>
+    <div class="bg-white border border-sky-200 rounded-xl p-4 shadow-xs">
+      <div class="flex items-center justify-between border-b border-slate-100 pb-2.5 mb-2">
+        <div class="flex items-center gap-2">
+          <i data-lucide="wallet" class="w-4 h-4 text-sky-600"></i>
+          <h4 class="text-xs font-bold uppercase tracking-wider text-slate-800">Module 2 · Linked Petty Cash (${pettyList.length})</h4>
+        </div>
+        <button onclick="switchView('pettycash')" class="text-[11px] font-bold text-sky-600 hover:underline cursor-pointer">Open Petty Cash ➔</button>
+      </div>
+      ${pettyHtml}
+    </div>
+  `;
 }
 
 function renderCockpitContainers(job) {
@@ -1737,6 +1815,7 @@ function switchView(viewName) {
 // MODULE 3: INLAND TRANSPORT, FLEET & WAYBILL DISPATCH
 // -----------------------------------------------------------------------------
 let cachedTransportDispatches = [];
+let editingTransportId = null;
 
 function formatTransportEtb(val) {
   return Number(val || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
@@ -1835,6 +1914,7 @@ function renderTransportTable(dispatches) {
         <td class="py-3 px-4 align-top text-right">
           <div class="inline-flex items-center gap-1">
             ${markBtn}
+            <button onclick="editTransportDispatch('${d.id}')" title="Edit / Pay Balance" class="px-2 py-1 rounded-md bg-sky-50 text-sky-700 hover:bg-sky-100 text-[10px] font-bold cursor-pointer">Edit</button>
             <button onclick="deleteTransportDispatch('${d.id}')" title="Delete Dispatch" class="p-1.5 text-slate-400 hover:text-rose-600 rounded-md hover:bg-rose-50 cursor-pointer">
               <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
             </button>
@@ -1848,7 +1928,8 @@ function renderTransportTable(dispatches) {
 }
 
 function resetNewTransportForm() {
-  const fields = ['trFileRefInput', 'trContainerInput', 'trWaybillInput', 'trTruckPlateInput', 'trDriverNameInput', 'trDriverPhoneInput', 'trTotalFreightInput', 'trAdvancePaidInput', 'trPaidByInput', 'trRemarksInput'];
+  editingTransportId = null;
+  const fields = ['trFileRefInput', 'trContainerInput', 'trWaybillInput', 'trTruckPlateInput', 'trDriverNameInput', 'trDriverPhoneInput', 'trDeliveryDateInput', 'trTotalFreightInput', 'trAdvancePaidInput', 'trPaidByInput', 'trRemarksInput'];
   fields.forEach(id => {
     const el = document.getElementById(id);
     if (el) el.value = '';
@@ -1857,9 +1938,47 @@ function resetNewTransportForm() {
   if (routeEl) routeEl.value = 'Djibouti -> Mojo';
   const dateEl = document.getElementById('trDispatchDateInput');
   if (dateEl) dateEl.value = new Date().toISOString().split('T')[0];
+  const statusEl = document.getElementById('trStatusInput');
+  if (statusEl) statusEl.value = 'IN_TRANSIT';
   const syncEl = document.getElementById('trSyncJobExpenseInput');
   if (syncEl) syncEl.checked = false;
+  const syncRow = document.getElementById('trSyncJobExpenseRow');
+  if (syncRow) syncRow.classList.remove('hidden');
+  const titleEl = document.getElementById('newTransportTitle');
+  if (titleEl) titleEl.textContent = 'New Truck Dispatch & Waybill';
+  const btnEl = document.getElementById('newTransportSubmitBtn');
+  if (btnEl) btnEl.textContent = 'Save Truck Dispatch';
   clearAttachment('transport');
+}
+
+function editTransportDispatch(id) {
+  const d = (cachedTransportDispatches || []).find(x => x.id === id);
+  if (!d) return;
+
+  switchView('newtransport');
+  editingTransportId = d.id;
+
+  document.getElementById('trFileRefInput').value = d.fileRef || '';
+  document.getElementById('trContainerInput').value = d.containerNumber || '';
+  document.getElementById('trWaybillInput').value = d.waybillNo || '';
+  document.getElementById('trRouteInput').value = d.route || 'Djibouti -> Mojo';
+  document.getElementById('trDispatchDateInput').value = d.dispatchDate || '';
+  document.getElementById('trTruckPlateInput').value = d.truckPlate || '';
+  document.getElementById('trDriverNameInput').value = d.driverName || '';
+  document.getElementById('trDriverPhoneInput').value = d.driverPhone || '';
+  document.getElementById('trStatusInput').value = (d.status || 'IN_TRANSIT').toUpperCase();
+  document.getElementById('trDeliveryDateInput').value = d.deliveryDate || '';
+  document.getElementById('trRemarksInput').value = d.remarks || '';
+  document.getElementById('trTotalFreightInput').value = d.totalFreightEtb || '';
+  document.getElementById('trAdvancePaidInput').value = d.advancePaidEtb || '';
+  document.getElementById('trPaidByInput').value = d.paidBy || '';
+
+  const syncRow = document.getElementById('trSyncJobExpenseRow');
+  if (syncRow) syncRow.classList.add('hidden');
+  const titleEl = document.getElementById('newTransportTitle');
+  if (titleEl) titleEl.textContent = `Edit Dispatch / Pay Balance (${d.truckPlate || d.waybillNo})`;
+  const btnEl = document.getElementById('newTransportSubmitBtn');
+  if (btnEl) btnEl.textContent = 'Update Dispatch';
 }
 
 async function submitTransportDispatch() {
@@ -1871,6 +1990,7 @@ async function submitTransportDispatch() {
     return;
   }
 
+  const existing = editingTransportId ? (cachedTransportDispatches || []).find(x => x.id === editingTransportId) : null;
   const payload = {
     fileRef: document.getElementById('trFileRefInput')?.value.trim() || '',
     containerNumber: document.getElementById('trContainerInput')?.value.trim() || '',
@@ -1880,23 +2000,28 @@ async function submitTransportDispatch() {
     driverPhone: document.getElementById('trDriverPhoneInput')?.value.trim() || '',
     route: document.getElementById('trRouteInput')?.value.trim() || 'Djibouti -> Mojo',
     dispatchDate: document.getElementById('trDispatchDateInput')?.value || new Date().toISOString().split('T')[0],
+    status: document.getElementById('trStatusInput')?.value || 'IN_TRANSIT',
+    deliveryDate: document.getElementById('trDeliveryDateInput')?.value || '',
     totalFreightEtb: Number(document.getElementById('trTotalFreightInput')?.value || 0),
     advancePaidEtb: Number(document.getElementById('trAdvancePaidInput')?.value || 0),
     paidBy: document.getElementById('trPaidByInput')?.value.trim() || '',
     remarks: document.getElementById('trRemarksInput')?.value.trim() || '',
     syncToJobExpenses: Boolean(document.getElementById('trSyncJobExpenseInput')?.checked),
-    attachment: pendingAttachments.transport || null
+    attachment: pendingAttachments.transport || (existing ? existing.attachment : null)
   };
 
   try {
-    const res = await fetch('/api/transport', {
-      method: 'POST',
+    const url = editingTransportId ? `/api/transport/${editingTransportId}` : '/api/transport';
+    const method = editingTransportId ? 'PUT' : 'POST';
+    const res = await fetch(url, {
+      method,
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(payload)
     });
     const data = await res.json();
     if (!res.ok) throw new Error(data.error || 'Failed to save truck dispatch');
 
+    editingTransportId = null;
     clearAttachment('transport');
     switchView('transport');
   } catch (err) {
@@ -2014,9 +2139,14 @@ function renderPettyCashTable(entries) {
         ${photoBtn}
       </td>
       <td class="text-center">
-        <button onclick="deletePettyCashEntry('${item.id}')" class="p-1 rounded text-slate-400 hover:text-red-600 hover:bg-red-50 transition" title="Delete Entry">
-          <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
-        </button>
+        <div class="inline-flex items-center gap-1">
+          <button onclick="editPettyCashEntry('${item.id}')" class="px-2 py-0.5 rounded bg-sky-50 text-sky-700 hover:bg-sky-100 text-[10px] font-bold transition" title="Edit Entry">
+            Edit
+          </button>
+          <button onclick="deletePettyCashEntry('${item.id}')" class="p-1 rounded text-slate-400 hover:text-red-600 hover:bg-red-50 transition" title="Delete Entry">
+            <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+          </button>
+        </div>
       </td>
     `;
     tbody.appendChild(tr);
@@ -2024,6 +2154,8 @@ function renderPettyCashTable(entries) {
 
   refreshIcons();
 }
+
+let editingPettyCashId = null;
 
 function openPettyCashLinkedJob(ref) {
   switchView('jobs');
@@ -2035,6 +2167,7 @@ function openPettyCashLinkedJob(ref) {
 }
 
 function openPettyCashModal(entryType = 'WOCHI') {
+  editingPettyCashId = null;
   const isGebi = entryType === 'GEBI';
   document.getElementById('pcEntryTypeInput').value = entryType;
   document.getElementById('pcModalTitle').textContent = isGebi ? 'Record GEBI (Cash / Telebirr In)' : 'Record WOCHI (Office / Courier Expense)';
@@ -2054,6 +2187,26 @@ function openPettyCashModal(entryType = 'WOCHI') {
   clearAttachment('petty');
   document.getElementById('modalPettyCash').classList.remove('hidden');
   refreshIcons();
+}
+
+function editPettyCashEntry(id) {
+  const item = (cachedPettyCashEntries || []).find(x => x.id === id);
+  if (!item) return;
+
+  const entryType = (item.entryType || 'WOCHI').toUpperCase();
+  openPettyCashModal(entryType);
+  editingPettyCashId = item.id;
+
+  document.getElementById('pcModalTitle').textContent = `Edit ${entryType} Entry`;
+  document.getElementById('pcDateInput').value = item.date || '';
+  if (document.getElementById('pcAccountInput')) document.getElementById('pcAccountInput').value = item.accountSource || 'Abmehut Telebirr';
+  document.getElementById('pcFromPersonInput').value = item.fromPerson || '';
+  if (document.getElementById('pcCategoryInput') && item.category) document.getElementById('pcCategoryInput').value = item.category;
+  document.getElementById('pcDescriptionInput').value = item.description || '';
+  document.getElementById('pcQtyInput').value = item.qty || 1;
+  document.getElementById('pcAmountInput').value = item.amount || '';
+  document.getElementById('pcLinkedJobInput').value = item.linkedJobRef || '';
+  document.getElementById('pcNbInput').value = item.nbNote || '';
 }
 
 async function submitPettyCashEntry() {
@@ -2082,22 +2235,28 @@ async function submitPettyCashEntry() {
   }
 
   try {
-    const res = await fetch('/api/finance/petty-cash', {
-      method: 'POST',
+    const existing = editingPettyCashId ? (cachedPettyCashEntries || []).find(x => x.id === editingPettyCashId) : null;
+    const url = editingPettyCashId ? `/api/finance/petty-cash/${editingPettyCashId}` : '/api/finance/petty-cash';
+    const method = editingPettyCashId ? 'PUT' : 'POST';
+
+    const res = await fetch(url, {
+      method,
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
         date, entryType, accountSource, fromPerson,
         category: entryType === 'GEBI' ? 'Cash In (GEBI)' : category,
         description: description || `Cash received from ${fromPerson}`,
         qty, amount, linkedJobRef, nbNote,
-        attachment: pendingAttachments.petty
+        attachment: pendingAttachments.petty || (existing ? existing.attachment : null)
       })
     });
     if (res.ok) {
+      const wasEditing = Boolean(editingPettyCashId);
+      editingPettyCashId = null;
       clearAttachment('petty');
       closeModal('modalPettyCash');
       await loadPettyCash();
-      alert(`✅ ${entryType} entry (${amount.toLocaleString()} ETB) recorded!`);
+      alert(wasEditing ? `✅ ${entryType} entry updated!` : `✅ ${entryType} entry (${amount.toLocaleString()} ETB) recorded!`);
     }
   } catch (err) {
     console.error('Error saving petty cash:', err);
