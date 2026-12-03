@@ -112,6 +112,13 @@
           <span class="sidebar-icon-wrap"><i data-lucide="users" class="w-4 h-4 text-cyan-400"></i></span>
           <span>Client Accounts</span>
         </a>
+
+        <!-- Module 3: Inland Transport & Fleet -->
+        <div class="pt-4 pb-1 px-3 text-[10px] font-bold uppercase tracking-widest text-slate-500">Module 3: Inland Transport</div>
+        <a href="#transport" onclick="switchView('transport')" id="nav-transport" class="sidebar-nav-item">
+          <span class="sidebar-icon-wrap"><i data-lucide="truck" class="w-4 h-4 text-orange-400"></i></span>
+          <span>Fleet &amp; Waybills</span>
+        </a>
       </nav>
     </div>
 
@@ -1538,6 +1545,103 @@
       </div>
 
       <!-- ===================================================================== -->
+      <!-- MODULE 3: INLAND TRANSPORT, FLEET & WAYBILL DISPATCH -->
+      <!-- ===================================================================== -->
+      <div id="view-transport" class="space-y-6 hidden">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div>
+            <div class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-orange-50 border border-orange-200 text-orange-700 text-[10px] font-bold uppercase tracking-wider mb-1">
+              Module 3 · Inland Transport &amp; Fleet
+            </div>
+            <h2 class="text-xl font-bold text-[#0f172a] tracking-tight">Truck Dispatch &amp; Waybill Tracker</h2>
+            <p class="text-xs text-[#64748b]">Djibouti ➔ Mojo / Adama / Kality / Dewele truck plates, drivers, waybills, and freight advances</p>
+          </div>
+          <button onclick="openTransportModal()" class="inline-flex items-center gap-2 bg-orange-600 hover:bg-orange-700 text-white text-xs font-bold px-4 py-2.5 rounded-xl shadow-xs transition cursor-pointer">
+            <i data-lucide="plus" class="w-4 h-4"></i>
+            New Truck Dispatch
+          </button>
+        </div>
+
+        <!-- KPI Summary Cards -->
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+          <div class="bg-white rounded-xl border border-slate-200 p-4 shadow-2xs">
+            <div class="flex items-center justify-between">
+              <span class="text-[11px] font-bold uppercase tracking-wider text-slate-500">Total Dispatches</span>
+              <span class="w-8 h-8 rounded-lg bg-slate-100 text-slate-600 flex items-center justify-center"><i data-lucide="truck" class="w-4 h-4"></i></span>
+            </div>
+            <p id="trTotalCount" class="text-2xl font-extrabold text-slate-900 mt-2">0</p>
+            <p class="text-[11px] text-slate-400 mt-0.5">Recorded truck trips</p>
+          </div>
+
+          <div class="bg-white rounded-xl border border-amber-200 p-4 shadow-2xs">
+            <div class="flex items-center justify-between">
+              <span class="text-[11px] font-bold uppercase tracking-wider text-amber-600">In Transit</span>
+              <span class="w-8 h-8 rounded-lg bg-amber-50 text-amber-600 flex items-center justify-center"><i data-lucide="navigation" class="w-4 h-4"></i></span>
+            </div>
+            <p id="trInTransitCount" class="text-2xl font-extrabold text-amber-700 mt-2">0</p>
+            <p class="text-[11px] text-amber-500 mt-0.5">Currently on the road</p>
+          </div>
+
+          <div class="bg-white rounded-xl border border-emerald-200 p-4 shadow-2xs">
+            <div class="flex items-center justify-between">
+              <span class="text-[11px] font-bold uppercase tracking-wider text-emerald-600">Delivered</span>
+              <span class="w-8 h-8 rounded-lg bg-emerald-50 text-emerald-600 flex items-center justify-center"><i data-lucide="check-circle-2" class="w-4 h-4"></i></span>
+            </div>
+            <p id="trDeliveredCount" class="text-2xl font-extrabold text-emerald-700 mt-2">0</p>
+            <p class="text-[11px] text-emerald-500 mt-0.5">Arrived at destination</p>
+          </div>
+
+          <div class="bg-white rounded-xl border border-rose-200 p-4 shadow-2xs">
+            <div class="flex items-center justify-between">
+              <span class="text-[11px] font-bold uppercase tracking-wider text-rose-600">Freight Balance Due</span>
+              <span class="w-8 h-8 rounded-lg bg-rose-50 text-rose-600 flex items-center justify-center"><i data-lucide="wallet" class="w-4 h-4"></i></span>
+            </div>
+            <p id="trBalanceDue" class="text-2xl font-extrabold text-rose-700 mt-2">0 ETB</p>
+            <p class="text-[11px] text-rose-500 mt-0.5">Total freight minus advance</p>
+          </div>
+        </div>
+
+        <!-- Filter Bar -->
+        <div class="bg-white rounded-xl border border-slate-200 p-3 flex flex-col sm:flex-row items-stretch sm:items-center gap-3">
+          <div class="relative flex-1">
+            <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2"></i>
+            <input type="text" id="trSearchInput" oninput="loadTransportDispatches()" placeholder="Search by Job Ref, Waybill #, Truck Plate, Driver, Container, or Paid By..." class="w-full pl-9 pr-3 py-2 text-xs border border-slate-200 rounded-lg focus:outline-none focus:border-orange-500">
+          </div>
+          <select id="trStatusFilter" onchange="loadTransportDispatches()" class="px-3 py-2 text-xs font-semibold border border-slate-200 rounded-lg bg-slate-50 text-slate-700 focus:outline-none focus:border-orange-500">
+            <option value="ALL">All Statuses</option>
+            <option value="IN_TRANSIT">In Transit</option>
+            <option value="DELIVERED">Delivered</option>
+          </select>
+        </div>
+
+        <!-- Dispatch Table -->
+        <div class="bg-white rounded-xl border border-slate-200 shadow-2xs overflow-hidden">
+          <div class="overflow-x-auto">
+            <table class="w-full text-left border-collapse">
+              <thead>
+                <tr class="bg-slate-50 border-b border-slate-200 text-[10px] font-bold uppercase tracking-wider text-slate-500">
+                  <th class="py-3 px-4">Date &amp; Status</th>
+                  <th class="py-3 px-4">Job Ref / Container</th>
+                  <th class="py-3 px-4">Waybill &amp; Truck Plate</th>
+                  <th class="py-3 px-4">Driver &amp; Route</th>
+                  <th class="py-3 px-4 text-right">Total Freight</th>
+                  <th class="py-3 px-4 text-right">Advance Paid</th>
+                  <th class="py-3 px-4 text-right">Balance Due</th>
+                  <th class="py-3 px-4 text-center">Doc</th>
+                  <th class="py-3 px-4 text-right">Actions</th>
+                </tr>
+              </thead>
+              <tbody id="transportTableBody" class="divide-y divide-slate-100 text-xs">
+                <tr>
+                  <td colspan="9" class="py-8 text-center text-slate-400">Loading transport dispatches...</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <!-- ===================================================================== -->
       <!-- VIEW 6: CREATE NEW JOB FILE — WISE DIGITAL STYLE -->
       <!-- ===================================================================== -->
       <div id="view-newjob" class="hidden">
@@ -2782,6 +2886,96 @@
         <button onclick="closeModal('modalPettyCash')" class="px-4 py-2 text-xs font-bold text-slate-600 hover:bg-slate-100 rounded-lg">Cancel</button>
         <button onclick="submitPettyCashEntry()" class="px-5 py-2 text-xs font-bold bg-[#0284c7] hover:bg-[#0369a1] text-white rounded-lg shadow-xs">
           Save Entry
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: NEW TRUCK DISPATCH (MODULE 3) -->
+  <div id="modalTransportDispatch" class="modal-overlay hidden">
+    <div class="modal-content max-w-xl w-full p-6 space-y-4">
+      <div class="flex items-center justify-between border-b border-slate-100 pb-3">
+        <div>
+          <h3 class="text-base font-bold text-slate-900">Record Truck Dispatch &amp; Waybill</h3>
+          <p class="text-[11px] text-slate-500">Module 3 · Track truck plate, driver, waybill #, freight &amp; advance</p>
+        </div>
+        <button onclick="closeModal('modalTransportDispatch')" class="text-slate-400 hover:text-slate-600">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+        <div>
+          <label class="block text-[11px] font-bold text-slate-600 uppercase mb-1">Linked Job Ref (Optional)</label>
+          <input type="text" id="trFileRefInput" placeholder="e.g. ABM00176/26" class="w-full px-3 py-2 text-xs border border-slate-200 rounded-lg focus:outline-none focus:border-orange-500">
+        </div>
+        <div>
+          <label class="block text-[11px] font-bold text-slate-600 uppercase mb-1">Container #</label>
+          <input type="text" id="trContainerInput" placeholder="e.g. MSCU1234567" class="w-full px-3 py-2 text-xs border border-slate-200 rounded-lg focus:outline-none focus:border-orange-500">
+        </div>
+        <div>
+          <label class="block text-[11px] font-bold text-slate-600 uppercase mb-1">Waybill / Transport Doct #</label>
+          <input type="text" id="trWaybillInput" placeholder="e.g. WB-2026-041" class="w-full px-3 py-2 text-xs border border-slate-200 rounded-lg focus:outline-none focus:border-orange-500">
+        </div>
+        <div>
+          <label class="block text-[11px] font-bold text-slate-600 uppercase mb-1">Truck Plate # *</label>
+          <input type="text" id="trTruckPlateInput" placeholder="e.g. ET-3-45821" class="w-full px-3 py-2 text-xs border border-slate-200 rounded-lg focus:outline-none focus:border-orange-500">
+        </div>
+        <div>
+          <label class="block text-[11px] font-bold text-slate-600 uppercase mb-1">Driver Name</label>
+          <input type="text" id="trDriverNameInput" placeholder="e.g. Abebe Kebede" class="w-full px-3 py-2 text-xs border border-slate-200 rounded-lg focus:outline-none focus:border-orange-500">
+        </div>
+        <div>
+          <label class="block text-[11px] font-bold text-slate-600 uppercase mb-1">Driver Phone</label>
+          <input type="text" id="trDriverPhoneInput" placeholder="e.g. +251 911 234567" class="w-full px-3 py-2 text-xs border border-slate-200 rounded-lg focus:outline-none focus:border-orange-500">
+        </div>
+        <div>
+          <label class="block text-[11px] font-bold text-slate-600 uppercase mb-1">Route</label>
+          <input type="text" id="trRouteInput" value="Djibouti -> Mojo" placeholder="e.g. Djibouti -> Mojo / Kality" class="w-full px-3 py-2 text-xs border border-slate-200 rounded-lg focus:outline-none focus:border-orange-500">
+        </div>
+        <div>
+          <label class="block text-[11px] font-bold text-slate-600 uppercase mb-1">Dispatch Date</label>
+          <input type="date" id="trDispatchDateInput" class="w-full px-3 py-2 text-xs border border-slate-200 rounded-lg focus:outline-none focus:border-orange-500">
+        </div>
+        <div>
+          <label class="block text-[11px] font-bold text-slate-600 uppercase mb-1">Total Freight (ETB)</label>
+          <input type="number" id="trTotalFreightInput" placeholder="e.g. 95000" class="w-full px-3 py-2 text-xs border border-slate-200 rounded-lg focus:outline-none focus:border-orange-500">
+        </div>
+        <div>
+          <label class="block text-[11px] font-bold text-slate-600 uppercase mb-1">Advance Paid (ETB)</label>
+          <input type="number" id="trAdvancePaidInput" placeholder="e.g. 40000" class="w-full px-3 py-2 text-xs border border-slate-200 rounded-lg focus:outline-none focus:border-orange-500">
+        </div>
+        <div>
+          <label class="block text-[11px] font-bold text-slate-600 uppercase mb-1">Paid By / Advance To</label>
+          <input type="text" id="trPaidByInput" placeholder="e.g. Semira / Driver" class="w-full px-3 py-2 text-xs border border-slate-200 rounded-lg focus:outline-none focus:border-orange-500">
+        </div>
+        <div>
+          <label class="block text-[11px] font-bold text-slate-600 uppercase mb-1">Remarks</label>
+          <input type="text" id="trRemarksInput" placeholder="Optional notes" class="w-full px-3 py-2 text-xs border border-slate-200 rounded-lg focus:outline-none focus:border-orange-500">
+        </div>
+      </div>
+
+      <div class="flex items-center gap-2 bg-orange-50 border border-orange-200 rounded-lg p-2.5">
+        <input type="checkbox" id="trSyncJobExpenseInput" class="w-4 h-4 accent-orange-600 rounded">
+        <label for="trSyncJobExpenseInput" class="text-xs font-medium text-orange-900 cursor-pointer">
+          Auto-sync Advance/Freight to Linked Job's <span class="font-bold">Expenses</span> (Transport category)
+        </label>
+      </div>
+
+      <div>
+        <label class="block text-[11px] font-bold text-slate-600 uppercase mb-1">Waybill / Driver Licence Photo (Optional)</label>
+        <input type="file" id="transportAttachmentInput" accept="image/*" onchange="handleAttachmentSelect(event, 'transport')" class="w-full text-xs text-slate-500 file:mr-3 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:bg-slate-100 file:text-slate-700 hover:file:bg-slate-200">
+        <div id="transportAttachmentPreview" class="hidden mt-2 flex items-center gap-2 p-2 bg-slate-50 rounded-lg border border-slate-200">
+          <img id="transportAttachmentThumb" src="" class="w-10 h-10 object-cover rounded">
+          <span id="transportAttachmentName" class="text-[11px] text-slate-600 truncate flex-1"></span>
+          <button type="button" onclick="clearAttachment('transport')" class="text-rose-500 hover:text-rose-700 text-xs font-bold">Remove</button>
+        </div>
+      </div>
+
+      <div class="flex items-center justify-end gap-2 pt-2 border-t border-slate-100">
+        <button onclick="closeModal('modalTransportDispatch')" class="px-4 py-2 text-xs font-bold text-slate-600 hover:bg-slate-100 rounded-lg">Cancel</button>
+        <button onclick="submitTransportDispatch()" class="px-5 py-2 text-xs font-bold bg-orange-600 hover:bg-orange-700 text-white rounded-lg shadow-xs">
+          Save Dispatch
         </button>
       </div>
     </div>

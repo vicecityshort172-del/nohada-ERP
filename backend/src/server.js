@@ -49,6 +49,26 @@ async function initPostgres() {
         attachment JSONB,
         created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
       );
+      CREATE TABLE IF NOT EXISTS transport_dispatches (
+        id VARCHAR(100) PRIMARY KEY,
+        job_id VARCHAR(100),
+        file_ref VARCHAR(100),
+        container_number VARCHAR(100),
+        waybill_no VARCHAR(100),
+        truck_plate VARCHAR(50),
+        driver_name VARCHAR(255),
+        driver_phone VARCHAR(50),
+        route VARCHAR(100),
+        dispatch_date DATE,
+        delivery_date DATE,
+        total_freight_etb NUMERIC(15,2) DEFAULT 0,
+        advance_paid_etb NUMERIC(15,2) DEFAULT 0,
+        paid_by VARCHAR(100),
+        status VARCHAR(50) DEFAULT 'In Transit',
+        remarks TEXT,
+        attachment JSONB,
+        created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+      );
       CREATE TABLE IF NOT EXISTS job_containers (
         id VARCHAR(100) PRIMARY KEY,
         job_id VARCHAR(100),
@@ -1377,6 +1397,178 @@ app.delete('/api/finance/petty-cash/:id', (req, res) => {
   db.pettyCash = db.pettyCash.filter(e => e.id !== req.params.id);
   if (db.pettyCash.length === before) {
     return res.status(404).json({ error: 'Petty cash entry not found' });
+  }
+  writeDB(db);
+  res.json({ success: true });
+});
+
+// =========================================================================
+// MODULE 3: INLAND TRANSPORT, FLEET & WAYBILL DISPATCH ROUTES
+// =========================================================================
+
+app.get('/api/transport', (req, res) => {
+  const { status, search } = req.query;
+  const db = readDB();
+  let dispatches = db.transportDispatches || [];
+
+  if (status && status !== 'ALL') {
+    dispatches = dispatches.filter(d => (d.status || '').toUpperCase() === status.toUpperCase());
+  }
+  if (search) {
+    const q = search.toLowerCase();
+    dispatches = dispatches.filter(d =>
+      (d.fileRef && d.fileRef.toLowerCase().includes(q)) ||
+      (d.containerNumber && d.containerNumber.toLowerCase().includes(q)) ||
+      (d.waybillNo && d.waybillNo.toLowerCase().includes(q)) ||
+      (d.truckPlate && d.truckPlate.toLowerCase().includes(q)) ||
+      (d.driverName && d.driverName.toLowerCase().includes(q)) ||
+      (d.route && d.route.toLowerCase().includes(q)) ||
+      (d.paidBy && d.paidBy.toLowerCase().includes(q))
+    );
+  }
+
+  const allDispatches = db.transportDispatches || [];
+  let totalFreightEtb = 0;
+  let totalAdvanceEtb = 0;
+  let inTransitCount = 0;
+  let deliveredCount = 0;
+
+  allDispatches.forEach(d => {
+    totalFreightEtb += Number(d.totalFreightEtb || 0);
+    totalAdvanceEtb += Number(d.advancePaidEtb || 0);
+    const st = (d.status || '').toUpperCase();
+    if (st === 'IN_TRANSIT' || st === 'DISPATCHED') inTransitCount++;
+    else if (st === 'DELIVERED') deliveredCount++;
+  });
+
+  dispatches = [...dispatches].sort((a, b) => new Date(b.dispatchDate || b.createdAt || 0) - new Date(a.dispatchDate || a.createdAt || 0));
+
+  res.json({
+    summary: {
+      totalDispatches: allDispatches.length,
+      inTransitCount,
+      deliveredCount,
+      totalFreightEtb,
+      totalAdvanceEtb,
+      balanceDueEtb: totalFreightEtb - totalAdvanceEtb
+    },
+    dispatches
+  });
+});
+
+app.post('/api/transport', (req, res) => {
+  const {
+    jobId,
+    fileRef,
+    containerNumber,
+    waybillNo,
+    truckPlate,
+    driverName,
+    driverPhone,
+    route,
+    dispatchDate,
+    deliveryDate,
+    totalFreightEtb,
+    advancePaidEtb,
+    paidBy,
+    status,
+    remarks,
+    attachment,
+    syncToJobExpenses
+  } = req.body;
+
+  if (!truckPlate && !waybillNo) {
+    return res.status(400).json({ error: 'Truck Plate or Waybill / Transport Doct # is required' });
+  }
+
+  const db = readDB();
+  if (!db.transportDispatches) db.transportDispatches = [];
+
+  const matchedJob = (db.jobs || []).find(j =>
+    (jobId && j.id === jobId) ||
+    (fileRef && j.fileRef && j.fileRef.toLowerCase() === fileRef.trim().toLowerCase())
+  );
+
+  const freight = Number(totalFreightEtb || 0);
+  const advance = Number(advancePaidEtb || 0);
+  const cleanDispatchDate = dispatchDate || new Date().toISOString().split('T')[0];
+
+  const newDispatch = {
+    id: `tr-${Date.now()}`,
+    jobId: matchedJob ? matchedJob.id : (jobId || ''),
+    fileRef: matchedJob ? matchedJob.fileRef : (fileRef || ''),
+    containerNumber: (containerNumber || '').trim(),
+    waybillNo: (waybillNo || '').trim(),
+    truckPlate: (truckPlate || '').trim(),
+    driverName: (driverName || '').trim(),
+    driverPhone: (driverPhone || '').trim(),
+    route: (route || 'Djibouti -> Mojo').trim(),
+    dispatchDate: cleanDispatchDate,
+    deliveryDate: deliveryDate || '',
+    totalFreightEtb: freight,
+    advancePaidEtb: advance,
+    paidBy: (paidBy || '').trim(),
+    status: (status || 'IN_TRANSIT').toUpperCase(),
+    remarks: (remarks || '').trim(),
+    attachment: attachment || null,
+    createdAt: new Date().toISOString()
+  };
+
+  db.transportDispatches.push(newDispatch);
+
+  let syncedExpense = null;
+  if (syncToJobExpenses && matchedJob && (advance > 0 || freight > 0)) {
+    if (!matchedJob.expenses) matchedJob.expenses = [];
+    const syncAmount = advance > 0 ? advance : freight;
+    syncedExpense = {
+      id: `exp-tr-${Date.now()}`,
+      date: cleanDispatchDate,
+      category: 'Transport',
+      description: `Inland Freight (${newDispatch.waybillNo || 'No WB'} / ${newDispatch.truckPlate || 'No Plate'}) - ${newDispatch.route}`,
+      currency: 'ETB',
+      originalAmount: syncAmount,
+      exchangeRate: 1,
+      amount: syncAmount,
+      paidTo: newDispatch.paidBy || newDispatch.driverName || 'Transport Driver',
+      receiptNo: newDispatch.waybillNo || '',
+      containerRef: newDispatch.containerNumber || '',
+      attachment: attachment || null
+    };
+    matchedJob.expenses.push(syncedExpense);
+  }
+
+  writeDB(db);
+  res.status(201).json({ dispatch: newDispatch, syncedExpense });
+});
+
+app.put('/api/transport/:id', (req, res) => {
+  const { id } = req.params;
+  const db = readDB();
+  const idx = (db.transportDispatches || []).findIndex(d => d.id === id);
+  if (idx === -1) return res.status(404).json({ error: 'Dispatch record not found' });
+
+  const existing = db.transportDispatches[idx];
+  const updated = {
+    ...existing,
+    ...req.body,
+    id: existing.id,
+    totalFreightEtb: req.body.totalFreightEtb !== undefined ? Number(req.body.totalFreightEtb) : existing.totalFreightEtb,
+    advancePaidEtb: req.body.advancePaidEtb !== undefined ? Number(req.body.advancePaidEtb) : existing.advancePaidEtb,
+    status: req.body.status ? req.body.status.toUpperCase() : existing.status
+  };
+
+  db.transportDispatches[idx] = updated;
+  writeDB(db);
+  res.json(updated);
+});
+
+app.delete('/api/transport/:id', (req, res) => {
+  const { id } = req.params;
+  const db = readDB();
+  const beforeLen = (db.transportDispatches || []).length;
+  db.transportDispatches = (db.transportDispatches || []).filter(d => d.id !== id);
+  if (db.transportDispatches.length === beforeLen) {
+    return res.status(404).json({ error: 'Dispatch record not found' });
   }
   writeDB(db);
   res.json({ success: true });

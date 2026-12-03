@@ -1048,7 +1048,7 @@ async function confirmReturnCpo() {
 // -----------------------------------------------------------------------------
 // 5. ADD DISBURSED EXPENSE & PAYMENT SCREENSHOT ATTACHMENTS
 // -----------------------------------------------------------------------------
-const pendingAttachments = { expense: null, deposit: null, petty: null };
+const pendingAttachments = { expense: null, deposit: null, petty: null, transport: null };
 
 function compressImageFile(file, maxWidth = 1200, quality = 0.75) {
   return new Promise((resolve, reject) => {
@@ -1104,6 +1104,8 @@ function openViewAttachmentModal(kind, itemId) {
   let item = null;
   if (kind === 'petty') {
     item = (cachedPettyCashEntries || []).find(x => x.id === itemId);
+  } else if (kind === 'transport') {
+    item = (cachedTransportDispatches || []).find(x => x.id === itemId);
   } else {
     if (!activeCockpitJob) return;
     const list = kind === 'deposit' ? (activeCockpitJob.deposits || []) : (activeCockpitJob.expenses || []);
@@ -1677,7 +1679,7 @@ function switchView(viewName) {
   }
 
   // Hide all views
-  const views = ['dashboard', 'jobs', 'dj', 'pettycash', 'cpo', 'clients', 'tax', 'cockpit', 'newjob'];
+  const views = ['dashboard', 'jobs', 'dj', 'pettycash', 'cpo', 'clients', 'transport', 'tax', 'cockpit', 'newjob'];
   views.forEach(v => {
     const el = document.getElementById(`view-${v}`);
     if (el) el.classList.add('hidden');
@@ -1710,6 +1712,9 @@ function switchView(viewName) {
   } else if (viewName === 'clients') {
     breadcrumb.textContent = 'Client Account Balances (Running Ledger)';
     loadClientsSummary();
+  } else if (viewName === 'transport') {
+    breadcrumb.textContent = 'Module 3: Inland Transport & Fleet';
+    loadTransportDispatches();
   } else if (viewName === 'tax') {
     breadcrumb.textContent = 'Customs Duty & Tax Estimator (TAX.xlsx)';
   } else if (viewName === 'cockpit') {
@@ -1723,6 +1728,206 @@ function switchView(viewName) {
   window.scrollTo({ top: 0, behavior: 'smooth' });
   const mainScroll = document.querySelector('div.flex-1.overflow-y-auto');
   if (mainScroll) mainScroll.scrollTo({ top: 0, behavior: 'smooth' });
+}
+
+// -----------------------------------------------------------------------------
+// MODULE 3: INLAND TRANSPORT, FLEET & WAYBILL DISPATCH
+// -----------------------------------------------------------------------------
+let cachedTransportDispatches = [];
+
+async function loadTransportDispatches() {
+  const status = document.getElementById('trStatusFilter')?.value || 'ALL';
+  const search = document.getElementById('trSearchInput')?.value || '';
+  const tbody = document.getElementById('transportTableBody');
+  if (!tbody) return;
+
+  try {
+    const params = new URLSearchParams();
+    if (status && status !== 'ALL') params.append('status', status);
+    if (search.trim()) params.append('search', search.trim());
+
+    const res = await fetch(`${API_BASE}/transport?${params.toString()}`);
+    if (!res.ok) throw new Error('Failed to fetch transport dispatches');
+    const data = await res.json();
+
+    cachedTransportDispatches = data.dispatches || [];
+    const s = data.summary || {};
+
+    const totalEl = document.getElementById('trTotalCount');
+    const transitEl = document.getElementById('trInTransitCount');
+    const delivEl = document.getElementById('trDeliveredCount');
+    const balEl = document.getElementById('trBalanceDue');
+
+    if (totalEl) totalEl.textContent = s.totalDispatches || 0;
+    if (transitEl) transitEl.textContent = s.inTransitCount || 0;
+    if (delivEl) delivEl.textContent = s.deliveredCount || 0;
+    if (balEl) balEl.textContent = `${formatMoney(s.balanceDueEtb || 0)} ETB`;
+
+    renderTransportTable(cachedTransportDispatches);
+  } catch (err) {
+    console.error(err);
+    tbody.innerHTML = `<tr><td colspan="9" class="py-8 text-center text-rose-500 font-medium">Error loading transport dispatches.</td></tr>`;
+  }
+}
+
+function renderTransportTable(dispatches) {
+  const tbody = document.getElementById('transportTableBody');
+  if (!tbody) return;
+
+  if (!dispatches || dispatches.length === 0) {
+    tbody.innerHTML = `<tr><td colspan="9" class="py-10 text-center text-slate-400">No truck dispatches recorded yet. Click <span class="font-bold text-orange-600">+ New Truck Dispatch</span> to add one.</td></tr>`;
+    return;
+  }
+
+  tbody.innerHTML = dispatches.map(d => {
+    const isDelivered = (d.status || '').toUpperCase() === 'DELIVERED';
+    const statusBadge = isDelivered
+      ? `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">Delivered</span>`
+      : `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-50 text-amber-700 border border-amber-200">In Transit</span>`;
+
+    const freight = Number(d.totalFreightEtb || 0);
+    const advance = Number(d.advancePaidEtb || 0);
+    const balance = freight - advance;
+
+    const docBtn = d.attachment
+      ? `<button onclick="openViewAttachmentModal('transport', '${d.id}')" class="inline-flex items-center gap-1 px-2 py-1 rounded-md bg-orange-50 text-orange-700 hover:bg-orange-100 text-[10px] font-bold cursor-pointer"><i data-lucide="image" class="w-3 h-3"></i> View</button>`
+      : `<span class="text-slate-300 text-[10px]">—</span>`;
+
+    const markBtn = !isDelivered
+      ? `<button onclick="markTransportDelivered('${d.id}')" title="Mark Delivered" class="px-2 py-1 rounded-md bg-emerald-50 text-emerald-700 hover:bg-emerald-100 text-[10px] font-bold cursor-pointer">Deliver</button>`
+      : '';
+
+    return `
+      <tr class="hover:bg-slate-50/70 transition">
+        <td class="py-3 px-4 align-top">
+          <div class="font-semibold text-slate-800">${d.dispatchDate || '—'}</div>
+          <div class="mt-1">${statusBadge}</div>
+          ${d.deliveryDate ? `<div class="text-[10px] text-emerald-600 mt-0.5">Arrived: ${d.deliveryDate}</div>` : ''}
+        </td>
+        <td class="py-3 px-4 align-top">
+          <div class="font-bold text-slate-900">${d.fileRef || '<span class="text-slate-400 font-normal">Unlinked</span>'}</div>
+          ${d.containerNumber ? `<div class="text-[11px] font-mono text-slate-500 mt-0.5">${d.containerNumber}</div>` : ''}
+        </td>
+        <td class="py-3 px-4 align-top">
+          <div class="font-bold text-orange-700">${d.truckPlate || '—'}</div>
+          <div class="text-[11px] text-slate-500 mt-0.5">WB: ${d.waybillNo || '—'}</div>
+        </td>
+        <td class="py-3 px-4 align-top">
+          <div class="font-semibold text-slate-800">${d.driverName || '—'} ${d.driverPhone ? `<span class="text-slate-400 font-normal">(${d.driverPhone})</span>` : ''}</div>
+          <div class="text-[11px] text-slate-500 mt-0.5">${d.route || 'Djibouti -> Mojo'}</div>
+          ${d.remarks ? `<div class="text-[10px] text-slate-400 italic mt-0.5">${d.remarks}</div>` : ''}
+        </td>
+        <td class="py-3 px-4 align-top text-right font-bold text-slate-800">${formatMoney(freight)}</td>
+        <td class="py-3 px-4 align-top text-right">
+          <div class="font-semibold text-emerald-700">${formatMoney(advance)}</div>
+          ${d.paidBy ? `<div class="text-[10px] text-slate-400">via ${d.paidBy}</div>` : ''}
+        </td>
+        <td class="py-3 px-4 align-top text-right font-extrabold ${balance > 0 ? 'text-rose-600' : 'text-slate-500'}">${formatMoney(balance)}</td>
+        <td class="py-3 px-4 align-top text-center">${docBtn}</td>
+        <td class="py-3 px-4 align-top text-right">
+          <div class="inline-flex items-center gap-1">
+            ${markBtn}
+            <button onclick="deleteTransportDispatch('${d.id}')" title="Delete Dispatch" class="p-1.5 text-slate-400 hover:text-rose-600 rounded-md hover:bg-rose-50 cursor-pointer">
+              <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+            </button>
+          </div>
+        </td>
+      </tr>
+    `;
+  }).join('');
+
+  refreshIcons();
+}
+
+function openTransportModal() {
+  const fields = ['trFileRefInput', 'trContainerInput', 'trWaybillInput', 'trTruckPlateInput', 'trDriverNameInput', 'trDriverPhoneInput', 'trTotalFreightInput', 'trAdvancePaidInput', 'trPaidByInput', 'trRemarksInput'];
+  fields.forEach(id => {
+    const el = document.getElementById(id);
+    if (el) el.value = '';
+  });
+  const routeEl = document.getElementById('trRouteInput');
+  if (routeEl) routeEl.value = 'Djibouti -> Mojo';
+  const dateEl = document.getElementById('trDispatchDateInput');
+  if (dateEl) dateEl.value = new Date().toISOString().split('T')[0];
+  const syncEl = document.getElementById('trSyncJobExpenseInput');
+  if (syncEl) syncEl.checked = false;
+  clearAttachment('transport');
+  openModal('modalTransportDispatch');
+}
+
+async function submitTransportDispatch() {
+  const truckPlate = document.getElementById('trTruckPlateInput')?.value.trim() || '';
+  const waybillNo = document.getElementById('trWaybillInput')?.value.trim() || '';
+
+  if (!truckPlate && !waybillNo) {
+    showToast('Please enter at least a Truck Plate # or Waybill #', 'error');
+    return;
+  }
+
+  const payload = {
+    fileRef: document.getElementById('trFileRefInput')?.value.trim() || '',
+    containerNumber: document.getElementById('trContainerInput')?.value.trim() || '',
+    waybillNo,
+    truckPlate,
+    driverName: document.getElementById('trDriverNameInput')?.value.trim() || '',
+    driverPhone: document.getElementById('trDriverPhoneInput')?.value.trim() || '',
+    route: document.getElementById('trRouteInput')?.value.trim() || 'Djibouti -> Mojo',
+    dispatchDate: document.getElementById('trDispatchDateInput')?.value || new Date().toISOString().split('T')[0],
+    totalFreightEtb: Number(document.getElementById('trTotalFreightInput')?.value || 0),
+    advancePaidEtb: Number(document.getElementById('trAdvancePaidInput')?.value || 0),
+    paidBy: document.getElementById('trPaidByInput')?.value.trim() || '',
+    remarks: document.getElementById('trRemarksInput')?.value.trim() || '',
+    syncToJobExpenses: Boolean(document.getElementById('trSyncJobExpenseInput')?.checked),
+    attachment: pendingAttachments.transport || null
+  };
+
+  try {
+    const res = await fetch(`${API_BASE}/transport`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload)
+    });
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.error || 'Failed to save truck dispatch');
+
+    closeModal('modalTransportDispatch');
+    clearAttachment('transport');
+    showToast(data.syncedExpense ? 'Dispatch saved & synced to Job Expenses!' : 'Truck dispatch saved!', 'success');
+    loadTransportDispatches();
+  } catch (err) {
+    console.error(err);
+    showToast(err.message || 'Error saving dispatch', 'error');
+  }
+}
+
+async function markTransportDelivered(id) {
+  try {
+    const today = new Date().toISOString().split('T')[0];
+    const res = await fetch(`${API_BASE}/transport/${id}`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ status: 'DELIVERED', deliveryDate: today })
+    });
+    if (!res.ok) throw new Error('Failed to update status');
+    showToast('Marked as Delivered', 'success');
+    loadTransportDispatches();
+  } catch (err) {
+    console.error(err);
+    showToast('Failed to mark delivered', 'error');
+  }
+}
+
+async function deleteTransportDispatch(id) {
+  if (!confirm('Delete this truck dispatch record?')) return;
+  try {
+    const res = await fetch(`${API_BASE}/transport/${id}`, { method: 'DELETE' });
+    if (!res.ok) throw new Error('Failed to delete dispatch');
+    showToast('Dispatch deleted', 'success');
+    loadTransportDispatches();
+  } catch (err) {
+    console.error(err);
+    showToast('Failed to delete dispatch', 'error');
+  }
 }
 
 // -----------------------------------------------------------------------------

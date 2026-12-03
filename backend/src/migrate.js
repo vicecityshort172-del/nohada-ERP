@@ -224,6 +224,28 @@ async function runMigration() {
         created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
       );
 
+      -- Module 3: Inland Transport & Fleet Dispatch Table
+      CREATE TABLE IF NOT EXISTS transport_dispatches (
+        id VARCHAR(100) PRIMARY KEY,
+        job_id VARCHAR(100),
+        file_ref VARCHAR(100),
+        container_number VARCHAR(100),
+        waybill_no VARCHAR(100),
+        truck_plate VARCHAR(50),
+        driver_name VARCHAR(255),
+        driver_phone VARCHAR(50),
+        route VARCHAR(100),
+        dispatch_date DATE,
+        delivery_date DATE,
+        total_freight_etb NUMERIC(15,2) DEFAULT 0,
+        advance_paid_etb NUMERIC(15,2) DEFAULT 0,
+        paid_by VARCHAR(100),
+        status VARCHAR(50) DEFAULT 'In Transit',
+        remarks TEXT,
+        attachment JSONB,
+        created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+      );
+
       -- Safe schema evolution for existing tables
       ALTER TABLE erp_stats ADD COLUMN IF NOT EXISTS transit_naz INT DEFAULT 0;
       ALTER TABLE jobs ADD COLUMN IF NOT EXISTS office_code VARCHAR(30);
