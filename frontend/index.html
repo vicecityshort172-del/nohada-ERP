@@ -129,13 +129,20 @@
           <span class="sidebar-icon-wrap"><i data-lucide="plus-circle" class="w-4 h-4 text-orange-400"></i></span>
           <span>New Truck Dispatch</span>
         </a>
+
+        <!-- Module 5: Admin & Reports -->
+        <div class="pt-4 pb-1 px-3 text-[10px] font-bold uppercase tracking-widest text-slate-500">Module 5: Admin &amp; Reports</div>
+        <a href="#reports" onclick="switchView('reports')" id="nav-reports" class="sidebar-nav-item">
+          <span class="sidebar-icon-wrap"><i data-lucide="bar-chart-3" class="w-4 h-4 text-violet-400"></i></span>
+          <span>Reports, Export &amp; Import</span>
+        </a>
       </nav>
     </div>
 
     <!-- Sidebar Footer -->
     <div class="p-3.5 border-t border-slate-800/80 text-[11px] text-slate-500 flex items-center justify-between bg-slate-900/40">
       <span>Mercato Ras Sosa #304</span>
-      <span class="text-sky-400 font-bold">v2.4.0</span>
+      <span class="text-sky-400 font-bold">v2.5.0</span>
     </div>
   </aside>
 
@@ -160,16 +167,16 @@
         </div>
       </div>
 
-      <!-- User Profile (Wise Digital Admin Style) -->
-      <div class="flex items-center gap-2.5">
-        <div class="w-8 h-8 rounded-full bg-[#0284c7] text-white font-bold text-xs flex items-center justify-center flex-shrink-0">
+      <!-- User Profile & Role Switcher -->
+      <button onclick="openLoginModal()" class="flex items-center gap-2.5 hover:bg-slate-50 px-2.5 py-1 rounded-xl border border-transparent hover:border-slate-200 transition cursor-pointer" title="Switch Staff Account / Login">
+        <div id="userAvatarInitial" class="w-8 h-8 rounded-full bg-[#0284c7] text-white font-bold text-xs flex items-center justify-center flex-shrink-0">
           I
         </div>
         <div class="flex flex-col text-left leading-tight hidden sm:flex">
-          <span class="text-xs font-bold text-slate-800">Imran (Operations)</span>
-          <span class="text-[10px] font-bold text-slate-400 uppercase tracking-wider">ADMIN / DISPATCH</span>
+          <span id="userDisplayName" class="text-xs font-bold text-slate-800">Imran (Director / Admin)</span>
+          <span id="userRoleLabel" class="text-[10px] font-bold text-slate-400 uppercase tracking-wider">ADMIN · Switch User</span>
         </div>
-      </div>
+      </button>
     </header>
 
     <!-- CONTENT WRAPPER -->
@@ -1596,6 +1603,124 @@
                 <!-- Injected via JS -->
               </tbody>
             </table>
+          </div>
+        </div>
+      </div>
+
+      <!-- ===================================================================== -->
+      <!-- MODULE 5: EXECUTIVE REPORTS, EXCEL/CSV EXPORT & REAL DATA IMPORTER -->
+      <!-- ===================================================================== -->
+      <div id="view-reports" class="space-y-6 hidden">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div>
+            <div class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-violet-50 border border-violet-200 text-violet-700 text-[10px] font-bold uppercase tracking-wider mb-1">
+              Module 5 · Admin, Reports &amp; Data Tools
+            </div>
+            <h2 class="text-xl font-bold text-[#0f172a] tracking-tight">Executive P&amp;L, Excel/CSV Export &amp; Sheet Importer</h2>
+            <p class="text-xs text-[#64748b]">Real-time Agency Profit &amp; Loss, one-click Excel backup exports, and bulk import from company Excel sheets</p>
+          </div>
+          <button onclick="loadReportsView()" class="inline-flex items-center gap-1.5 bg-violet-600 hover:bg-violet-700 text-white text-xs font-bold px-4 py-2 rounded-xl shadow-xs cursor-pointer">
+            <i data-lucide="refresh-cw" class="w-3.5 h-3.5"></i>
+            Refresh Totals
+          </button>
+        </div>
+
+        <!-- Executive P&L KPIs -->
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+          <div class="bg-white rounded-xl border border-emerald-200 p-4 shadow-2xs">
+            <span class="text-[11px] font-bold uppercase tracking-wider text-emerald-600">Agency Service Revenue</span>
+            <p id="repServiceRevenue" class="text-2xl font-extrabold text-emerald-700 mt-2">0.00 ETB</p>
+            <p class="text-[11px] text-emerald-500 mt-0.5">S. Charge + Office Fees</p>
+          </div>
+
+          <div class="bg-white rounded-xl border border-rose-200 p-4 shadow-2xs">
+            <span class="text-[11px] font-bold uppercase tracking-wider text-rose-600">Office Overhead (WOCHI)</span>
+            <p id="repPettyWochi" class="text-2xl font-extrabold text-rose-700 mt-2">0.00 ETB</p>
+            <p class="text-[11px] text-rose-500 mt-0.5">Petty Cash Outflow</p>
+          </div>
+
+          <div class="bg-white rounded-xl border border-violet-200 p-4 shadow-2xs">
+            <span class="text-[11px] font-bold uppercase tracking-wider text-violet-600">Est. Net Operating Profit</span>
+            <p id="repNetProfit" class="text-2xl font-extrabold text-violet-700 mt-2">0.00 ETB</p>
+            <p class="text-[11px] text-violet-500 mt-0.5">Service Revenue − Petty WOCHI</p>
+          </div>
+
+          <div class="bg-white rounded-xl border border-amber-200 p-4 shadow-2xs">
+            <span class="text-[11px] font-bold uppercase tracking-wider text-amber-600">Client + Freight Exposure</span>
+            <p id="repClientOutstanding" class="text-2xl font-extrabold text-amber-700 mt-2">0.00 ETB</p>
+            <p class="text-[11px] text-amber-600 mt-0.5">Freight Due: <span id="repFreightDue">0.00 ETB</span></p>
+          </div>
+        </div>
+
+        <!-- One-Click CSV / Excel Export Center -->
+        <div class="bg-white rounded-xl border border-slate-200 p-5 shadow-2xs space-y-3">
+          <div class="flex items-center gap-2 border-b border-slate-100 pb-3">
+            <i data-lucide="download" class="w-4 h-4 text-emerald-600"></i>
+            <h3 class="text-sm font-bold text-slate-900">One-Click Excel / CSV Backup Exports</h3>
+          </div>
+          <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
+            <button onclick="exportDatasetCsv('jobs')" class="p-3 rounded-xl border border-slate-200 hover:border-sky-400 hover:bg-sky-50 text-left transition cursor-pointer">
+              <div class="text-xs font-bold text-slate-800">1. Job Files</div>
+              <div class="text-[10px] text-slate-500 mt-0.5">ABM &amp; HALAL CSV</div>
+            </button>
+            <button onclick="exportDatasetCsv('dj')" class="p-3 rounded-xl border border-slate-200 hover:border-indigo-400 hover:bg-indigo-50 text-left transition cursor-pointer">
+              <div class="text-xs font-bold text-slate-800">2. ONLY DJ Sheet</div>
+              <div class="text-[10px] text-slate-500 mt-0.5">Djibouti Costs CSV</div>
+            </button>
+            <button onclick="exportDatasetCsv('petty')" class="p-3 rounded-xl border border-slate-200 hover:border-sky-400 hover:bg-sky-50 text-left transition cursor-pointer">
+              <div class="text-xs font-bold text-slate-800">3. Petty Cash</div>
+              <div class="text-[10px] text-slate-500 mt-0.5">GEBI / WOCHI CSV</div>
+            </button>
+            <button onclick="exportDatasetCsv('transport')" class="p-3 rounded-xl border border-slate-200 hover:border-orange-400 hover:bg-orange-50 text-left transition cursor-pointer">
+              <div class="text-xs font-bold text-slate-800">4. Inland Fleet</div>
+              <div class="text-[10px] text-slate-500 mt-0.5">Waybills &amp; Freight CSV</div>
+            </button>
+            <button onclick="exportDatasetCsv('invoices')" class="p-3 rounded-xl border border-slate-200 hover:border-emerald-400 hover:bg-emerald-50 text-left transition cursor-pointer">
+              <div class="text-xs font-bold text-slate-800">5. Client Invoices</div>
+              <div class="text-[10px] text-slate-500 mt-0.5">S. Charge &amp; Due CSV</div>
+            </button>
+            <button onclick="exportDatasetCsv('clients')" class="p-3 rounded-xl border border-slate-200 hover:border-cyan-400 hover:bg-cyan-50 text-left transition cursor-pointer">
+              <div class="text-xs font-bold text-slate-800">6. Client Ledger</div>
+              <div class="text-[10px] text-slate-500 mt-0.5">Running Balances CSV</div>
+            </button>
+          </div>
+        </div>
+
+        <!-- Real Company Excel / CSV Bulk Importer -->
+        <div class="bg-white rounded-xl border border-slate-200 p-5 shadow-2xs space-y-4">
+          <div class="flex items-center justify-between border-b border-slate-100 pb-3">
+            <div class="flex items-center gap-2">
+              <i data-lucide="upload-cloud" class="w-4 h-4 text-violet-600"></i>
+              <div>
+                <h3 class="text-sm font-bold text-slate-900">Real Company Excel / CSV Importer</h3>
+                <p class="text-[11px] text-slate-500">Upload .xlsx, .xls, or .csv from your 8 company Excel tabs — preview before importing</p>
+              </div>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-1 md:grid-cols-3 gap-4 items-end">
+            <div>
+              <label class="block text-xs font-bold text-slate-700 mb-1.5">1. Select Target Module</label>
+              <select id="importTargetType" class="w-full border border-slate-300 rounded-lg px-3 py-2 text-xs bg-white">
+                <option value="JOBS">Module 1: Job Files (ABM / HALAL / Finalised)</option>
+                <option value="PETTY_CASH">Module 2: Office Petty Cash (GEBI / WOCHI)</option>
+                <option value="TRANSPORT">Module 3: Inland Transport (Fleet &amp; Waybills)</option>
+              </select>
+            </div>
+            <div>
+              <label class="block text-xs font-bold text-slate-700 mb-1.5">2. Choose Excel / CSV File</label>
+              <input type="file" id="importExcelFileInput" accept=".xlsx,.xls,.csv" onchange="handleImportFileSelect(event)" class="w-full text-xs text-slate-600 file:mr-3 file:py-2 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-bold file:bg-violet-50 file:text-violet-700 hover:file:bg-violet-100">
+            </div>
+            <div>
+              <button id="confirmImportBtn" onclick="confirmBulkImport()" disabled class="w-full px-4 py-2.5 text-xs font-bold bg-violet-600 disabled:bg-slate-300 hover:bg-violet-700 text-white rounded-lg shadow-xs transition cursor-pointer">
+                Confirm &amp; Import Rows
+              </button>
+            </div>
+          </div>
+
+          <div id="importPreviewBox" class="hidden bg-slate-50 border border-slate-200 rounded-xl p-4 space-y-2">
+            <div id="importPreviewMeta" class="text-xs font-bold text-violet-700"></div>
+            <div id="importPreviewTableWrap" class="overflow-x-auto max-h-56 text-[11px]"></div>
           </div>
         </div>
       </div>
@@ -3256,6 +3381,50 @@
     </div>
   </div>
 
+  <!-- MODAL: STAFF LOGIN & ROLE ACCESS (MODULE 5) -->
+  <div id="modalStaffLogin" class="modal-overlay hidden">
+    <div class="bg-white rounded-2xl shadow-2xl max-w-md w-full p-6 space-y-4">
+      <div class="flex items-center justify-between border-b border-slate-100 pb-3">
+        <div>
+          <h3 class="text-base font-bold text-slate-900">Nohada Logistics · Staff Login</h3>
+          <p class="text-[11px] text-slate-500">Switch account or sign in with your department role</p>
+        </div>
+        <button onclick="closeModal('modalStaffLogin')" class="text-slate-400 hover:text-slate-600 cursor-pointer">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+
+      <div class="space-y-3 text-xs">
+        <div>
+          <label class="block font-bold text-slate-700 mb-1">Username</label>
+          <input type="text" id="loginUsernameInput" placeholder="admin, operations, finance, or djibouti" class="w-full border border-slate-300 rounded-lg px-3 py-2">
+        </div>
+        <div>
+          <label class="block font-bold text-slate-700 mb-1">Password</label>
+          <input type="password" id="loginPasswordInput" placeholder="Enter staff password" class="w-full border border-slate-300 rounded-lg px-3 py-2">
+        </div>
+        <div class="bg-slate-50 border border-slate-200 rounded-lg p-2.5 text-[11px] text-slate-600 space-y-1">
+          <div class="font-bold text-slate-800">Quick Role Presets (Testing):</div>
+          <div class="flex flex-wrap gap-1.5 pt-0.5">
+            <button type="button" onclick="fillDemoLogin('admin','nohada2026')" class="px-2 py-1 rounded bg-sky-100 text-sky-800 font-bold cursor-pointer">Admin</button>
+            <button type="button" onclick="fillDemoLogin('operations','ops2026')" class="px-2 py-1 rounded bg-indigo-100 text-indigo-800 font-bold cursor-pointer">Operations</button>
+            <button type="button" onclick="fillDemoLogin('finance','fin2026')" class="px-2 py-1 rounded bg-emerald-100 text-emerald-800 font-bold cursor-pointer">Finance</button>
+            <button type="button" onclick="fillDemoLogin('djibouti','dj2026')" class="px-2 py-1 rounded bg-orange-100 text-orange-800 font-bold cursor-pointer">Djibouti</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="flex items-center justify-end gap-2 pt-2 border-t border-slate-100">
+        <button onclick="closeModal('modalStaffLogin')" class="px-4 py-2 text-xs font-bold text-slate-600 hover:bg-slate-100 rounded-lg cursor-pointer">Cancel</button>
+        <button onclick="submitStaffLogin()" class="px-5 py-2 text-xs font-bold bg-[#0284c7] hover:bg-[#0369a1] text-white rounded-lg shadow-xs cursor-pointer">
+          Sign In
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- SheetJS for .xlsx/.xls/.csv Real Excel Import -->
+  <script src="https://cdn.sheetjs.com/xlsx-0.20.1/package/dist/xlsx.full.min.js"></script>
   <!-- Main JavaScript Logic -->
   <script src="/js/app.js"></script>
 </body>

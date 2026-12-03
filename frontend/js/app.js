@@ -1757,7 +1757,7 @@ function switchView(viewName) {
   }
 
   // Hide all views
-  const views = ['dashboard', 'jobs', 'dj', 'pettycash', 'cpo', 'clients', 'invoices', 'transport', 'newtransport', 'tax', 'cockpit', 'newjob'];
+  const views = ['dashboard', 'jobs', 'dj', 'pettycash', 'cpo', 'clients', 'invoices', 'transport', 'newtransport', 'reports', 'tax', 'cockpit', 'newjob'];
   views.forEach(v => {
     const el = document.getElementById(`view-${v}`);
     if (el) el.classList.add('hidden');
@@ -1799,6 +1799,9 @@ function switchView(viewName) {
   } else if (viewName === 'newtransport') {
     breadcrumb.textContent = 'Module 3: New Truck Dispatch';
     resetNewTransportForm();
+  } else if (viewName === 'reports') {
+    breadcrumb.textContent = 'Module 5: Reports, Export & Import';
+    loadReportsView();
   } else if (viewName === 'tax') {
     breadcrumb.textContent = 'Customs Duty & Tax Estimator (TAX.xlsx)';
   } else if (viewName === 'cockpit') {
@@ -1812,6 +1815,247 @@ function switchView(viewName) {
   window.scrollTo({ top: 0, behavior: 'smooth' });
   const mainScroll = document.querySelector('div.flex-1.overflow-y-auto');
   if (mainScroll) mainScroll.scrollTo({ top: 0, behavior: 'smooth' });
+}
+
+// -----------------------------------------------------------------------------
+// MODULE 5: STAFF AUTH, EXECUTIVE REPORTS, CSV EXPORT & REAL EXCEL IMPORTER
+// -----------------------------------------------------------------------------
+let currentStaffUser = { username: 'admin', displayName: 'Imran (Director / Admin)', role: 'ADMIN' };
+let parsedImportRows = [];
+
+function initStaffSession() {
+  try {
+    const saved = localStorage.getItem('nohada_staff_user');
+    if (saved) currentStaffUser = JSON.parse(saved);
+  } catch (e) {}
+  applyStaffSessionUI();
+}
+
+function applyStaffSessionUI() {
+  const av = document.getElementById('userAvatarInitial');
+  const nameEl = document.getElementById('userDisplayName');
+  const roleEl = document.getElementById('userRoleLabel');
+  if (av) av.textContent = (currentStaffUser.displayName || 'A').charAt(0).toUpperCase();
+  if (nameEl) nameEl.textContent = currentStaffUser.displayName || 'Staff User';
+  if (roleEl) roleEl.textContent = `${currentStaffUser.role || 'ADMIN'} · Switch User`;
+
+  const role = (currentStaffUser.role || 'ADMIN').toUpperCase();
+  const roleAllowedNavs = {
+    ADMIN: null, // all
+    OPERATIONS: ['nav-dashboard', 'nav-jobs', 'nav-newjob', 'nav-dj', 'nav-tax', 'nav-cockpit', 'nav-transport', 'nav-newtransport'],
+    FINANCE: ['nav-dashboard', 'nav-jobs', 'nav-cockpit', 'nav-pettycash', 'nav-cpo', 'nav-clients', 'nav-invoices', 'nav-reports'],
+    DJIBOUTI: ['nav-dashboard', 'nav-dj', 'nav-transport', 'nav-newtransport']
+  };
+  const allowed = roleAllowedNavs[role] || null;
+  document.querySelectorAll('.sidebar-nav-item').forEach(el => {
+    if (!allowed) {
+      el.classList.remove('hidden');
+    } else {
+      el.classList.toggle('hidden', !allowed.includes(el.id));
+    }
+  });
+}
+
+function openLoginModal() {
+  document.getElementById('loginUsernameInput').value = '';
+  document.getElementById('loginPasswordInput').value = '';
+  document.getElementById('modalStaffLogin').classList.remove('hidden');
+  refreshIcons();
+}
+
+function fillDemoLogin(u, p) {
+  document.getElementById('loginUsernameInput').value = u;
+  document.getElementById('loginPasswordInput').value = p;
+}
+
+async function submitStaffLogin() {
+  const username = document.getElementById('loginUsernameInput')?.value.trim() || '';
+  const password = document.getElementById('loginPasswordInput')?.value || '';
+  if (!username || !password) {
+    alert('Please enter username and password');
+    return;
+  }
+
+  try {
+    const res = await fetch('/api/auth/login', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ username, password })
+    });
+    const data = await res.json();
+    if (!res.ok) {
+      alert(data.error || 'Invalid credentials');
+      return;
+    }
+    currentStaffUser = data.user;
+    localStorage.setItem('nohada_staff_user', JSON.stringify(currentStaffUser));
+    applyStaffSessionUI();
+    closeModal('modalStaffLogin');
+    switchView('dashboard');
+  } catch (err) {
+    console.error(err);
+    alert('Login error');
+  }
+}
+
+document.addEventListener('DOMContentLoaded', () => {
+  initStaffSession();
+});
+
+async function loadReportsView() {
+  try {
+    const res = await fetch('/api/admin/reports');
+    if (!res.ok) throw new Error('Failed to load reports');
+    const r = await res.json();
+    const fmt = (v) => `${Number(v || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} ETB`;
+
+    if (document.getElementById('repServiceRevenue')) document.getElementById('repServiceRevenue').textContent = fmt(r.totalServiceRevenue);
+    if (document.getElementById('repPettyWochi')) document.getElementById('repPettyWochi').textContent = fmt(r.pettyWochi);
+    if (document.getElementById('repNetProfit')) document.getElementById('repNetProfit').textContent = fmt(r.estimatedNetProfit);
+    if (document.getElementById('repClientOutstanding')) document.getElementById('repClientOutstanding').textContent = fmt(r.totalClientOutstanding);
+    if (document.getElementById('repFreightDue')) document.getElementById('repFreightDue').textContent = fmt(r.freightBalanceDue);
+  } catch (err) {
+    console.error(err);
+  }
+}
+
+function downloadCsv(filename, headers, rows) {
+  const escape = (val) => `"${String(val ?? '').replace(/"/g, '""')}"`;
+  const lines = [headers.map(escape).join(',')];
+  rows.forEach(r => lines.push(r.map(escape).join(',')));
+  const blob = new Blob(['\uFEFF' + lines.join('\r\n')], { type: 'text/csv;charset=utf-8;' });
+  const link = document.createElement('a');
+  link.href = URL.createObjectURL(blob);
+  link.download = filename;
+  link.click();
+}
+
+async function exportDatasetCsv(kind) {
+  const dateTag = new Date().toISOString().split('T')[0];
+  try {
+    if (kind === 'jobs') {
+      const data = await (await fetch('/api/jobs')).json();
+      downloadCsv(`nohada_jobs_${dateTag}.csv`,
+        ['File Ref', 'Division', 'Client', 'Port', 'BL #', 'Permit #', 'Container #', 'Status', 'Till Date', 'Opening Date'],
+        (data || []).map(j => [j.fileRefNumber, j.division || 'ABM', j.consignee?.name || '', j.operationPort, j.blNumber, j.permitNo || '', j.containerNumber || '', j.status, j.tillDate || '', j.openingDate || ''])
+      );
+    } else if (kind === 'dj') {
+      const data = await (await fetch('/api/jobs')).json();
+      downloadCsv(`nohada_only_dj_${dateTag}.csv`,
+        ['File Ref', 'Client', 'Dj Agent', 'Till Date', 'Declaration ($)', 'Demurrage ($)', 'Port Charges ($)', 'Agent ($)', 'Total DJ ($)'],
+        (data || []).map(j => {
+          const d = j.djCosts || {};
+          const tot = ['declaration','demurrage','service','portCharges','agent','correction','capitainerie','seal','custom','ectn','offloading','labour','transferCharge'].reduce((s,k)=>s+(Number(d[k])||0),0);
+          return [j.fileRefNumber, j.consignee?.name || '', j.djAgent || '', j.tillDate || '', d.declaration || 0, d.demurrage || 0, d.portCharges || 0, d.agent || 0, tot];
+        })
+      );
+    } else if (kind === 'petty') {
+      const data = await (await fetch('/api/finance/petty-cash')).json();
+      downloadCsv(`nohada_petty_cash_${dateTag}.csv`,
+        ['Date', 'Type', 'Account', 'From / Category', 'Description', 'Qty', 'Amount ETB', 'Linked Job Ref', 'N.B'],
+        (data.entries || []).map(e => [e.date, e.entryType, e.accountSource, e.entryType === 'GEBI' ? e.fromPerson : e.category, e.description, e.qty, e.amount, e.linkedJobRef || '', e.nbNote || ''])
+      );
+    } else if (kind === 'transport') {
+      const data = await (await fetch('/api/transport')).json();
+      downloadCsv(`nohada_transport_${dateTag}.csv`,
+        ['Dispatch Date', 'Status', 'Job Ref', 'Container #', 'Waybill #', 'Truck Plate', 'Driver', 'Route', 'Total Freight ETB', 'Advance Paid ETB', 'Balance Due ETB', 'Paid By'],
+        (data.dispatches || []).map(t => [t.dispatchDate, t.status, t.fileRef, t.containerNumber, t.waybillNo, t.truckPlate, t.driverName, t.route, t.totalFreightEtb, t.advancePaidEtb, (Number(t.totalFreightEtb||0)-Number(t.advancePaidEtb||0)), t.paidBy])
+      );
+    } else if (kind === 'invoices') {
+      const data = await (await fetch('/api/finance/invoices')).json();
+      downloadCsv(`nohada_invoices_${dateTag}.csv`,
+        ['Invoice #', 'Invoice Date', 'Job Ref', 'Client', 'Expenses ETB', 'Service Charge ETB', 'Office Fee ETB', 'Total Billed ETB', 'Client Deposits ETB', 'Net Balance ETB', 'Status'],
+        (data.invoices || []).map(i => [i.invoiceNo, i.invoiceDate, i.fileRefNumber, i.consigneeName, i.totalExpenses, i.serviceChargeEtb, i.officeChargeEtb, i.totalBilled, i.totalOperatingCash, i.netBalance, i.paymentStatus])
+      );
+    } else if (kind === 'clients') {
+      const data = await (await fetch('/api/clients/summary')).json();
+      downloadCsv(`nohada_clients_${dateTag}.csv`,
+        ['Client Name', 'TIN', 'Phone', 'Jobs', 'Operational Cash ETB', 'Total Billed ETB', 'Held CPO ETB', 'Net Balance ETB'],
+        (data || []).map(c => [c.clientName, c.tin, c.phone, c.jobCount, c.totalOperatingCash, c.totalExpenses, c.totalGuaranteeCpo, c.netBalance])
+      );
+    }
+  } catch (err) {
+    console.error(err);
+    alert('Failed to export CSV');
+  }
+}
+
+function handleImportFileSelect(event) {
+  const file = event.target.files?.[0];
+  parsedImportRows = [];
+  const btn = document.getElementById('confirmImportBtn');
+  const box = document.getElementById('importPreviewBox');
+  if (btn) btn.disabled = true;
+  if (!file) {
+    if (box) box.classList.add('hidden');
+    return;
+  }
+
+  if (typeof XLSX === 'undefined') {
+    alert('Excel parser (SheetJS) is still loading or blocked offline. Please try a .csv or reload.');
+    return;
+  }
+
+  const reader = new FileReader();
+  reader.onload = (e) => {
+    try {
+      const wb = XLSX.read(new Uint8Array(e.target.result), { type: 'array' });
+      const firstSheet = wb.Sheets[wb.SheetNames[0]];
+      const rows = XLSX.utils.sheet_to_json(firstSheet, { defval: '' });
+      parsedImportRows = rows;
+
+      if (!rows.length) {
+        alert('No data rows found in the uploaded file.');
+        return;
+      }
+
+      const headers = Object.keys(rows[0]).slice(0, 8);
+      const previewRows = rows.slice(0, 5);
+      document.getElementById('importPreviewMeta').textContent = `Ready to import ${rows.length} rows from "${file.name}" (Sheet: ${wb.SheetNames[0]})`;
+      document.getElementById('importPreviewTableWrap').innerHTML = `
+        <table class="w-full text-left border-collapse border border-slate-200 bg-white">
+          <thead>
+            <tr class="bg-slate-100 border-b border-slate-200">
+              ${headers.map(h => `<th class="py-1.5 px-2 font-bold text-slate-700">${h}</th>`).join('')}
+            </tr>
+          </thead>
+          <tbody>
+            ${previewRows.map(r => `<tr class="border-b border-slate-100">${headers.map(h => `<td class="py-1 px-2">${r[h]}</td>`).join('')}</tr>`).join('')}
+          </tbody>
+        </table>
+      `;
+      if (box) box.classList.remove('hidden');
+      if (btn) btn.disabled = false;
+    } catch (err) {
+      console.error(err);
+      alert('Could not parse Excel/CSV file.');
+    }
+  };
+  reader.readAsArrayBuffer(file);
+}
+
+async function confirmBulkImport() {
+  if (!parsedImportRows.length) return;
+  const targetType = document.getElementById('importTargetType').value;
+  try {
+    const res = await fetch('/api/admin/import', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ targetType, rows: parsedImportRows })
+    });
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.error || 'Import failed');
+
+    alert(`✅ Import complete! Imported: ${data.importedCount}, Skipped (duplicates/empty): ${data.skippedCount}`);
+    parsedImportRows = [];
+    document.getElementById('importExcelFileInput').value = '';
+    document.getElementById('importPreviewBox').classList.add('hidden');
+    document.getElementById('confirmImportBtn').disabled = true;
+    loadReportsView();
+  } catch (err) {
+    console.error(err);
+    alert(err.message || 'Import error');
+  }
 }
 
 // -----------------------------------------------------------------------------
