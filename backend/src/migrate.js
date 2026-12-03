@@ -89,13 +89,19 @@ async function runMigration() {
         free_days_remaining INT,
         opening_date DATE,
         arrival_date DATE,
+        till_date DATE,
         assessment_date DATE,
+        dj_inv_date DATE,
         exchange_rate NUMERIC(10,4),
+        division VARCHAR(30) DEFAULT 'ABM',
+        container_opening_no VARCHAR(100),
+        finalised_year INT,
         transport_doct VARCHAR(255),
         remarks TEXT,
         declaration_data JSONB,
         containers_data JSONB,
         items_data JSONB,
+        dj_costs JSONB,
         created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
         raw_data JSONB
       );
@@ -108,7 +114,9 @@ async function runMigration() {
         container_number VARCHAR(100) NOT NULL,
         container_type VARCHAR(50),
         seal_number VARCHAR(100),
+        container_opening_no VARCHAR(100),
         arrival_date DATE,
+        till_date DATE,
         free_days INT DEFAULT 14,
         empty_returned BOOLEAN DEFAULT FALSE,
         return_date DATE,
@@ -216,6 +224,14 @@ async function runMigration() {
       ALTER TABLE jobs ADD COLUMN IF NOT EXISTS remarks TEXT;
       ALTER TABLE jobs ADD COLUMN IF NOT EXISTS containers_data JSONB;
       ALTER TABLE jobs ADD COLUMN IF NOT EXISTS items_data JSONB;
+      ALTER TABLE jobs ADD COLUMN IF NOT EXISTS till_date DATE;
+      ALTER TABLE jobs ADD COLUMN IF NOT EXISTS dj_inv_date DATE;
+      ALTER TABLE jobs ADD COLUMN IF NOT EXISTS division VARCHAR(30) DEFAULT 'ABM';
+      ALTER TABLE jobs ADD COLUMN IF NOT EXISTS container_opening_no VARCHAR(100);
+      ALTER TABLE jobs ADD COLUMN IF NOT EXISTS finalised_year INT;
+      ALTER TABLE jobs ADD COLUMN IF NOT EXISTS dj_costs JSONB;
+      ALTER TABLE job_containers ADD COLUMN IF NOT EXISTS container_opening_no VARCHAR(100);
+      ALTER TABLE job_containers ADD COLUMN IF NOT EXISTS till_date DATE;
       ALTER TABLE expenses ADD COLUMN IF NOT EXISTS currency VARCHAR(10) DEFAULT 'ETB';
       ALTER TABLE expenses ADD COLUMN IF NOT EXISTS original_amount NUMERIC(15,2);
       ALTER TABLE expenses ADD COLUMN IF NOT EXISTS exchange_rate NUMERIC(10,4) DEFAULT 1;

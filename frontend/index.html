@@ -74,6 +74,12 @@
           <span>New Job File</span>
         </a>
 
+        <!-- 2c. Djibouti Port & Loading Cost Sheet (ONLY DJ / HALAL) -->
+        <a href="#dj" onclick="switchView('dj')" id="nav-dj" class="sidebar-nav-item">
+          <span class="sidebar-icon-wrap"><i data-lucide="ship" class="w-4 h-4 text-indigo-400"></i></span>
+          <span>Djibouti Cost Sheet</span>
+        </a>
+
         <!-- 3. CPO Guarantees Registry -->
         <a href="#cpo" onclick="switchView('cpo')" id="nav-cpo" class="sidebar-nav-item">
           <span class="sidebar-icon-wrap"><i data-lucide="shield-check" class="w-4 h-4 text-amber-400"></i></span>
@@ -560,6 +566,14 @@
                 <option value="MULTI MODAL">MULTI MODAL</option>
               </select>
             </div>
+            <div>
+              <label class="text-[11px] font-bold text-slate-600 uppercase">Division / Prefix</label>
+              <select id="filterDivision" class="w-full mt-1 px-3 py-2 text-xs border border-slate-300 rounded-lg focus:outline-none focus:ring-1 focus:ring-sky-500 bg-white">
+                <option value="ALL">All (ABM &amp; HALAL)</option>
+                <option value="ABM">ABM Operations</option>
+                <option value="HALAL">HALAL Follow-up</option>
+              </select>
+            </div>
           </div>
           <div class="mt-4 flex items-center justify-end gap-2">
             <button onclick="resetFilters()" class="bg-[#ef4444] hover:bg-red-600 text-white px-4 py-1.5 rounded-lg text-xs font-bold flex items-center gap-1 transition">
@@ -580,7 +594,7 @@
           <div class="p-4 border-b border-slate-200 flex flex-col lg:flex-row lg:items-center justify-between gap-3">
             
             <!-- Left: Export Buttons -->
-            <div class="flex items-center gap-2">
+            <div class="flex flex-wrap items-center gap-2">
               <button onclick="exportTableToCSV()" class="btn-table-action">
                 <i data-lucide="file-spreadsheet" class="w-3.5 h-3.5"></i>
                 <span>CSV</span>
@@ -590,11 +604,12 @@
                 <span>Print</span>
               </button>
               
-              <!-- Filter Tabs (Image 7 Style) -->
+              <!-- Filter Tabs (Image 7 & Finalised Document Style) -->
               <div class="ml-2 flex items-center bg-slate-100 p-0.5 rounded-lg text-xs font-semibold">
                 <button onclick="filterTab('all')" id="tab-all" class="px-2.5 py-1 rounded bg-[#0284c7] text-white">All Files</button>
                 <button onclick="filterTab('active')" id="tab-active" class="px-2.5 py-1 rounded text-slate-600 hover:text-slate-900">Active</button>
                 <button onclick="filterTab('cleared')" id="tab-cleared" class="px-2.5 py-1 rounded text-slate-600 hover:text-slate-900">Cleared</button>
+                <button onclick="filterTab('finalised')" id="tab-finalised" class="px-2.5 py-1 rounded text-slate-600 hover:text-slate-900">Finalised Archive</button>
               </div>
             </div>
 
@@ -953,6 +968,10 @@
             <i data-lucide="receipt-text" class="w-3.5 h-3.5"></i>
             <span>🏛️ Customs Assessment & Tax Breakdown</span>
           </button>
+          <button onclick="switchCockpitTab('containers')" id="cockpit-tab-containers" class="px-4 py-2 font-bold text-xs rounded-t-lg text-slate-600 hover:bg-slate-100 flex items-center gap-1.5">
+            <i data-lucide="box" class="w-3.5 h-3.5"></i>
+            <span>📦 Containers &amp; Till Date</span>
+          </button>
         </div>
 
         <!-- TAB 1: FINANCIAL SETTLEMENT LEDGER -->
@@ -1026,15 +1045,21 @@
 
           <!-- Section B: Itemized Job Expenses (Replaces Free-Text Remarks) -->
           <div class="bg-white border border-slate-200 rounded-xl shadow-xs overflow-hidden">
-            <div class="p-4 bg-slate-50 border-b border-slate-200 flex items-center justify-between">
+            <div class="p-4 bg-slate-50 border-b border-slate-200 flex flex-wrap items-center justify-between gap-2">
               <div class="flex items-center gap-2">
                 <i data-lucide="receipt" class="w-4 h-4 text-rose-600"></i>
                 <h3 class="text-xs font-bold uppercase tracking-wider text-slate-800">2. Itemized Disbursed Job Expenses</h3>
               </div>
-              <button onclick="openExpenseModal()" class="btn-card-action">
-                <i data-lucide="plus" class="w-3.5 h-3.5"></i>
-                <span>Add Expense Item</span>
-              </button>
+              <div class="flex items-center gap-2">
+                <button onclick="openDjCostsModal(activeCockpitJob ? activeCockpitJob.id : null)" class="bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold px-3 py-1.5 rounded-lg flex items-center gap-1.5 shadow-xs transition">
+                  <i data-lucide="ship" class="w-3.5 h-3.5"></i>
+                  <span>Djibouti Cost Sheet (ONLY DJ)</span>
+                </button>
+                <button onclick="openExpenseModal()" class="btn-card-action">
+                  <i data-lucide="plus" class="w-3.5 h-3.5"></i>
+                  <span>Add Expense Item</span>
+                </button>
+              </div>
             </div>
 
             <div class="overflow-x-auto">
@@ -1181,6 +1206,70 @@
           </div>
         </div>
 
+        <!-- TAB 4: CONTAINERS & TILL DATE TRACKER -->
+        <div id="cockpit-content-containers" class="space-y-4 hidden">
+          <div class="bg-white border border-slate-200 rounded-xl p-5 shadow-xs">
+            <div class="border-b border-slate-200 pb-3 mb-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div>
+                <h3 class="text-sm font-bold text-slate-900">Containers, Opening Numbers &amp; Demurrage Till Date</h3>
+                <p class="text-xs text-slate-500">Track multi-container arrival dates, free-time expiry (Till Date), opening numbers &amp; empty return interchange</p>
+              </div>
+              <div class="flex items-center gap-2">
+                <span class="text-xs font-bold bg-amber-100 text-amber-800 px-3 py-1 rounded-full" id="cockpitTillDateBadge">Till Date: —</span>
+              </div>
+            </div>
+
+            <!-- Quick Add Container Inline Form -->
+            <div class="bg-slate-50 border border-slate-200 rounded-lg p-3 mb-4 grid grid-cols-1 sm:grid-cols-5 gap-2 items-end text-xs">
+              <div>
+                <label class="font-bold text-slate-600 block mb-1">Container No *</label>
+                <input type="text" id="cockpitNewCtrNo" placeholder="e.g. CMAU2574342" class="w-full border border-slate-300 rounded px-2.5 py-1.5 font-mono bg-white">
+              </div>
+              <div>
+                <label class="font-bold text-slate-600 block mb-1">Type</label>
+                <select id="cockpitNewCtrType" class="w-full border border-slate-300 rounded px-2.5 py-1.5 bg-white">
+                  <option value="20GP">20GP</option>
+                  <option value="42GP">42GP</option>
+                  <option value="1*20' GP">1*20' GP</option>
+                  <option value="1*40' HQ">1*40' HQ</option>
+                </select>
+              </div>
+              <div>
+                <label class="font-bold text-slate-600 block mb-1">Seal No</label>
+                <input type="text" id="cockpitNewCtrSeal" placeholder="e.g. J1978036" class="w-full border border-slate-300 rounded px-2.5 py-1.5 font-mono bg-white">
+              </div>
+              <div>
+                <label class="font-bold text-slate-600 block mb-1">Free Days</label>
+                <input type="number" id="cockpitNewCtrFreeDays" value="14" class="w-full border border-slate-300 rounded px-2.5 py-1.5 bg-white">
+              </div>
+              <button onclick="addContainerToActiveJob()" class="bg-[#0284c7] hover:bg-[#0369a1] text-white font-bold px-3 py-2 rounded-lg flex items-center justify-center gap-1 transition">
+                <i data-lucide="plus" class="w-3.5 h-3.5"></i>
+                <span>Add Container</span>
+              </button>
+            </div>
+
+            <div class="overflow-x-auto">
+              <table class="custom-table text-xs">
+                <thead>
+                  <tr>
+                    <th>#</th>
+                    <th>CONTAINER NO</th>
+                    <th>TYPE</th>
+                    <th>SEAL NO</th>
+                    <th>ARRIVAL DATE</th>
+                    <th>FREE DAYS</th>
+                    <th>EMPTY RETURN STATUS</th>
+                    <th class="text-center">ACTION</th>
+                  </tr>
+                </thead>
+                <tbody id="cockpitContainersTableBody">
+                  <!-- Injected via JS -->
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+
       </div>
 
       <!-- ===================================================================== -->
@@ -1304,6 +1393,59 @@
       </div>
 
       <!-- ===================================================================== -->
+      <!-- VIEW 5c: DJIBOUTI PORT & LOADING COST SHEET (ONLY DJ / HALAL PAYMENT) -->
+      <!-- ===================================================================== -->
+      <div id="view-dj" class="space-y-6 hidden">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-200 pb-4">
+          <div>
+            <h1 class="text-2xl font-extrabold text-slate-900 tracking-tight">Djibouti Port &amp; Loading Cost Sheet (ONLY DJ / HALAL)</h1>
+            <p class="text-xs text-slate-500 mt-1">Container-level Djibouti USD disbursements, Demurrage Till Date countdown, Service/Agent Fees &amp; Total ETB conversion</p>
+          </div>
+          <div class="flex items-center gap-2">
+            <select id="djSheetDivisionFilter" onchange="renderDjSheetTable()" class="border border-slate-300 rounded-lg px-3 py-2 text-xs font-bold bg-white">
+              <option value="ALL">All Divisions (ABM &amp; HALAL)</option>
+              <option value="ABM">ABM Operations</option>
+              <option value="HALAL">HALAL Follow-up</option>
+            </select>
+            <input type="text" id="djSheetSearch" onkeyup="renderDjSheetTable()" placeholder="Search Ref, Consignee, Container..." class="border border-slate-300 rounded-lg px-3 py-2 text-xs w-52 focus:outline-none focus:ring-1 focus:ring-sky-500">
+            <button onclick="loadDjSheet()" class="bg-[#0284c7] hover:bg-[#0369a1] text-white px-4 py-2 rounded-lg text-xs font-bold flex items-center gap-1.5 shadow-sm transition">
+              <i data-lucide="refresh-cw" class="w-3.5 h-3.5"></i>
+              <span>Refresh</span>
+            </button>
+          </div>
+        </div>
+
+        <div class="bg-white border border-slate-200 rounded-xl shadow-xs overflow-hidden">
+          <div class="overflow-x-auto">
+            <table class="custom-table text-xs" id="djCostSheetTable">
+              <thead>
+                <tr>
+                  <th>REF / DIV</th>
+                  <th>CONSIGNEE</th>
+                  <th>CONTAINER(S)</th>
+                  <th>TILL DATE</th>
+                  <th class="text-right">DECL ($)</th>
+                  <th class="text-right">DEMURRAGE ($)</th>
+                  <th class="text-right">PORT ($)</th>
+                  <th class="text-right">SERVICE ($)</th>
+                  <th class="text-right">AGENT ($)</th>
+                  <th class="text-right">ECTN/SEAL ($)</th>
+                  <th class="text-right">TRANSFER/LAB ($)</th>
+                  <th class="text-right bg-indigo-50 font-bold">TOTAL USD</th>
+                  <th class="text-right">RATE</th>
+                  <th class="text-right bg-amber-50 font-bold">TOTAL ETB</th>
+                  <th class="text-center">ACTION</th>
+                </tr>
+              </thead>
+              <tbody id="djSheetTableBody">
+                <!-- Injected via JS -->
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <!-- ===================================================================== -->
       <!-- VIEW 6: CREATE NEW JOB FILE — WISE DIGITAL STYLE -->
       <!-- ===================================================================== -->
       <div id="view-newjob" class="hidden">
@@ -1350,10 +1492,18 @@
                   <option value="Tofik (0911874411)">Tofik (Transit)</option>
                 </select>
               </div>
+              <!-- Division -->
+              <div>
+                <label class="block text-xs font-semibold text-slate-600 mb-1.5">Division / Prefix</label>
+                <select id="njDivision" class="w-full border border-slate-300 rounded-lg px-3 py-2.5 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-sky-400">
+                  <option value="ABM">ABM Operations</option>
+                  <option value="HALAL">HALAL Follow-up</option>
+                </select>
+              </div>
               <!-- File Ref -->
               <div>
                 <label class="block text-xs font-semibold text-slate-600 mb-1.5">Company File Ref No.</label>
-                <input type="text" id="njFileRef" placeholder="e.g. ABM00246/26 (auto)" class="w-full border border-slate-300 rounded-lg px-3 py-2.5 text-sm font-mono focus:outline-none focus:ring-2 focus:ring-sky-400 focus:border-sky-400 placeholder-slate-400">
+                <input type="text" id="njFileRef" placeholder="e.g. ABM00246/26 or HALAL018" class="w-full border border-slate-300 rounded-lg px-3 py-2.5 text-sm font-mono focus:outline-none focus:ring-2 focus:ring-sky-400 focus:border-sky-400 placeholder-slate-400">
               </div>
               <!-- Customs Declaration No (Cross-reference) -->
               <div>
@@ -1543,12 +1693,17 @@
               <!-- Arrival Date -->
               <div>
                 <label class="block text-xs font-semibold text-slate-600 mb-1.5">Container Arrival Date</label>
-                <input type="date" id="njArrivalDate" class="w-full border border-slate-300 rounded-lg px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-sky-400">
+                <input type="date" id="njArrivalDate" onchange="autoCalcNewJobTillDate()" class="w-full border border-slate-300 rounded-lg px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-sky-400">
               </div>
               <!-- Free Days -->
               <div>
                 <label class="block text-xs font-semibold text-slate-600 mb-1.5">Free Detention Days</label>
-                <input type="number" id="njFreeDays" value="14" class="w-full border border-slate-300 rounded-lg px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-sky-400">
+                <input type="number" id="njFreeDays" value="14" oninput="autoCalcNewJobTillDate()" class="w-full border border-slate-300 rounded-lg px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-sky-400">
+              </div>
+              <!-- Till Date (Demurrage Expiry) -->
+              <div>
+                <label class="block text-xs font-semibold text-slate-600 mb-1.5">Till Date (Demurrage Expiry)</label>
+                <input type="date" id="njTillDate" class="w-full border border-amber-300 bg-amber-50/40 rounded-lg px-3 py-2.5 text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-amber-400">
               </div>
               <!-- Vessel Name -->
               <div>
@@ -2357,6 +2512,84 @@
           <span>Download Image</span>
         </a>
         <button onclick="closeModal('modalViewAttachment')" class="px-4 py-2 text-xs font-bold text-slate-600 hover:bg-slate-100 rounded-lg border border-slate-200">Close</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ========================================================================= -->
+  <!-- MODAL: DJIBOUTI COST MATRIX (ONLY DJ / HALAL PAYMENT) -->
+  <!-- ========================================================================= -->
+  <div id="modalDjCosts" class="modal-overlay hidden">
+    <div class="bg-white rounded-xl shadow-2xl max-w-2xl w-full p-6 space-y-4 max-h-[92vh] overflow-y-auto">
+      <div class="flex items-center justify-between border-b border-slate-100 pb-3">
+        <div class="flex items-center gap-2">
+          <i data-lucide="ship" class="w-5 h-5 text-indigo-600"></i>
+          <div>
+            <h3 class="font-bold text-sm text-slate-900">Djibouti Cost Sheet (ONLY DJ / HALAL PAYMENT)</h3>
+            <p class="text-[11px] text-slate-500" id="djModalJobLabel">File Ref: —</p>
+          </div>
+        </div>
+        <button onclick="closeModal('modalDjCosts')" class="text-slate-400 hover:text-slate-600">
+          <i data-lucide="x" class="w-4 h-4"></i>
+        </button>
+      </div>
+
+      <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs">
+        <div>
+          <label class="font-bold text-slate-600 block mb-1">Till Date (Demurrage)</label>
+          <input type="date" id="djTillDateInput" class="w-full border border-amber-300 bg-amber-50/40 rounded px-2.5 py-1.5 font-semibold">
+        </div>
+        <div>
+          <label class="font-bold text-slate-600 block mb-1">DJ Invoice Date</label>
+          <input type="date" id="djInvDateInput" class="w-full border border-slate-300 rounded px-2.5 py-1.5">
+        </div>
+        <div>
+          <label class="font-bold text-slate-600 block mb-1">USD ➔ ETB Rate</label>
+          <input type="number" step="0.0001" id="djRateInput" oninput="recalcDjModalTotals()" value="161.8102" class="w-full border border-slate-300 rounded px-2.5 py-1.5 font-bold">
+        </div>
+        <div>
+          <label class="font-bold text-slate-600 block mb-1">Transport (ETB)</label>
+          <input type="number" step="0.01" id="djTransportEtbInput" oninput="recalcDjModalTotals()" value="0" class="w-full border border-slate-300 rounded px-2.5 py-1.5">
+        </div>
+      </div>
+
+      <div class="border-t border-slate-100 pt-3">
+        <span class="text-[11px] font-bold text-indigo-700 uppercase tracking-wider block mb-2">Djibouti Port &amp; Transit Charges (in USD $)</span>
+        <div class="grid grid-cols-2 sm:grid-cols-5 gap-2.5 text-xs">
+          <div><label class="text-[11px] font-semibold text-slate-600">Declaration ($)</label><input type="number" step="0.01" id="djDeclInput" oninput="recalcDjModalTotals()" class="dj-usd-input w-full border border-slate-300 rounded px-2 py-1.5"></div>
+          <div><label class="text-[11px] font-semibold text-slate-600">Demurrage ($)</label><input type="number" step="0.01" id="djDemurrageInput" oninput="recalcDjModalTotals()" class="dj-usd-input w-full border border-slate-300 rounded px-2 py-1.5"></div>
+          <div><label class="text-[11px] font-semibold text-slate-600">Service ($)</label><input type="number" step="0.01" id="djServiceInput" oninput="recalcDjModalTotals()" class="dj-usd-input w-full border border-slate-300 rounded px-2 py-1.5"></div>
+          <div><label class="text-[11px] font-semibold text-slate-600">Port Charges ($)</label><input type="number" step="0.01" id="djPortInput" oninput="recalcDjModalTotals()" class="dj-usd-input w-full border border-slate-300 rounded px-2 py-1.5"></div>
+          <div><label class="text-[11px] font-semibold text-slate-600">Agent Fee ($)</label><input type="number" step="0.01" id="djAgentInput" oninput="recalcDjModalTotals()" class="dj-usd-input w-full border border-slate-300 rounded px-2 py-1.5"></div>
+          <div><label class="text-[11px] font-semibold text-slate-600">Correction ($)</label><input type="number" step="0.01" id="djCorrectionInput" oninput="recalcDjModalTotals()" class="dj-usd-input w-full border border-slate-300 rounded px-2 py-1.5"></div>
+          <div><label class="text-[11px] font-semibold text-slate-600">Capitainerie ($)</label><input type="number" step="0.01" id="djCapitainerieInput" oninput="recalcDjModalTotals()" class="dj-usd-input w-full border border-slate-300 rounded px-2 py-1.5"></div>
+          <div><label class="text-[11px] font-semibold text-slate-600">Seal ($)</label><input type="number" step="0.01" id="djSealInput" oninput="recalcDjModalTotals()" class="dj-usd-input w-full border border-slate-300 rounded px-2 py-1.5"></div>
+          <div><label class="text-[11px] font-semibold text-slate-600">Custom ($)</label><input type="number" step="0.01" id="djCustomInput" oninput="recalcDjModalTotals()" class="dj-usd-input w-full border border-slate-300 rounded px-2 py-1.5"></div>
+          <div><label class="text-[11px] font-semibold text-slate-600">ECTN ($)</label><input type="number" step="0.01" id="djEctnInput" oninput="recalcDjModalTotals()" class="dj-usd-input w-full border border-slate-300 rounded px-2 py-1.5"></div>
+          <div><label class="text-[11px] font-semibold text-slate-600">Offloading ($)</label><input type="number" step="0.01" id="djOffloadingInput" oninput="recalcDjModalTotals()" class="dj-usd-input w-full border border-slate-300 rounded px-2 py-1.5"></div>
+          <div><label class="text-[11px] font-semibold text-slate-600">Labour ($)</label><input type="number" step="0.01" id="djLabourInput" oninput="recalcDjModalTotals()" class="dj-usd-input w-full border border-slate-300 rounded px-2 py-1.5"></div>
+          <div><label class="text-[11px] font-semibold text-slate-600">Transfer ($)</label><input type="number" step="0.01" id="djTransferInput" oninput="recalcDjModalTotals()" class="dj-usd-input w-full border border-slate-300 rounded px-2 py-1.5"></div>
+          <div><label class="text-[11px] font-semibold text-slate-600">Office Chg ($)</label><input type="number" step="0.01" id="djOfficeInput" oninput="recalcDjModalTotals()" class="dj-usd-input w-full border border-slate-300 rounded px-2 py-1.5"></div>
+          <div><label class="text-[11px] font-semibold text-slate-600">Doc't ($)</label><input type="number" step="0.01" id="djDoctInput" oninput="recalcDjModalTotals()" class="dj-usd-input w-full border border-slate-300 rounded px-2 py-1.5"></div>
+        </div>
+      </div>
+
+      <div class="bg-indigo-50 border border-indigo-200 rounded-lg p-3 flex flex-wrap items-center justify-between gap-2 text-xs">
+        <div>
+          <span class="text-slate-600 font-semibold">Total Djibouti USD:</span>
+          <strong class="text-indigo-800 text-sm ml-1" id="djModalTotalUsd">$0.00</strong>
+        </div>
+        <div>
+          <span class="text-slate-600 font-semibold">Grand Total (ETB + Transport):</span>
+          <strong class="text-emerald-800 text-sm ml-1" id="djModalTotalEtb">0.00 ETB</strong>
+        </div>
+      </div>
+
+      <div class="flex items-center justify-end gap-2 pt-2 border-t border-slate-100">
+        <button onclick="closeModal('modalDjCosts')" class="px-4 py-2 text-xs font-bold text-slate-600 hover:bg-slate-100 rounded-lg">Cancel</button>
+        <button onclick="submitDjCostsModal()" class="px-5 py-2 text-xs font-bold bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg shadow-xs">
+          Save Djibouti Cost Sheet
+        </button>
       </div>
     </div>
   </div>

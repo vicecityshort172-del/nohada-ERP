@@ -89,6 +89,14 @@ async function initPostgres() {
       ALTER TABLE jobs ADD COLUMN IF NOT EXISTS remarks TEXT;
       ALTER TABLE jobs ADD COLUMN IF NOT EXISTS containers_data JSONB;
       ALTER TABLE jobs ADD COLUMN IF NOT EXISTS items_data JSONB;
+      ALTER TABLE jobs ADD COLUMN IF NOT EXISTS till_date DATE;
+      ALTER TABLE jobs ADD COLUMN IF NOT EXISTS dj_inv_date DATE;
+      ALTER TABLE jobs ADD COLUMN IF NOT EXISTS division VARCHAR(30) DEFAULT 'ABM';
+      ALTER TABLE jobs ADD COLUMN IF NOT EXISTS container_opening_no VARCHAR(100);
+      ALTER TABLE jobs ADD COLUMN IF NOT EXISTS finalised_year INT;
+      ALTER TABLE jobs ADD COLUMN IF NOT EXISTS dj_costs JSONB;
+      ALTER TABLE job_containers ADD COLUMN IF NOT EXISTS container_opening_no VARCHAR(100);
+      ALTER TABLE job_containers ADD COLUMN IF NOT EXISTS till_date DATE;
       ALTER TABLE expenses ADD COLUMN IF NOT EXISTS currency VARCHAR(10) DEFAULT 'ETB';
       ALTER TABLE expenses ADD COLUMN IF NOT EXISTS original_amount NUMERIC(15,2);
       ALTER TABLE expenses ADD COLUMN IF NOT EXISTS exchange_rate NUMERIC(10,4) DEFAULT 1;
@@ -211,28 +219,63 @@ function writeDB(data) {
   return true;
 }
 
+// Helper to compute days until Till Date
+function computeDaysToTillDate(tillDateStr, fallbackFreeDays) {
+  if (tillDateStr) {
+    const today = new Date();
+    today.setHours(0, 0, 0, 0);
+    const till = new Date(tillDateStr);
+    if (!isNaN(till.getTime())) {
+      till.setHours(0, 0, 0, 0);
+      return Math.ceil((till.getTime() - today.getTime()) / (1000 * 60 * 60 * 24));
+    }
+  }
+  return fallbackFreeDays !== undefined && fallbackFreeDays !== null ? Number(fallbackFreeDays) : null;
+}
+
 // 1. System stats (KPIs for the 4 colored cards)
 app.get('/api/stats', (req, res) => {
   const db = readDB();
   
-  // Calculate dynamic stats from jobs
   let totalDeposits = 0;
+  let totalCpoHeld = 0;
   let totalExpenses = 0;
   let cpoHeldCount = 0;
   let cpoReturnedCount = 0;
   let activeCount = 0;
   let clearedCount = 0;
+  let abmCount = 0;
+  let halalCount = 0;
+  let containersInTransit = 0;
+  let transitMojo = 0;
+  let transitNaz = 0;
+  let transitKality = 0;
+  let transitDjibouti = 0;
   
   db.jobs.forEach(job => {
+    const div = (job.division || (job.fileRefNumber?.toUpperCase().startsWith('HALAL') ? 'HALAL' : 'ABM')).toUpperCase();
+    if (div === 'HALAL') halalCount++;
+    else abmCount++;
+
+    const ctrCount = Array.isArray(job.containers) && job.containers.length > 0 ? job.containers.length : 1;
+
     if (job.status === 'Cleared') {
       clearedCount++;
     } else {
       activeCount++;
+      containersInTransit += ctrCount;
+      if (job.operationPort === 'MOJ') transitMojo += ctrCount;
+      else if (job.operationPort === 'NAZ') transitNaz += ctrCount;
+      else if (job.operationPort === 'KAL') transitKality += ctrCount;
+      else if (job.operationPort === 'DDL') transitDjibouti += ctrCount;
     }
     
     (job.deposits || []).forEach(dep => {
       if (dep.category === 'GUARANTEE_CPO') {
-        if (dep.status === 'HELD') cpoHeldCount++;
+        if (dep.status === 'HELD') {
+          cpoHeldCount++;
+          totalCpoHeld += Number(dep.amount) || 0;
+        }
         if (dep.status === 'RETURNED') cpoReturnedCount++;
       }
       totalDeposits += Number(dep.amount) || 0;
@@ -247,24 +290,57 @@ app.get('/api/stats', (req, res) => {
     activeJobFiles: db.jobs.length,
     activeCount,
     clearedCount,
-    totalCpoGuarantees: db.stats.totalCpoGuarantees || 3450000,
+    abmCount,
+    halalCount,
+    totalCpoGuarantees: totalCpoHeld || db.stats.totalCpoGuarantees || 0,
     cpoHeldCount,
     cpoReturnedCount,
-    containersInTransit: db.stats.containersInTransit || 18,
+    containersInTransit,
+    transitMojo,
+    transitNaz,
+    transitKality,
+    transitDjibouti,
     totalDisbursed: totalExpenses
   });
 });
 
-// 2. Demurrage alerts
+// 2. Demurrage alerts (Dynamic Till Date + Free Days Alerts)
 app.get('/api/alerts', (req, res) => {
   const db = readDB();
-  res.json(db.demurrageAlerts || []);
+  const dynamicAlerts = [];
+
+  (db.jobs || []).forEach(job => {
+    if (job.status === 'Cleared') return;
+    const daysLeft = computeDaysToTillDate(job.tillDate, job.freeDaysRemaining);
+    if (daysLeft !== null && daysLeft <= 5) {
+      const isCritical = daysLeft <= 2;
+      dynamicAlerts.push({
+        id: `alert-${job.id}`,
+        jobId: job.id,
+        fileRef: job.fileRefNumber,
+        container: job.containerNumber,
+        consignee: job.consignee?.name || job.customerName || 'N/A',
+        port: job.operationPort || 'MOJ',
+        tillDate: job.tillDate || null,
+        freeDaysRemaining: daysLeft,
+        status: isCritical ? 'CRITICAL' : 'WARNING',
+        message: daysLeft < 0
+          ? `OVERDUE by ${Math.abs(daysLeft)} day(s) — Demurrage accruing!`
+          : daysLeft === 0
+            ? `Expires TODAY — Immediate release or extension required!`
+            : `${daysLeft} day(s) left before Till Date (${job.tillDate || 'demurrage'})`
+      });
+    }
+  });
+
+  const alerts = dynamicAlerts.length > 0 ? dynamicAlerts : (db.demurrageAlerts || []);
+  res.json(alerts);
 });
 
 // 3. Get all jobs (with search & filter)
 app.get('/api/jobs', (req, res) => {
   const db = readDB();
-  const { search, port, status, djAgent } = req.query;
+  const { search, port, status, djAgent, division, finalisedYear } = req.query;
   
   let jobs = db.jobs.map(job => {
     // calculate ledger totals
@@ -280,8 +356,17 @@ app.get('/api/jobs', (req, res) => {
       ? job.containers.length
       : (job.containerNumber && job.containerNumber !== 'PENDING' ? 1 : 0);
 
+    const resolvedDivision = job.division || (job.fileRefNumber?.toUpperCase().startsWith('HALAL') ? 'HALAL' : 'ABM');
+    const daysToTillDate = computeDaysToTillDate(job.tillDate, job.freeDaysRemaining);
+    const djCostTotalUsd = Number(job.djCosts?.totalUsd || 0);
+    const djCostTotalEtb = Number(job.djCosts?.totalEtb || 0);
+
     return {
       ...job,
+      division: resolvedDivision,
+      daysToTillDate,
+      djCostTotalUsd,
+      djCostTotalEtb,
       totalDeposits,
       operatingCash,
       totalExpenses,
@@ -319,6 +404,17 @@ app.get('/api/jobs', (req, res) => {
 
   if (djAgent && djAgent !== 'ALL') {
     jobs = jobs.filter(j => (j.djAgent || '').toLowerCase() === djAgent.toLowerCase());
+  }
+
+  if (division && division !== 'ALL') {
+    jobs = jobs.filter(j => (j.division || 'ABM').toUpperCase() === division.toUpperCase());
+  }
+
+  if (finalisedYear && finalisedYear !== 'ALL') {
+    jobs = jobs.filter(j => {
+      const yr = j.finalisedYear || (j.declaration?.decDate ? new Date(j.declaration.decDate).getFullYear() : (j.openingDate ? new Date(j.openingDate).getFullYear() : 2026));
+      return String(yr) === String(finalisedYear);
+    });
   }
 
   res.json(jobs);
@@ -389,7 +485,12 @@ app.post('/api/jobs', (req, res) => {
     freeDaysRemaining,
     openingDate,
     arrivalDate,
+    tillDate,
     assessmentDate,
+    djInvDate,
+    division,
+    finalisedYear,
+    djCosts,
     exchangeRate,
     transportDoct,
     remarks,
@@ -460,9 +561,21 @@ app.post('/api/jobs', (req, res) => {
   const primaryContainer = normalizedContainers[0];
   const resolvedPort = operationPort || (officeCode && officeCode.includes('NAZ') ? 'NAZ' : officeCode && officeCode.includes('KAL') ? 'KAL' : officeCode && officeCode.includes('DDL') ? 'DDL' : 'MOJ');
 
+  // Compute Till Date if arrivalDate provided and tillDate omitted
+  let resolvedTillDate = tillDate || null;
+  if (!resolvedTillDate && arrivalDate) {
+    const arr = new Date(arrivalDate);
+    if (!isNaN(arr.getTime())) {
+      arr.setDate(arr.getDate() + (Number(freeDaysRemaining) || 14));
+      resolvedTillDate = arr.toISOString().split('T')[0];
+    }
+  }
+  const resolvedDivision = division || (generatedRef.toUpperCase().startsWith('HALAL') ? 'HALAL' : 'ABM');
+
   const newJob = {
     id: jobId,
     fileRefNumber: generatedRef,
+    division: resolvedDivision,
     officeCode: officeCode || `DJ/${resolvedPort}`,
     djAgent: djAgent || 'DJIBODDA TRANSIT',
     customerName: customerName || consigneeRep || consigneeName,
@@ -501,9 +614,13 @@ app.post('/api/jobs', (req, res) => {
     freeDaysRemaining: primaryContainer.freeDays,
     containers: normalizedContainers,
     items: Array.isArray(items) ? items : [],
+    djCosts: djCosts || null,
     openingDate: openingDate || new Date().toISOString().split('T')[0],
     arrivalDate: arrivalDate || null,
+    tillDate: resolvedTillDate,
     assessmentDate: assessmentDate || null,
+    djInvDate: djInvDate || null,
+    finalisedYear: finalisedYear ? Number(finalisedYear) : null,
     exchangeRate: exchangeRate ? Number(exchangeRate) : null,
     transportDoct: transportDoct || '',
     remarks: remarks || '',
@@ -553,10 +670,11 @@ app.put('/api/jobs/:id', (req, res) => {
   }
 
   const updatable = [
-    'officeCode', 'djAgent', 'customerName', 'declarantName', 'exporterName',
-    'permitNo', 'mark', 'openingDate', 'arrivalDate', 'assessmentDate',
-    'exchangeRate', 'transportDoct', 'remarks', 'operationPort', 'assignedStaff',
-    'blNumber', 'shippingLine', 'cargoDescription', 'deliveryTerms', 'containers', 'items'
+    'division', 'officeCode', 'djAgent', 'customerName', 'declarantName', 'exporterName',
+    'permitNo', 'containerOpeningNo', 'mark', 'openingDate', 'arrivalDate', 'tillDate',
+    'assessmentDate', 'djInvDate', 'finalisedYear', 'exchangeRate', 'transportDoct',
+    'remarks', 'operationPort', 'assignedStaff', 'blNumber', 'shippingLine',
+    'cargoDescription', 'deliveryTerms', 'containers', 'items', 'djCosts'
   ];
 
   updatable.forEach(field => {
@@ -573,6 +691,48 @@ app.put('/api/jobs/:id', (req, res) => {
 
   writeDB(db);
   res.json({ success: true, job });
+});
+
+// 4b-2b. Save Djibouti Cost Matrix (ONLY DJ / HALAL PAYMENT)
+app.put('/api/jobs/:id/dj-costs', (req, res) => {
+  const db = readDB();
+  const idOrRef = req.params.id;
+  const job = db.jobs.find(j => j.id === idOrRef || j.fileRefNumber.replace('/', '-') === idOrRef || j.fileRefNumber === idOrRef);
+  if (!job) {
+    return res.status(404).json({ error: 'Job file not found' });
+  }
+
+  const c = req.body || {};
+  const usdFields = [
+    'declaration', 'demurrage', 'service', 'portCharges', 'agentFee',
+    'correction', 'capitainerie', 'seal', 'custom', 'ectn',
+    'offloading', 'labour', 'transferCharge', 'officeCharge', 'doct'
+  ];
+  let totalUsd = 0;
+  const cleaned = {};
+  usdFields.forEach(f => {
+    const val = Number(c[f]) || 0;
+    cleaned[f] = val;
+    totalUsd += val;
+  });
+
+  const rate = Number(c.exchangeRate) || Number(job.exchangeRate) || 161.8102;
+  const transportEtb = Number(c.transportEtb) || 0;
+  const totalEtb = Number(((totalUsd * rate) + transportEtb).toFixed(2));
+
+  job.djCosts = {
+    ...cleaned,
+    exchangeRate: rate,
+    transportEtb,
+    totalUsd: Number(totalUsd.toFixed(2)),
+    totalEtb,
+    updatedAt: new Date().toISOString().split('T')[0]
+  };
+  if (c.tillDate !== undefined) job.tillDate = c.tillDate;
+  if (c.djInvDate !== undefined) job.djInvDate = c.djInvDate;
+
+  writeDB(db);
+  res.json({ success: true, djCosts: job.djCosts, tillDate: job.tillDate });
 });
 
 // 4b-3. Add Container to an Existing Job

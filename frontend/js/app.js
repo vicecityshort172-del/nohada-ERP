@@ -234,8 +234,8 @@ function renderJobsTable(jobs) {
   let filtered = jobs;
   if (currentTabFilter === 'active') {
     filtered = jobs.filter(j => j.status !== 'Cleared');
-  } else if (currentTabFilter === 'cleared') {
-    filtered = jobs.filter(j => j.status === 'Cleared');
+  } else if (currentTabFilter === 'cleared' || currentTabFilter === 'finalised') {
+    filtered = jobs.filter(j => j.status === 'Cleared' || j.finalisedYear);
   }
 
   // Quick search filter
@@ -318,11 +318,18 @@ function renderJobsTable(jobs) {
     const openingLine = job.containerOpeningNo
       ? `<div class="text-[10px] font-mono text-amber-700 font-semibold">Open #: ${job.containerOpeningNo}</div>`
       : '';
+    const divLabel = job.division || (job.fileRefNumber?.toUpperCase().startsWith('HALAL') ? 'HALAL' : 'ABM');
+    const divBadge = divLabel === 'HALAL'
+      ? `<span class="ml-1 text-[9px] font-black bg-purple-100 text-purple-800 px-1.5 py-0.5 rounded">HALAL</span>`
+      : '';
+    const tillBadge = job.tillDate
+      ? `<div class="text-[10px] font-bold ${job.daysToTillDate !== null && job.daysToTillDate <= 3 && job.status !== 'Cleared' ? 'text-rose-600' : 'text-slate-500'}">Till: ${job.tillDate}</div>`
+      : '';
 
     tr.innerHTML = `
       <td class="text-center font-bold text-slate-400 text-xs">${startIndex + index + 1}</td>
       <td>
-        <div class="font-extrabold text-sky-800 text-xs tracking-tight">${job.fileRefNumber}</div>
+        <div class="font-extrabold text-sky-800 text-xs tracking-tight flex items-center">${job.fileRefNumber}${divBadge}</div>
         <div class="mt-0.5"><span class="inline-block text-[10px] font-mono font-bold px-1.5 py-0.5 rounded border ${decBadgeClass}">Dec: ${decNo}</span></div>
       </td>
       <td>
@@ -339,6 +346,7 @@ function renderJobsTable(jobs) {
         <div class="text-xs font-semibold text-slate-800 flex items-center">${job.containerNumber}${ctrBadge}</div>
         <div class="text-[10px] text-slate-400">${job.containerType || ''}</div>
         ${openingLine}
+        ${tillBadge}
       </td>
       <td><span class="text-xs text-slate-600">${(job.assignedStaff || '').split(' ')[0]}</span></td>
       <td>${statusBadge}</td>
@@ -423,9 +431,111 @@ async function loadJobCockpit(jobId = 'ABM00240-26') {
     // Populate Dynamic Customs Assessment & Tax Breakdown
     renderCockpitTaxAssessment(job);
 
+    // Populate Tab 4: Containers & Till Date Tracker
+    renderCockpitContainers(job);
+
     refreshIcons();
   } catch (err) {
     console.error('Error loading cockpit:', err);
+  }
+}
+
+function renderCockpitContainers(job) {
+  const tbody = document.getElementById('cockpitContainersTableBody');
+  const tillBadge = document.getElementById('cockpitTillDateBadge');
+  if (tillBadge) {
+    tillBadge.textContent = job.tillDate ? `Till Date: ${job.tillDate}` : `Free Days: ${job.freeDaysRemaining || 14}`;
+  }
+  if (!tbody) return;
+  tbody.innerHTML = '';
+
+  const list = Array.isArray(job.containers) && job.containers.length > 0
+    ? job.containers
+    : (job.containerNumber ? [{
+        id: `ctr-${job.id}-1`,
+        containerNumber: job.containerNumber,
+        containerType: job.containerType || "1*20' GP",
+        sealNumber: job.sealNumber || '—',
+        arrivalDate: job.arrivalDate || '—',
+        freeDays: job.freeDaysRemaining || 14,
+        emptyReturned: false
+      }] : []);
+
+  if (list.length === 0) {
+    tbody.innerHTML = `<tr><td colspan="8" class="text-center py-6 text-slate-400 italic">No containers recorded for this file.</td></tr>`;
+    return;
+  }
+
+  list.forEach((c, idx) => {
+    const tr = document.createElement('tr');
+    tr.className = 'border-b border-slate-100';
+    const retBadge = c.emptyReturned
+      ? `<span class="badge-pill badge-paid">RETURNED (${c.returnDate || 'Done'})</span>`
+      : `<span class="badge-pill badge-held">IN TRANSIT / BOX OUT</span>`;
+
+    tr.innerHTML = `
+      <td class="font-bold text-slate-400">${idx + 1}</td>
+      <td class="font-mono font-bold text-slate-900">${c.containerNumber}</td>
+      <td>${c.containerType || '—'}</td>
+      <td class="font-mono text-slate-600">${c.sealNumber || '—'}</td>
+      <td>${c.arrivalDate || job.arrivalDate || '—'}</td>
+      <td>${c.freeDays || job.freeDaysRemaining || 14} Days</td>
+      <td>${retBadge}</td>
+      <td class="text-center">
+        ${c.emptyReturned
+          ? `<span class="text-[11px] text-emerald-700 font-semibold">Interchange Done</span>`
+          : `<button onclick="toggleContainerEmptyReturn('${c.id || c.containerNumber}')" class="bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-bold px-2.5 py-1 rounded">Mark Returned</button>`
+        }
+      </td>
+    `;
+    tbody.appendChild(tr);
+  });
+}
+
+async function addContainerToActiveJob() {
+  if (!activeCockpitJob) return;
+  const containerNumber = (document.getElementById('cockpitNewCtrNo')?.value || '').trim();
+  const containerType = document.getElementById('cockpitNewCtrType')?.value || '20GP';
+  const sealNumber = (document.getElementById('cockpitNewCtrSeal')?.value || '').trim();
+  const freeDays = Number(document.getElementById('cockpitNewCtrFreeDays')?.value) || 14;
+
+  if (!containerNumber) {
+    alert('Please enter a Container Number.');
+    return;
+  }
+
+  try {
+    const res = await fetch(`/api/jobs/${activeCockpitJob.id}/containers`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ containerNumber, containerType, sealNumber, freeDays })
+    });
+    if (res.ok) {
+      document.getElementById('cockpitNewCtrNo').value = '';
+      document.getElementById('cockpitNewCtrSeal').value = '';
+      await loadJobCockpit(activeCockpitJob.id);
+      switchCockpitTab('containers');
+    }
+  } catch (err) {
+    console.error('Error adding container:', err);
+  }
+}
+
+async function toggleContainerEmptyReturn(ctrId) {
+  if (!activeCockpitJob) return;
+  const today = new Date().toISOString().split('T')[0];
+  try {
+    const res = await fetch(`/api/jobs/${activeCockpitJob.id}/containers/${encodeURIComponent(ctrId)}`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ emptyReturned: true, returnDate: today })
+    });
+    if (res.ok) {
+      await loadJobCockpit(activeCockpitJob.id);
+      switchCockpitTab('containers');
+    }
+  } catch (err) {
+    console.error('Error updating container:', err);
   }
 }
 
@@ -1556,7 +1666,7 @@ function switchView(viewName) {
   }
 
   // Hide all views
-  const views = ['dashboard', 'jobs', 'cpo', 'clients', 'tax', 'cockpit', 'newjob'];
+  const views = ['dashboard', 'jobs', 'dj', 'cpo', 'clients', 'tax', 'cockpit', 'newjob'];
   views.forEach(v => {
     const el = document.getElementById(`view-${v}`);
     if (el) el.classList.add('hidden');
@@ -1577,6 +1687,9 @@ function switchView(viewName) {
   } else if (viewName === 'jobs') {
     breadcrumb.textContent = 'Job Files Registry (Blue Jackets)';
     loadJobsTable();
+  } else if (viewName === 'dj') {
+    breadcrumb.textContent = 'Djibouti Port & Loading Cost Sheet (ONLY DJ)';
+    loadDjSheet();
   } else if (viewName === 'cpo') {
     breadcrumb.textContent = 'Multi-Bank CPO Guarantees Registry';
     loadCpoTable();
@@ -1596,6 +1709,182 @@ function switchView(viewName) {
   window.scrollTo({ top: 0, behavior: 'smooth' });
   const mainScroll = document.querySelector('div.flex-1.overflow-y-auto');
   if (mainScroll) mainScroll.scrollTo({ top: 0, behavior: 'smooth' });
+}
+
+// -----------------------------------------------------------------------------
+// 9a. DJIBOUTI COST SHEET (ONLY DJ / 2026 DJ LOADING / HALAL PAYMENT)
+// -----------------------------------------------------------------------------
+let cachedDjJobs = [];
+let activeDjModalJobId = null;
+
+async function loadDjSheet() {
+  try {
+    const res = await fetch('/api/jobs');
+    if (res.ok) {
+      cachedDjJobs = await res.json();
+      renderDjSheetTable();
+    }
+  } catch (err) {
+    console.error('Error loading DJ sheet:', err);
+  }
+}
+
+function renderDjSheetTable() {
+  const tbody = document.getElementById('djSheetTableBody');
+  if (!tbody) return;
+  tbody.innerHTML = '';
+
+  const divFilter = document.getElementById('djSheetDivisionFilter')?.value || 'ALL';
+  const q = (document.getElementById('djSheetSearch')?.value || '').toLowerCase().trim();
+
+  let list = cachedDjJobs;
+  if (divFilter !== 'ALL') {
+    list = list.filter(j => (j.division || 'ABM').toUpperCase() === divFilter);
+  }
+  if (q) {
+    list = list.filter(j =>
+      (j.fileRefNumber || '').toLowerCase().includes(q) ||
+      (j.consignee?.name || '').toLowerCase().includes(q) ||
+      (j.containerNumber || '').toLowerCase().includes(q)
+    );
+  }
+
+  if (list.length === 0) {
+    tbody.innerHTML = `<tr><td colspan="15" class="text-center py-8 text-slate-400 italic">No Djibouti shipments match your filter.</td></tr>`;
+    return;
+  }
+
+  list.forEach(job => {
+    const dj = job.djCosts || {};
+    const divLabel = job.division || 'ABM';
+    const ectnSeal = (Number(dj.ectn) || 0) + (Number(dj.seal) || 0) + (Number(dj.capitainerie) || 0) + (Number(dj.custom) || 0) + (Number(dj.correction) || 0);
+    const transLab = (Number(dj.transferCharge) || 0) + (Number(dj.labour) || 0) + (Number(dj.offloading) || 0);
+    const tillClass = job.daysToTillDate !== null && job.daysToTillDate <= 3 && job.status !== 'Cleared'
+      ? 'text-rose-700 font-black bg-rose-50 px-1.5 py-0.5 rounded'
+      : 'text-slate-700 font-semibold';
+
+    const tr = document.createElement('tr');
+    tr.className = 'border-b border-slate-100 hover:bg-slate-50';
+    tr.innerHTML = `
+      <td>
+        <div class="font-extrabold text-sky-800 cursor-pointer hover:underline" onclick="loadJobCockpit('${job.id}')">${job.fileRefNumber}</div>
+        <span class="text-[9px] font-bold px-1.5 py-0.5 rounded ${divLabel === 'HALAL' ? 'bg-purple-100 text-purple-800' : 'bg-slate-100 text-slate-700'}">${divLabel}</span>
+      </td>
+      <td><div class="font-bold text-slate-900">${job.consignee?.name || 'N/A'}</div></td>
+      <td class="font-mono">${job.containerNumber || '—'}${job.containersCount > 1 ? ` <span class="text-[10px] bg-sky-100 text-sky-800 px-1 rounded">${job.containersCount}×</span>` : ''}</td>
+      <td><span class="${tillClass}">${job.tillDate || (job.freeDaysRemaining + 'd left')}</span></td>
+      <td class="text-right tabular-nums">${(Number(dj.declaration) || 0).toFixed(0)}</td>
+      <td class="text-right tabular-nums text-rose-700 font-semibold">${(Number(dj.demurrage) || 0).toFixed(0)}</td>
+      <td class="text-right tabular-nums">${(Number(dj.portCharges) || 0).toFixed(0)}</td>
+      <td class="text-right tabular-nums">${(Number(dj.service) || 0).toFixed(0)}</td>
+      <td class="text-right tabular-nums">${(Number(dj.agentFee) || 0).toFixed(0)}</td>
+      <td class="text-right tabular-nums">${ectnSeal.toFixed(0)}</td>
+      <td class="text-right tabular-nums">${transLab.toFixed(0)}</td>
+      <td class="text-right tabular-nums font-black bg-indigo-50/70 text-indigo-900">$${(Number(dj.totalUsd) || 0).toLocaleString('en-US', { minimumFractionDigits: 2 })}</td>
+      <td class="text-right tabular-nums">${Number(dj.exchangeRate || job.exchangeRate || 161.81).toFixed(2)}</td>
+      <td class="text-right tabular-nums font-black bg-amber-50/70 text-amber-900">${(Number(dj.totalEtb) || 0).toLocaleString('en-US', { minimumFractionDigits: 2 })} ETB</td>
+      <td class="text-center">
+        <button onclick="openDjCostsModal('${job.id}')" class="bg-indigo-600 hover:bg-indigo-700 text-white text-[11px] font-bold px-2.5 py-1 rounded shadow-xs">Edit DJ</button>
+      </td>
+    `;
+    tbody.appendChild(tr);
+  });
+}
+
+function openDjCostsModal(jobId) {
+  const job = cachedDjJobs.find(j => j.id === jobId) || currentJobs.find(j => j.id === jobId) || activeCockpitJob;
+  if (!job) return;
+  activeDjModalJobId = job.id;
+
+  const dj = job.djCosts || {};
+  document.getElementById('djModalJobLabel').textContent = `File: ${job.fileRefNumber} • ${job.consignee?.name || ''} • ${job.containerNumber || ''}`;
+  document.getElementById('djTillDateInput').value = job.tillDate || '';
+  document.getElementById('djInvDateInput').value = job.djInvDate || '';
+  document.getElementById('djRateInput').value = dj.exchangeRate || job.exchangeRate || 161.8102;
+  document.getElementById('djTransportEtbInput').value = dj.transportEtb || 0;
+
+  const map = {
+    djDeclInput: dj.declaration,
+    djDemurrageInput: dj.demurrage,
+    djServiceInput: dj.service,
+    djPortInput: dj.portCharges,
+    djAgentInput: dj.agentFee,
+    djCorrectionInput: dj.correction,
+    djCapitainerieInput: dj.capitainerie,
+    djSealInput: dj.seal,
+    djCustomInput: dj.custom,
+    djEctnInput: dj.ectn,
+    djOffloadingInput: dj.offloading,
+    djLabourInput: dj.labour,
+    djTransferInput: dj.transferCharge,
+    djOfficeInput: dj.officeCharge,
+    djDoctInput: dj.doct
+  };
+  Object.entries(map).forEach(([id, val]) => {
+    const el = document.getElementById(id);
+    if (el) el.value = val || 0;
+  });
+
+  recalcDjModalTotals();
+  document.getElementById('modalDjCosts').classList.remove('hidden');
+  refreshIcons();
+}
+
+function recalcDjModalTotals() {
+  let totalUsd = 0;
+  document.querySelectorAll('#modalDjCosts .dj-usd-input').forEach(el => {
+    totalUsd += Number(el.value) || 0;
+  });
+  const rate = Number(document.getElementById('djRateInput')?.value) || 161.8102;
+  const trans = Number(document.getElementById('djTransportEtbInput')?.value) || 0;
+  const totalEtb = (totalUsd * rate) + trans;
+
+  document.getElementById('djModalTotalUsd').textContent = `$${totalUsd.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+  document.getElementById('djModalTotalEtb').textContent = `${totalEtb.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} ETB`;
+}
+
+async function submitDjCostsModal() {
+  if (!activeDjModalJobId) return;
+  const payload = {
+    tillDate: document.getElementById('djTillDateInput')?.value || null,
+    djInvDate: document.getElementById('djInvDateInput')?.value || null,
+    exchangeRate: Number(document.getElementById('djRateInput')?.value) || 161.8102,
+    transportEtb: Number(document.getElementById('djTransportEtbInput')?.value) || 0,
+    declaration: Number(document.getElementById('djDeclInput')?.value) || 0,
+    demurrage: Number(document.getElementById('djDemurrageInput')?.value) || 0,
+    service: Number(document.getElementById('djServiceInput')?.value) || 0,
+    portCharges: Number(document.getElementById('djPortInput')?.value) || 0,
+    agentFee: Number(document.getElementById('djAgentInput')?.value) || 0,
+    correction: Number(document.getElementById('djCorrectionInput')?.value) || 0,
+    capitainerie: Number(document.getElementById('djCapitainerieInput')?.value) || 0,
+    seal: Number(document.getElementById('djSealInput')?.value) || 0,
+    custom: Number(document.getElementById('djCustomInput')?.value) || 0,
+    ectn: Number(document.getElementById('djEctnInput')?.value) || 0,
+    offloading: Number(document.getElementById('djOffloadingInput')?.value) || 0,
+    labour: Number(document.getElementById('djLabourInput')?.value) || 0,
+    transferCharge: Number(document.getElementById('djTransferInput')?.value) || 0,
+    officeCharge: Number(document.getElementById('djOfficeInput')?.value) || 0,
+    doct: Number(document.getElementById('djDoctInput')?.value) || 0
+  };
+
+  try {
+    const res = await fetch(`/api/jobs/${activeDjModalJobId}/dj-costs`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload)
+    });
+    if (res.ok) {
+      closeModal('modalDjCosts');
+      alert('✅ Djibouti Cost Sheet & Till Date saved!');
+      await loadDjSheet();
+      if (activeCockpitJob && activeCockpitJob.id === activeDjModalJobId) {
+        await loadJobCockpit(activeDjModalJobId);
+      }
+      await loadDashboardData();
+    }
+  } catch (err) {
+    console.error('Error saving DJ costs:', err);
+  }
 }
 
 let cachedClientsSummary = [];
@@ -1928,30 +2217,29 @@ function exportCpoTableToCSV() {
 }
 
 function switchCockpitTab(tabName) {
-  document.getElementById('cockpit-content-ledger').classList.add('hidden');
-  document.getElementById('cockpit-content-documents').classList.add('hidden');
-  document.getElementById('cockpit-content-assessment').classList.add('hidden');
-
-  ['ledger', 'documents', 'assessment'].forEach(t => {
+  ['ledger', 'documents', 'assessment', 'containers'].forEach(t => {
+    const content = document.getElementById(`cockpit-content-${t}`);
+    if (content) content.classList.add('hidden');
     const btn = document.getElementById(`cockpit-tab-${t}`);
     if (btn) {
-      btn.className = 'px-4 py-2 font-bold text-xs rounded-t-lg text-slate-600 hover:bg-slate-100';
+      btn.className = 'px-4 py-2 font-bold text-xs rounded-t-lg text-slate-600 hover:bg-slate-100 flex items-center gap-1.5';
     }
   });
 
   const activeBtn = document.getElementById(`cockpit-tab-${tabName}`);
   if (activeBtn) {
-    activeBtn.className = 'px-4 py-2 font-bold text-xs rounded-t-lg bg-[#0284c7] text-white';
+    activeBtn.className = 'px-4 py-2 font-bold text-xs rounded-t-lg bg-[#0284c7] text-white flex items-center gap-1.5';
   }
 
-  document.getElementById(`cockpit-content-${tabName}`).classList.remove('hidden');
+  const targetContent = document.getElementById(`cockpit-content-${tabName}`);
+  if (targetContent) targetContent.classList.remove('hidden');
   refreshIcons();
 }
 
 function filterTab(tab) {
   currentTabFilter = tab;
   jobsCurrentPage = 1;
-  ['all', 'active', 'cleared'].forEach(t => {
+  ['all', 'active', 'cleared', 'finalised'].forEach(t => {
     const btn = document.getElementById(`tab-${t}`);
     if (btn) {
       btn.className = t === tab ? 'px-2.5 py-1 rounded bg-[#0284c7] text-white' : 'px-2.5 py-1 rounded text-slate-600 hover:text-slate-900';
@@ -1966,12 +2254,14 @@ function applyFilters() {
   const bl = document.getElementById('filterBl').value.trim();
   const port = document.getElementById('filterPort').value;
   const djAgent = document.getElementById('filterDjAgent')?.value || 'ALL';
+  const division = document.getElementById('filterDivision')?.value || 'ALL';
 
   const search = consignee || tin || bl;
   let query = '?';
   if (search) query += `search=${encodeURIComponent(search)}&`;
   if (port) query += `port=${encodeURIComponent(port)}&`;
-  if (djAgent && djAgent !== 'ALL') query += `djAgent=${encodeURIComponent(djAgent)}`;
+  if (djAgent && djAgent !== 'ALL') query += `djAgent=${encodeURIComponent(djAgent)}&`;
+  if (division && division !== 'ALL') query += `division=${encodeURIComponent(division)}`;
 
   jobsCurrentPage = 1;
   loadJobsTable(query);
@@ -1984,6 +2274,8 @@ function resetFilters() {
   document.getElementById('filterPort').value = 'ALL';
   const djSelect = document.getElementById('filterDjAgent');
   if (djSelect) djSelect.value = 'ALL';
+  const divSelect = document.getElementById('filterDivision');
+  if (divSelect) divSelect.value = 'ALL';
   const quickSearch = document.getElementById('tableQuickSearch');
   if (quickSearch) quickSearch.value = '';
   jobsCurrentPage = 1;
@@ -2153,12 +2445,25 @@ function removeExtraContainerRow(btn) {
   if (row) row.remove();
 }
 
+function autoCalcNewJobTillDate() {
+  const arrVal = document.getElementById('njArrivalDate')?.value;
+  const freeVal = Number(document.getElementById('njFreeDays')?.value) || 14;
+  const tillEl = document.getElementById('njTillDate');
+  if (arrVal && tillEl) {
+    const d = new Date(arrVal);
+    if (!isNaN(d.getTime())) {
+      d.setDate(d.getDate() + freeVal);
+      tillEl.value = d.toISOString().split('T')[0];
+    }
+  }
+}
+
 function resetNewJobForm() {
   const fields = [
     'njFileRef', 'njDecNumber', 'njConsignee', 'njCustomerName', 'njTin', 'njPhone', 'njAddress', 'njRep',
     'njOpeningDate', 'njBl', 'njPermitNo', 'njExporter', 'njExchangeRate',
     'njCargoDesc', 'njPkgQty', 'njGrossWeight', 'njCbm',
-    'njContainer', 'njContainerOpeningNo', 'njSeal', 'njArrivalDate', 'njVessel', 'njVoyage', 'njTransportDoct', 'njDepositAmount'
+    'njContainer', 'njContainerOpeningNo', 'njSeal', 'njArrivalDate', 'njTillDate', 'njVessel', 'njVoyage', 'njTransportDoct', 'njDepositAmount'
   ];
   fields.forEach(id => {
     const el = document.getElementById(id);
@@ -2180,6 +2485,7 @@ function resetNewJobForm() {
   // Reset dropdowns to defaults
   const selects = {
     'njStaff': 'Imran (0911525317)',
+    'njDivision': 'ABM',
     'njDjAgent': 'DJIBODDA TRANSIT',
     'njMark': 'CY/TO CY',
     'njShippingLine': 'CMA CGM',
@@ -2212,6 +2518,7 @@ async function submitNewJobFromPage() {
     return;
   }
 
+  const division = document.getElementById('njDivision')?.value || 'ABM';
   const fileRefNumber = (document.getElementById('njFileRef')?.value || '').trim();
   const decNumber = (document.getElementById('njDecNumber')?.value || '').trim();
   const assignedStaff = document.getElementById('njStaff')?.value || 'Imran (0911525317)';
@@ -2246,6 +2553,7 @@ async function submitNewJobFromPage() {
   const containerType = document.getElementById('njContainerType')?.value || "1*20' GP";
   const sealNumber = (document.getElementById('njSeal')?.value || '').trim();
   const arrivalDate = document.getElementById('njArrivalDate')?.value || '';
+  const tillDate = document.getElementById('njTillDate')?.value || '';
   const freeDaysRemaining = document.getElementById('njFreeDays')?.value || '14';
   const vesselName = (document.getElementById('njVessel')?.value || '').trim();
   const voyageNumber = (document.getElementById('njVoyage')?.value || '').trim();
@@ -2289,6 +2597,7 @@ async function submitNewJobFromPage() {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
+        division,
         fileRefNumber,
         decNumber: decNumber || undefined,
         officeCode: `DJ/${operationPort}`,
@@ -2318,6 +2627,7 @@ async function submitNewJobFromPage() {
         containers,
         openingDate: openingDate || null,
         arrivalDate: arrivalDate || null,
+        tillDate: tillDate || null,
         exchangeRate: exchangeRate ? Number(exchangeRate) : null,
         transportDoct,
         freeDaysRemaining: Number(freeDaysRemaining) || 14,
