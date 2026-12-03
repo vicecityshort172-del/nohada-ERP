@@ -1757,7 +1757,7 @@ function switchView(viewName) {
   }
 
   // Hide all views
-  const views = ['dashboard', 'jobs', 'dj', 'pettycash', 'cpo', 'clients', 'transport', 'newtransport', 'tax', 'cockpit', 'newjob'];
+  const views = ['dashboard', 'jobs', 'dj', 'pettycash', 'cpo', 'clients', 'invoices', 'transport', 'newtransport', 'tax', 'cockpit', 'newjob'];
   views.forEach(v => {
     const el = document.getElementById(`view-${v}`);
     if (el) el.classList.add('hidden');
@@ -1790,6 +1790,9 @@ function switchView(viewName) {
   } else if (viewName === 'clients') {
     breadcrumb.textContent = 'Client Account Balances (Running Ledger)';
     loadClientsSummary();
+  } else if (viewName === 'invoices') {
+    breadcrumb.textContent = 'Module 4: Client Invoices & Service Charge';
+    loadInvoicesView();
   } else if (viewName === 'transport') {
     breadcrumb.textContent = 'Module 3: Inland Transport & Fleet';
     loadTransportDispatches();
@@ -1809,6 +1812,303 @@ function switchView(viewName) {
   window.scrollTo({ top: 0, behavior: 'smooth' });
   const mainScroll = document.querySelector('div.flex-1.overflow-y-auto');
   if (mainScroll) mainScroll.scrollTo({ top: 0, behavior: 'smooth' });
+}
+
+// -----------------------------------------------------------------------------
+// MODULE 4: CLIENT INVOICING, SERVICE CHARGE (S. CHARGE) & PRINT STATEMENT
+// -----------------------------------------------------------------------------
+let cachedInvoicesList = [];
+
+async function loadInvoicesView() {
+  const status = document.getElementById('invStatusFilter')?.value || 'ALL';
+  const search = document.getElementById('invSearchInput')?.value || '';
+  const tbody = document.getElementById('invoicesTableBody');
+  if (!tbody) return;
+
+  try {
+    const params = new URLSearchParams();
+    if (status && status !== 'ALL') params.append('status', status);
+    if (search.trim()) params.append('search', search.trim());
+
+    const res = await fetch(`/api/finance/invoices?${params.toString()}`);
+    if (!res.ok) throw new Error('Failed to load invoices');
+    const data = await res.json();
+
+    cachedInvoicesList = data.invoices || [];
+    const s = data.summary || {};
+
+    const fmt = (v) => `${Number(v || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} ETB`;
+    if (document.getElementById('invTotalServiceRev')) document.getElementById('invTotalServiceRev').textContent = fmt(s.totalServiceRevenue);
+    if (document.getElementById('invTotalBilled')) document.getElementById('invTotalBilled').textContent = fmt(s.totalBilledEtb);
+    if (document.getElementById('invTotalCollected')) document.getElementById('invTotalCollected').textContent = fmt(s.totalCollectedEtb);
+    if (document.getElementById('invTotalOutstanding')) document.getElementById('invTotalOutstanding').textContent = fmt(s.totalOutstandingEtb);
+
+    renderInvoicesTable(cachedInvoicesList);
+  } catch (err) {
+    console.error(err);
+    tbody.innerHTML = `<tr><td colspan="9" class="py-8 text-center text-rose-500 font-medium">Error loading client invoices.</td></tr>`;
+  }
+}
+
+function renderInvoicesTable(list) {
+  const tbody = document.getElementById('invoicesTableBody');
+  if (!tbody) return;
+
+  if (!list || list.length === 0) {
+    tbody.innerHTML = `<tr><td colspan="9" class="py-10 text-center text-slate-400">No invoices match your filter.</td></tr>`;
+    refreshIcons();
+    return;
+  }
+
+  tbody.innerHTML = list.map(inv => {
+    const fees = Number(inv.serviceChargeEtb || 0) + Number(inv.officeChargeEtb || 0);
+    const st = (inv.paymentStatus || 'UNPAID').toUpperCase();
+    const badge = st === 'PAID'
+      ? `<span class="badge-pill badge-paid">PAID</span>`
+      : st === 'PARTIAL'
+        ? `<span class="badge-pill badge-credit">PARTIAL</span>`
+        : `<span class="badge-pill badge-due">UNPAID</span>`;
+
+    const bal = Number(inv.netBalance || 0);
+    const balClass = bal < 0 ? 'text-rose-600' : bal > 0 ? 'text-emerald-700' : 'text-slate-600';
+
+    return `
+      <tr class="hover:bg-slate-50/70 transition">
+        <td class="py-3 px-4 align-top">
+          <div class="font-bold text-slate-900">${inv.invoiceNo}</div>
+          <div class="text-[11px] text-slate-500">${inv.invoiceDate || '—'}</div>
+        </td>
+        <td class="py-3 px-4 align-top">
+          <div class="font-bold text-sky-700 cursor-pointer hover:underline" onclick="loadJobCockpit('${inv.jobId}')">${inv.fileRefNumber}</div>
+          <div class="text-[11px] text-slate-700 font-semibold">${inv.consigneeName}</div>
+        </td>
+        <td class="py-3 px-4 align-top text-right tabular-nums">${formatTransportEtb(inv.totalExpenses)}</td>
+        <td class="py-3 px-4 align-top text-right tabular-nums font-semibold text-emerald-700">${formatTransportEtb(fees)}</td>
+        <td class="py-3 px-4 align-top text-right tabular-nums font-bold text-slate-900">${formatTransportEtb(inv.totalBilled)}</td>
+        <td class="py-3 px-4 align-top text-right tabular-nums text-sky-700">${formatTransportEtb(inv.totalOperatingCash)}</td>
+        <td class="py-3 px-4 align-top text-right tabular-nums font-extrabold ${balClass}">${formatTransportEtb(bal)}</td>
+        <td class="py-3 px-4 align-top text-center">${badge}</td>
+        <td class="py-3 px-4 align-top text-right">
+          <div class="inline-flex items-center gap-1">
+            <button onclick="openJobBillingModal('${inv.jobId}')" class="px-2.5 py-1 rounded-md bg-emerald-50 text-emerald-700 hover:bg-emerald-100 text-[10px] font-bold cursor-pointer">
+              Set S. Charge
+            </button>
+            <button onclick="openPrintInvoiceModal('${inv.jobId}')" class="px-2.5 py-1 rounded-md bg-slate-100 text-slate-700 hover:bg-slate-200 text-[10px] font-bold inline-flex items-center gap-1 cursor-pointer">
+              <i data-lucide="printer" class="w-3 h-3"></i> Print
+            </button>
+          </div>
+        </td>
+      </tr>
+    `;
+  }).join('');
+
+  refreshIcons();
+}
+
+async function openJobBillingModal(jobId) {
+  if (!jobId) return;
+  try {
+    const res = await fetch(`/api/jobs/${jobId}`);
+    if (!res.ok) throw new Error('Failed to load job');
+    const job = await res.json();
+    const b = job.billing || {};
+
+    document.getElementById('billJobIdInput').value = job.id;
+    document.getElementById('billingModalTitle').textContent = `Billing & S. Charge — ${job.fileRefNumber}`;
+    document.getElementById('billInvoiceNoInput').value = b.invoiceNo || `INV-${(job.fileRefNumber || job.id).replace('/', '-')}`;
+    document.getElementById('billInvoiceDateInput').value = b.invoiceDate || new Date().toISOString().split('T')[0];
+    document.getElementById('billServiceChargeInput').value = b.serviceChargeEtb || '';
+    document.getElementById('billOfficeChargeInput').value = b.officeChargeEtb || '';
+    document.getElementById('billPaymentStatusInput').value = (b.paymentStatus || 'UNPAID').toUpperCase();
+    document.getElementById('billNotesInput').value = b.notes || '';
+
+    document.getElementById('modalJobBilling').classList.remove('hidden');
+    refreshIcons();
+  } catch (err) {
+    console.error(err);
+    alert('Could not load job billing details');
+  }
+}
+
+async function submitJobBilling() {
+  const jobId = document.getElementById('billJobIdInput').value;
+  if (!jobId) return;
+
+  const payload = {
+    invoiceNo: document.getElementById('billInvoiceNoInput').value.trim(),
+    invoiceDate: document.getElementById('billInvoiceDateInput').value,
+    serviceChargeEtb: Number(document.getElementById('billServiceChargeInput').value || 0),
+    officeChargeEtb: Number(document.getElementById('billOfficeChargeInput').value || 0),
+    paymentStatus: document.getElementById('billPaymentStatusInput').value,
+    notes: document.getElementById('billNotesInput').value.trim()
+  };
+
+  try {
+    const res = await fetch(`/api/jobs/${jobId}/billing`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload)
+    });
+    if (!res.ok) throw new Error('Failed to save billing');
+
+    closeModal('modalJobBilling');
+    if (activeCockpitJob && activeCockpitJob.id === jobId) {
+      await loadJobCockpit(jobId);
+    }
+    if (!document.getElementById('view-invoices')?.classList.contains('hidden')) {
+      await loadInvoicesView();
+    }
+    alert('✅ Service Charge & Invoice updated!');
+  } catch (err) {
+    console.error(err);
+    alert('Error saving billing details');
+  }
+}
+
+async function openPrintInvoiceModal(jobId) {
+  if (!jobId) return;
+  try {
+    const res = await fetch(`/api/jobs/${jobId}`);
+    if (!res.ok) throw new Error('Failed to load job');
+    const job = await res.json();
+    const b = job.billing || {};
+    const fs = job.financialSummary || {};
+
+    const invNo = b.invoiceNo || `INV-${(job.fileRefNumber || job.id).replace('/', '-')}`;
+    const invDate = b.invoiceDate || new Date().toISOString().split('T')[0];
+    const expenses = Array.isArray(job.expenses) ? job.expenses : [];
+    const deposits = (job.deposits || []).filter(d => d.category === 'OPERATIONAL_CASH');
+    const cpoHeld = Number(fs.totalGuaranteeCpo || 0);
+
+    const expRows = expenses.length === 0
+      ? `<tr><td colspan="4" class="py-3 text-center text-slate-400 italic">No disbursed expenses recorded</td></tr>`
+      : expenses.map((e, idx) => `
+          <tr class="border-b border-slate-100">
+            <td class="py-2 px-3 text-slate-500">${idx + 1}</td>
+            <td class="py-2 px-3">${e.date || '—'}</td>
+            <td class="py-2 px-3"><span class="font-semibold">${e.category || 'Expense'}</span> — ${e.description || ''}</td>
+            <td class="py-2 px-3 text-right font-semibold tabular-nums">${formatTransportEtb(e.amount)}</td>
+          </tr>
+        `).join('');
+
+    const serviceCharge = Number(b.serviceChargeEtb || 0);
+    const officeCharge = Number(b.officeChargeEtb || 0);
+    const totalBilled = Number(fs.totalBilled || (Number(fs.totalExpenses || 0) + serviceCharge + officeCharge));
+    const totalCash = Number(fs.totalOperatingCash || 0);
+    const netBal = totalCash - totalBilled;
+
+    document.getElementById('printableInvoiceBody').innerHTML = `
+      <div id="invoicePrintArea" class="space-y-5">
+        <div class="flex items-start justify-between border-b-2 border-slate-800 pb-4">
+          <div>
+            <h2 class="text-xl font-black text-slate-900 tracking-tight">NOHADA TRADING PLC</h2>
+            <p class="text-xs text-slate-600">Customs Clearing, Freight Forwarding &amp; Logistics</p>
+            <p class="text-[11px] text-slate-500 mt-0.5">Addis Ababa / Djibouti / Mojo / Adama · Ethiopia</p>
+          </div>
+          <div class="text-right">
+            <div class="text-sm font-extrabold uppercase tracking-wider text-emerald-700">Client Settlement Statement</div>
+            <div class="text-xs font-bold text-slate-900 mt-1">Invoice #: ${invNo}</div>
+            <div class="text-[11px] text-slate-500">Date: ${invDate}</div>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-2 gap-4 bg-slate-50 p-3.5 rounded-lg border border-slate-200">
+          <div>
+            <div class="text-[10px] font-bold uppercase text-slate-500">Bill To (Consignee)</div>
+            <div class="font-bold text-slate-900 text-sm">${job.consignee?.name || job.customerName || 'N/A'}</div>
+            <div class="text-[11px] text-slate-600">TIN: ${job.consignee?.tin || '—'} · Phone: ${job.consignee?.phone || '—'}</div>
+          </div>
+          <div class="text-right">
+            <div class="text-[10px] font-bold uppercase text-slate-500">Shipment Reference</div>
+            <div class="font-bold text-slate-900 text-sm">Job File: ${job.fileRefNumber}</div>
+            <div class="text-[11px] text-slate-600">BL: ${job.blNumber || '—'} · Port: ${job.operationPort || 'MOJ'}</div>
+            <div class="text-[11px] text-slate-600">Container: ${job.containerNumber || '—'}</div>
+          </div>
+        </div>
+
+        <div>
+          <h4 class="text-[11px] font-bold uppercase tracking-wider text-slate-600 mb-2">1. Itemized Disbursed Expenses</h4>
+          <table class="w-full border border-slate-200 text-left border-collapse">
+            <thead>
+              <tr class="bg-slate-100 border-b border-slate-200 text-[10px] font-bold uppercase text-slate-600">
+                <th class="py-2 px-3 w-10">#</th>
+                <th class="py-2 px-3 w-24">Date</th>
+                <th class="py-2 px-3">Description</th>
+                <th class="py-2 px-3 text-right w-32">Amount (ETB)</th>
+              </tr>
+            </thead>
+            <tbody>
+              ${expRows}
+              <tr class="border-b border-slate-100 bg-emerald-50/40">
+                <td class="py-2 px-3 text-slate-500">+</td>
+                <td class="py-2 px-3">${invDate}</td>
+                <td class="py-2 px-3 font-bold text-emerald-800">Agency Service Charge (S. Charge)</td>
+                <td class="py-2 px-3 text-right font-bold text-emerald-800 tabular-nums">${formatTransportEtb(serviceCharge)}</td>
+              </tr>
+              <tr class="border-b border-slate-200 bg-emerald-50/40">
+                <td class="py-2 px-3 text-slate-500">+</td>
+                <td class="py-2 px-3">${invDate}</td>
+                <td class="py-2 px-3 font-bold text-emerald-800">Office &amp; Documentation Charge</td>
+                <td class="py-2 px-3 text-right font-bold text-emerald-800 tabular-nums">${formatTransportEtb(officeCharge)}</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-2">
+          <div class="text-[11px] text-slate-600 space-y-1">
+            <div><span class="font-bold">Deposits Received (${deposits.length}):</span> ${formatTransportEtb(totalCash)} ETB</div>
+            ${cpoHeld > 0 ? `<div class="text-amber-700"><span class="font-bold">Note — Held CPO Guarantee:</span> ${formatTransportEtb(cpoHeld)} ETB (Separate bank guarantee)</div>` : ''}
+            ${b.notes ? `<div class="italic text-slate-500 mt-1">Notes: ${b.notes}</div>` : ''}
+          </div>
+          <div class="bg-slate-900 text-white rounded-xl p-4 space-y-1.5">
+            <div class="flex justify-between text-xs text-slate-300">
+              <span>Total Billed (Expenses + Fees):</span>
+              <span class="font-bold tabular-nums">${formatTransportEtb(totalBilled)} ETB</span>
+            </div>
+            <div class="flex justify-between text-xs text-sky-300">
+              <span>Less Client Operational Cash:</span>
+              <span class="font-bold tabular-nums">-${formatTransportEtb(totalCash)} ETB</span>
+            </div>
+            <div class="flex justify-between text-sm font-black border-t border-slate-700 pt-2 mt-1">
+              <span>${netBal < 0 ? 'NET BALANCE DUE TO NOHADA:' : netBal > 0 ? 'REFUNDABLE TO CLIENT:' : 'SETTLED BALANCE:'}</span>
+              <span class="tabular-nums ${netBal < 0 ? 'text-rose-400' : 'text-emerald-400'}">${formatTransportEtb(Math.abs(netBal))} ETB</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    `;
+
+    document.getElementById('modalPrintInvoice').classList.remove('hidden');
+    refreshIcons();
+  } catch (err) {
+    console.error(err);
+    alert('Could not generate printable statement');
+  }
+}
+
+function printInvoiceStatement() {
+  const area = document.getElementById('invoicePrintArea');
+  if (!area) return;
+  const win = window.open('', '_blank', 'width=900,height=700');
+  if (!win) {
+    window.print();
+    return;
+  }
+  win.document.write(`
+    <!DOCTYPE html>
+    <html>
+      <head>
+        <title>Nohada Trading PLC — Client Settlement Statement</title>
+        <script src="https://cdn.tailwindcss.com"></script>
+      </head>
+      <body class="p-8 bg-white text-slate-900">
+        ${area.innerHTML}
+        <script>setTimeout(() => { window.print(); }, 400);</script>
+      </body>
+    </html>
+  `);
+  win.document.close();
 }
 
 // -----------------------------------------------------------------------------

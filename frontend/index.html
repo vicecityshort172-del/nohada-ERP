@@ -113,6 +113,12 @@
           <span>Client Accounts</span>
         </a>
 
+        <!-- 3c. Client Invoices & Service Charge -->
+        <a href="#invoices" onclick="switchView('invoices')" id="nav-invoices" class="sidebar-nav-item">
+          <span class="sidebar-icon-wrap"><i data-lucide="file-spreadsheet" class="w-4 h-4 text-emerald-400"></i></span>
+          <span>Client Invoices (S. Charge)</span>
+        </a>
+
         <!-- Module 3: Inland Transport & Fleet -->
         <div class="pt-4 pb-1 px-3 text-[10px] font-bold uppercase tracking-widest text-slate-500">Module 3: Inland Transport</div>
         <a href="#transport" onclick="switchView('transport')" id="nav-transport" class="sidebar-nav-item">
@@ -1102,8 +1108,16 @@
                 <i data-lucide="receipt" class="w-4 h-4 text-rose-600"></i>
                 <h3 class="text-xs font-bold uppercase tracking-wider text-slate-800">2. Itemized Disbursed Job Expenses</h3>
               </div>
-              <div class="flex items-center gap-2">
-                <button onclick="openDjCostsModal(activeCockpitJob ? activeCockpitJob.id : null)" class="bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold px-3 py-1.5 rounded-lg flex items-center gap-1.5 shadow-xs transition">
+              <div class="flex flex-wrap items-center gap-2">
+                <button onclick="openJobBillingModal(activeCockpitJob ? activeCockpitJob.id : null)" class="bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold px-3 py-1.5 rounded-lg flex items-center gap-1.5 shadow-xs transition cursor-pointer">
+                  <i data-lucide="file-spreadsheet" class="w-3.5 h-3.5"></i>
+                  <span>S. Charge &amp; Billing</span>
+                </button>
+                <button onclick="openPrintInvoiceModal(activeCockpitJob ? activeCockpitJob.id : null)" class="bg-slate-800 hover:bg-slate-900 text-white text-xs font-bold px-3 py-1.5 rounded-lg flex items-center gap-1.5 shadow-xs transition cursor-pointer">
+                  <i data-lucide="printer" class="w-3.5 h-3.5"></i>
+                  <span>Print Invoice / PDF</span>
+                </button>
+                <button onclick="openDjCostsModal(activeCockpitJob ? activeCockpitJob.id : null)" class="bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold px-3 py-1.5 rounded-lg flex items-center gap-1.5 shadow-xs transition cursor-pointer">
                   <i data-lucide="ship" class="w-3.5 h-3.5"></i>
                   <span>Djibouti Cost Sheet (ONLY DJ)</span>
                 </button>
@@ -1580,6 +1594,100 @@
               </thead>
               <tbody id="pettyCashTableBody">
                 <!-- Injected via JS -->
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <!-- ===================================================================== -->
+      <!-- MODULE 4: CLIENT INVOICING & AGENCY SERVICE CHARGE (S. CHARGE) -->
+      <!-- ===================================================================== -->
+      <div id="view-invoices" class="space-y-6 hidden">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div>
+            <div class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-emerald-50 border border-emerald-200 text-emerald-700 text-[10px] font-bold uppercase tracking-wider mb-1">
+              Module 4 · Client Billing &amp; Settlement
+            </div>
+            <h2 class="text-xl font-bold text-[#0f172a] tracking-tight">Client Invoices &amp; Agency Service Charge (S. Charge)</h2>
+            <p class="text-xs text-[#64748b]">Set Agency Service Charge, Office/Doc't Fees, track payment status, and print PDF Client Statements</p>
+          </div>
+        </div>
+
+        <!-- KPI Cards -->
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+          <div class="bg-white rounded-xl border border-emerald-200 p-4 shadow-2xs">
+            <div class="flex items-center justify-between">
+              <span class="text-[11px] font-bold uppercase tracking-wider text-emerald-600">Service &amp; Office Revenue</span>
+              <span class="w-8 h-8 rounded-lg bg-emerald-50 text-emerald-600 flex items-center justify-center"><i data-lucide="trending-up" class="w-4 h-4"></i></span>
+            </div>
+            <p id="invTotalServiceRev" class="text-2xl font-extrabold text-emerald-700 mt-2">0.00 ETB</p>
+            <p class="text-[11px] text-emerald-500 mt-0.5">Agency S. Charge + Office Fee</p>
+          </div>
+
+          <div class="bg-white rounded-xl border border-slate-200 p-4 shadow-2xs">
+            <div class="flex items-center justify-between">
+              <span class="text-[11px] font-bold uppercase tracking-wider text-slate-500">Total Billed (All Jobs)</span>
+              <span class="w-8 h-8 rounded-lg bg-slate-100 text-slate-600 flex items-center justify-center"><i data-lucide="file-text" class="w-4 h-4"></i></span>
+            </div>
+            <p id="invTotalBilled" class="text-2xl font-extrabold text-slate-900 mt-2">0.00 ETB</p>
+            <p class="text-[11px] text-slate-400 mt-0.5">Expenses + Service Fees</p>
+          </div>
+
+          <div class="bg-white rounded-xl border border-sky-200 p-4 shadow-2xs">
+            <div class="flex items-center justify-between">
+              <span class="text-[11px] font-bold uppercase tracking-wider text-sky-600">Total Collected (Cash)</span>
+              <span class="w-8 h-8 rounded-lg bg-sky-50 text-sky-600 flex items-center justify-center"><i data-lucide="check-circle" class="w-4 h-4"></i></span>
+            </div>
+            <p id="invTotalCollected" class="text-2xl font-extrabold text-sky-700 mt-2">0.00 ETB</p>
+            <p class="text-[11px] text-sky-500 mt-0.5">Client Operational Deposits</p>
+          </div>
+
+          <div class="bg-white rounded-xl border border-rose-200 p-4 shadow-2xs">
+            <div class="flex items-center justify-between">
+              <span class="text-[11px] font-bold uppercase tracking-wider text-rose-600">Client Outstanding</span>
+              <span class="w-8 h-8 rounded-lg bg-rose-50 text-rose-600 flex items-center justify-center"><i data-lucide="alert-circle" class="w-4 h-4"></i></span>
+            </div>
+            <p id="invTotalOutstanding" class="text-2xl font-extrabold text-rose-700 mt-2">0.00 ETB</p>
+            <p class="text-[11px] text-rose-500 mt-0.5">Receivable from clients</p>
+          </div>
+        </div>
+
+        <!-- Filter Bar -->
+        <div class="bg-white rounded-xl border border-slate-200 p-3 flex flex-col sm:flex-row items-stretch sm:items-center gap-3">
+          <div class="relative flex-1">
+            <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2"></i>
+            <input type="text" id="invSearchInput" oninput="loadInvoicesView()" placeholder="Search by Invoice #, Job Ref, or Client Name..." class="w-full pl-9 pr-3 py-2 text-xs border border-slate-200 rounded-lg focus:outline-none focus:border-emerald-500">
+          </div>
+          <select id="invStatusFilter" onchange="loadInvoicesView()" class="px-3 py-2 text-xs font-semibold border border-slate-200 rounded-lg bg-slate-50 text-slate-700 focus:outline-none focus:border-emerald-500">
+            <option value="ALL">All Payment Statuses</option>
+            <option value="UNPAID">Unpaid</option>
+            <option value="PARTIAL">Partial</option>
+            <option value="PAID">Paid / Settled</option>
+          </select>
+        </div>
+
+        <!-- Invoices Table -->
+        <div class="bg-white rounded-xl border border-slate-200 shadow-2xs overflow-hidden">
+          <div class="overflow-x-auto">
+            <table class="w-full text-left border-collapse">
+              <thead>
+                <tr class="bg-slate-50 border-b border-slate-200 text-[10px] font-bold uppercase tracking-wider text-slate-500">
+                  <th class="py-3 px-4">Invoice # &amp; Date</th>
+                  <th class="py-3 px-4">Job Ref &amp; Client</th>
+                  <th class="py-3 px-4 text-right">Disbursed Exp.</th>
+                  <th class="py-3 px-4 text-right">S. Charge + Office</th>
+                  <th class="py-3 px-4 text-right">Total Billed</th>
+                  <th class="py-3 px-4 text-right">Client Deposits</th>
+                  <th class="py-3 px-4 text-right">Net Balance</th>
+                  <th class="py-3 px-4 text-center">Status</th>
+                  <th class="py-3 px-4 text-right">Actions</th>
+                </tr>
+              </thead>
+              <tbody id="invoicesTableBody" class="divide-y divide-slate-100 text-xs">
+                <tr>
+                  <td colspan="9" class="py-8 text-center text-slate-400">Loading client invoices...</td>
+                </tr>
               </tbody>
             </table>
           </div>
@@ -3069,6 +3177,82 @@
           Save Entry
         </button>
       </div>
+    </div>
+  </div>
+
+  <!-- MODAL: SET SERVICE CHARGE & INVOICE (MODULE 4) -->
+  <div id="modalJobBilling" class="modal-overlay hidden">
+    <div class="bg-white rounded-2xl shadow-2xl max-w-lg w-full p-6 space-y-4">
+      <div class="flex items-center justify-between border-b border-slate-100 pb-3">
+        <div>
+          <h3 id="billingModalTitle" class="text-base font-bold text-slate-900">Set Agency Service Charge &amp; Invoice</h3>
+          <p class="text-[11px] text-slate-500">Module 4 · Agency S. Charge, Office/Doc't Fees &amp; Payment Status</p>
+        </div>
+        <button onclick="closeModal('modalJobBilling')" class="text-slate-400 hover:text-slate-600 cursor-pointer">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+
+      <input type="hidden" id="billJobIdInput">
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+        <div>
+          <label class="block font-bold text-slate-700 mb-1">Invoice #</label>
+          <input type="text" id="billInvoiceNoInput" placeholder="e.g. INV-ABM00176-26" class="w-full border border-slate-300 rounded-lg px-3 py-2">
+        </div>
+        <div>
+          <label class="block font-bold text-slate-700 mb-1">Invoice Date</label>
+          <input type="date" id="billInvoiceDateInput" class="w-full border border-slate-300 rounded-lg px-3 py-2">
+        </div>
+        <div>
+          <label class="block font-bold text-slate-700 mb-1">Agency Service Charge (S. Charge ETB)</label>
+          <input type="number" id="billServiceChargeInput" placeholder="e.g. 15000" class="w-full border border-slate-300 rounded-lg px-3 py-2">
+        </div>
+        <div>
+          <label class="block font-bold text-slate-700 mb-1">Office / Doc't Charge (ETB)</label>
+          <input type="number" id="billOfficeChargeInput" placeholder="e.g. 2500" class="w-full border border-slate-300 rounded-lg px-3 py-2">
+        </div>
+        <div>
+          <label class="block font-bold text-slate-700 mb-1">Payment Status</label>
+          <select id="billPaymentStatusInput" class="w-full border border-slate-300 rounded-lg px-3 py-2 bg-white">
+            <option value="UNPAID">Unpaid</option>
+            <option value="PARTIAL">Partial</option>
+            <option value="PAID">Paid / Settled</option>
+          </select>
+        </div>
+        <div>
+          <label class="block font-bold text-slate-700 mb-1">Billing Notes</label>
+          <input type="text" id="billNotesInput" placeholder="Optional invoice remarks" class="w-full border border-slate-300 rounded-lg px-3 py-2">
+        </div>
+      </div>
+
+      <div class="flex items-center justify-end gap-2 pt-3 border-t border-slate-100">
+        <button onclick="closeModal('modalJobBilling')" class="px-4 py-2 text-xs font-bold text-slate-600 hover:bg-slate-100 rounded-lg cursor-pointer">Cancel</button>
+        <button onclick="submitJobBilling()" class="px-5 py-2 text-xs font-bold bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg shadow-xs cursor-pointer">
+          Save Billing
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: PRINTABLE CLIENT SETTLEMENT STATEMENT / INVOICE (MODULE 4) -->
+  <div id="modalPrintInvoice" class="modal-overlay hidden">
+    <div class="bg-white rounded-2xl shadow-2xl max-w-3xl w-full max-h-[90vh] flex flex-col overflow-hidden">
+      <div class="flex items-center justify-between px-6 py-4 border-b border-slate-200 bg-slate-50">
+        <div>
+          <h3 class="text-sm font-bold text-slate-900">Client Settlement Statement / Invoice Preview</h3>
+          <p class="text-[11px] text-slate-500">Ready to print or Save as PDF for client</p>
+        </div>
+        <div class="flex items-center gap-2">
+          <button onclick="printInvoiceStatement()" class="px-4 py-2 text-xs font-bold bg-slate-900 hover:bg-slate-800 text-white rounded-lg inline-flex items-center gap-1.5 cursor-pointer">
+            <i data-lucide="printer" class="w-3.5 h-3.5"></i>
+            <span>Print / Save PDF</span>
+          </button>
+          <button onclick="closeModal('modalPrintInvoice')" class="text-slate-400 hover:text-slate-600 p-1 cursor-pointer">
+            <i data-lucide="x" class="w-5 h-5"></i>
+          </button>
+        </div>
+      </div>
+      <div id="printableInvoiceBody" class="p-6 overflow-y-auto text-xs text-slate-800 space-y-5"></div>
     </div>
   </div>
 

@@ -552,7 +552,10 @@ app.get('/api/jobs/:id', (req, res) => {
     .filter(d => d.category === 'OPERATIONAL_CASH')
     .reduce((sum, d) => sum + (Number(d.amount) || 0), 0);
   const totalExpenses = (job.expenses || []).reduce((sum, e) => sum + (Number(e.amount) || 0), 0);
-  const netBalance = operatingCash - totalExpenses;
+  const serviceChargeEtb = Number(job.billing?.serviceChargeEtb || 0);
+  const officeChargeEtb = Number(job.billing?.officeChargeEtb || 0);
+  const totalBilled = totalExpenses + serviceChargeEtb + officeChargeEtb;
+  const netBalance = operatingCash - totalBilled;
 
   const jobRefNorm = (job.fileRefNumber || '').trim().toLowerCase();
   const linkedPettyCash = (db.pettyCash || []).filter(p =>
@@ -571,6 +574,9 @@ app.get('/api/jobs/:id', (req, res) => {
       totalGuaranteeCpo: guaranteeCpos.reduce((sum, d) => sum + (Number(d.amount) || 0), 0),
       totalOperatingCash: operatingCash,
       totalExpenses,
+      serviceChargeEtb,
+      officeChargeEtb,
+      totalBilled,
       netBalance,
       balanceStatus: netBalance < 0 ? 'CLIENT_OWES_NOHADA' : netBalance > 0 ? 'REFUND_DUE' : 'SETTLED'
     }
@@ -1226,7 +1232,9 @@ app.get('/api/clients/summary', (req, res) => {
 
     const opCash = (job.deposits || []).filter(d => d.category === 'OPERATIONAL_CASH').reduce((s, d) => s + (Number(d.amount) || 0), 0);
     const cpoHeld = (job.deposits || []).filter(d => d.category === 'GUARANTEE_CPO' && d.status === 'HELD').reduce((s, d) => s + (Number(d.amount) || 0), 0);
-    const expTotal = (job.expenses || []).reduce((s, e) => s + (Number(e.amount) || 0), 0);
+    const expTotal = (job.expenses || []).reduce((s, e) => s + (Number(e.amount) || 0), 0)
+      + Number(job.billing?.serviceChargeEtb || 0)
+      + Number(job.billing?.officeChargeEtb || 0);
 
     c.totalOperatingCash += opCash;
     c.totalGuaranteeCpo += cpoHeld;
@@ -1700,6 +1708,95 @@ app.delete('/api/transport/:id', (req, res) => {
   }
   writeDB(db);
   res.json({ success: true });
+});
+
+// =========================================================================
+// MODULE 4: CLIENT INVOICING, SERVICE CHARGE (S. CHARGE) & SETTLEMENT
+// =========================================================================
+
+app.get('/api/finance/invoices', (req, res) => {
+  const { status, search } = req.query;
+  const db = readDB();
+
+  let invoices = (db.jobs || []).map(job => {
+    const operatingCash = (job.deposits || [])
+      .filter(d => d.category === 'OPERATIONAL_CASH')
+      .reduce((sum, d) => sum + (Number(d.amount) || 0), 0);
+    const totalExpenses = (job.expenses || []).reduce((sum, e) => sum + (Number(e.amount) || 0), 0);
+    const b = job.billing || {};
+    const serviceChargeEtb = Number(b.serviceChargeEtb || 0);
+    const officeChargeEtb = Number(b.officeChargeEtb || 0);
+    const totalBilled = totalExpenses + serviceChargeEtb + officeChargeEtb;
+    const netBalance = operatingCash - totalBilled;
+
+    let paymentStatus = (b.paymentStatus || '').toUpperCase();
+    if (!paymentStatus) {
+      paymentStatus = netBalance >= 0 ? 'PAID' : operatingCash > 0 ? 'PARTIAL' : 'UNPAID';
+    }
+
+    return {
+      jobId: job.id,
+      fileRefNumber: job.fileRefNumber,
+      consigneeName: job.consignee?.name || job.customerName || 'Unknown Client',
+      consigneeTin: job.consignee?.tin || '',
+      blNumber: job.blNumber || '',
+      operationPort: job.operationPort || 'MOJ',
+      jobStatus: job.status || '',
+      invoiceNo: b.invoiceNo || `INV-${(job.fileRefNumber || job.id).replace('/', '-')}`,
+      invoiceDate: b.invoiceDate || job.openingDate || '',
+      serviceChargeEtb,
+      officeChargeEtb,
+      totalExpenses,
+      totalBilled,
+      totalOperatingCash: operatingCash,
+      netBalance,
+      paymentStatus,
+      notes: b.notes || ''
+    };
+  });
+
+  const summary = {
+    totalServiceRevenue: invoices.reduce((s, x) => s + x.serviceChargeEtb + x.officeChargeEtb, 0),
+    totalBilledEtb: invoices.reduce((s, x) => s + x.totalBilled, 0),
+    totalCollectedEtb: invoices.reduce((s, x) => s + x.totalOperatingCash, 0),
+    totalOutstandingEtb: invoices.reduce((s, x) => s + (x.netBalance < 0 ? Math.abs(x.netBalance) : 0), 0)
+  };
+
+  if (status && status !== 'ALL') {
+    invoices = invoices.filter(x => x.paymentStatus === status.toUpperCase());
+  }
+  if (search) {
+    const q = search.toLowerCase();
+    invoices = invoices.filter(x =>
+      (x.fileRefNumber && x.fileRefNumber.toLowerCase().includes(q)) ||
+      (x.consigneeName && x.consigneeName.toLowerCase().includes(q)) ||
+      (x.invoiceNo && x.invoiceNo.toLowerCase().includes(q))
+    );
+  }
+
+  res.json({ summary, invoices });
+});
+
+app.put('/api/jobs/:id/billing', (req, res) => {
+  const db = readDB();
+  const idOrRef = req.params.id;
+  const job = (db.jobs || []).find(j => j.id === idOrRef || j.fileRefNumber.replace('/', '-') === idOrRef || j.fileRefNumber === idOrRef);
+  if (!job) return res.status(404).json({ error: 'Job file not found' });
+
+  const { invoiceNo, invoiceDate, serviceChargeEtb, officeChargeEtb, paymentStatus, notes } = req.body;
+  const existing = job.billing || {};
+
+  job.billing = {
+    invoiceNo: invoiceNo !== undefined ? String(invoiceNo).trim() : (existing.invoiceNo || `INV-${job.fileRefNumber.replace('/', '-')}`),
+    invoiceDate: invoiceDate !== undefined ? invoiceDate : (existing.invoiceDate || new Date().toISOString().split('T')[0]),
+    serviceChargeEtb: serviceChargeEtb !== undefined ? Number(serviceChargeEtb || 0) : Number(existing.serviceChargeEtb || 0),
+    officeChargeEtb: officeChargeEtb !== undefined ? Number(officeChargeEtb || 0) : Number(existing.officeChargeEtb || 0),
+    paymentStatus: paymentStatus ? String(paymentStatus).toUpperCase() : (existing.paymentStatus || 'UNPAID'),
+    notes: notes !== undefined ? String(notes).trim() : (existing.notes || '')
+  };
+
+  writeDB(db);
+  res.json({ success: true, billing: job.billing });
 });
 
 // Serve frontend static assets from ../frontend
