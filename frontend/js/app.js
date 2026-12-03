@@ -1735,6 +1735,10 @@ function switchView(viewName) {
 // -----------------------------------------------------------------------------
 let cachedTransportDispatches = [];
 
+function formatTransportEtb(val) {
+  return Number(val || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+}
+
 async function loadTransportDispatches() {
   const status = document.getElementById('trStatusFilter')?.value || 'ALL';
   const search = document.getElementById('trSearchInput')?.value || '';
@@ -1746,7 +1750,7 @@ async function loadTransportDispatches() {
     if (status && status !== 'ALL') params.append('status', status);
     if (search.trim()) params.append('search', search.trim());
 
-    const res = await fetch(`${API_BASE}/transport?${params.toString()}`);
+    const res = await fetch(`/api/transport?${params.toString()}`);
     if (!res.ok) throw new Error('Failed to fetch transport dispatches');
     const data = await res.json();
 
@@ -1761,7 +1765,7 @@ async function loadTransportDispatches() {
     if (totalEl) totalEl.textContent = s.totalDispatches || 0;
     if (transitEl) transitEl.textContent = s.inTransitCount || 0;
     if (delivEl) delivEl.textContent = s.deliveredCount || 0;
-    if (balEl) balEl.textContent = `${formatMoney(s.balanceDueEtb || 0)} ETB`;
+    if (balEl) balEl.textContent = `${formatTransportEtb(s.balanceDueEtb || 0)} ETB`;
 
     renderTransportTable(cachedTransportDispatches);
   } catch (err) {
@@ -1776,6 +1780,7 @@ function renderTransportTable(dispatches) {
 
   if (!dispatches || dispatches.length === 0) {
     tbody.innerHTML = `<tr><td colspan="9" class="py-10 text-center text-slate-400">No truck dispatches recorded yet. Click <span class="font-bold text-orange-600">+ New Truck Dispatch</span> to add one.</td></tr>`;
+    refreshIcons();
     return;
   }
 
@@ -1789,7 +1794,7 @@ function renderTransportTable(dispatches) {
     const advance = Number(d.advancePaidEtb || 0);
     const balance = freight - advance;
 
-    const docBtn = d.attachment
+    const docBtn = d.attachment?.dataUrl
       ? `<button onclick="openViewAttachmentModal('transport', '${d.id}')" class="inline-flex items-center gap-1 px-2 py-1 rounded-md bg-orange-50 text-orange-700 hover:bg-orange-100 text-[10px] font-bold cursor-pointer"><i data-lucide="image" class="w-3 h-3"></i> View</button>`
       : `<span class="text-slate-300 text-[10px]">—</span>`;
 
@@ -1817,12 +1822,12 @@ function renderTransportTable(dispatches) {
           <div class="text-[11px] text-slate-500 mt-0.5">${d.route || 'Djibouti -> Mojo'}</div>
           ${d.remarks ? `<div class="text-[10px] text-slate-400 italic mt-0.5">${d.remarks}</div>` : ''}
         </td>
-        <td class="py-3 px-4 align-top text-right font-bold text-slate-800">${formatMoney(freight)}</td>
-        <td class="py-3 px-4 align-top text-right">
-          <div class="font-semibold text-emerald-700">${formatMoney(advance)}</div>
+        <td class="py-3 px-4 align-top text-right font-bold text-slate-800 tabular-nums">${formatTransportEtb(freight)}</td>
+        <td class="py-3 px-4 align-top text-right tabular-nums">
+          <div class="font-semibold text-emerald-700">${formatTransportEtb(advance)}</div>
           ${d.paidBy ? `<div class="text-[10px] text-slate-400">via ${d.paidBy}</div>` : ''}
         </td>
-        <td class="py-3 px-4 align-top text-right font-extrabold ${balance > 0 ? 'text-rose-600' : 'text-slate-500'}">${formatMoney(balance)}</td>
+        <td class="py-3 px-4 align-top text-right font-extrabold tabular-nums ${balance > 0 ? 'text-rose-600' : 'text-slate-500'}">${formatTransportEtb(balance)}</td>
         <td class="py-3 px-4 align-top text-center">${docBtn}</td>
         <td class="py-3 px-4 align-top text-right">
           <div class="inline-flex items-center gap-1">
@@ -1852,7 +1857,8 @@ function openTransportModal() {
   const syncEl = document.getElementById('trSyncJobExpenseInput');
   if (syncEl) syncEl.checked = false;
   clearAttachment('transport');
-  openModal('modalTransportDispatch');
+  document.getElementById('modalTransportDispatch').classList.remove('hidden');
+  refreshIcons();
 }
 
 async function submitTransportDispatch() {
@@ -1860,7 +1866,7 @@ async function submitTransportDispatch() {
   const waybillNo = document.getElementById('trWaybillInput')?.value.trim() || '';
 
   if (!truckPlate && !waybillNo) {
-    showToast('Please enter at least a Truck Plate # or Waybill #', 'error');
+    alert('Please enter at least a Truck Plate # or Waybill #');
     return;
   }
 
@@ -1882,7 +1888,7 @@ async function submitTransportDispatch() {
   };
 
   try {
-    const res = await fetch(`${API_BASE}/transport`, {
+    const res = await fetch('/api/transport', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(payload)
@@ -1892,41 +1898,38 @@ async function submitTransportDispatch() {
 
     closeModal('modalTransportDispatch');
     clearAttachment('transport');
-    showToast(data.syncedExpense ? 'Dispatch saved & synced to Job Expenses!' : 'Truck dispatch saved!', 'success');
-    loadTransportDispatches();
+    await loadTransportDispatches();
   } catch (err) {
     console.error(err);
-    showToast(err.message || 'Error saving dispatch', 'error');
+    alert(err.message || 'Error saving dispatch');
   }
 }
 
 async function markTransportDelivered(id) {
   try {
     const today = new Date().toISOString().split('T')[0];
-    const res = await fetch(`${API_BASE}/transport/${id}`, {
+    const res = await fetch(`/api/transport/${id}`, {
       method: 'PUT',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ status: 'DELIVERED', deliveryDate: today })
     });
     if (!res.ok) throw new Error('Failed to update status');
-    showToast('Marked as Delivered', 'success');
     loadTransportDispatches();
   } catch (err) {
     console.error(err);
-    showToast('Failed to mark delivered', 'error');
+    alert('Failed to mark delivered');
   }
 }
 
 async function deleteTransportDispatch(id) {
   if (!confirm('Delete this truck dispatch record?')) return;
   try {
-    const res = await fetch(`${API_BASE}/transport/${id}`, { method: 'DELETE' });
+    const res = await fetch(`/api/transport/${id}`, { method: 'DELETE' });
     if (!res.ok) throw new Error('Failed to delete dispatch');
-    showToast('Dispatch deleted', 'success');
     loadTransportDispatches();
   } catch (err) {
     console.error(err);
-    showToast('Failed to delete dispatch', 'error');
+    alert('Failed to delete dispatch');
   }
 }
 
