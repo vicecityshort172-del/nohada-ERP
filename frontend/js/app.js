@@ -1048,7 +1048,7 @@ async function confirmReturnCpo() {
 // -----------------------------------------------------------------------------
 // 5. ADD DISBURSED EXPENSE & PAYMENT SCREENSHOT ATTACHMENTS
 // -----------------------------------------------------------------------------
-const pendingAttachments = { expense: null, deposit: null };
+const pendingAttachments = { expense: null, deposit: null, petty: null };
 
 function compressImageFile(file, maxWidth = 1200, quality = 0.75) {
   return new Promise((resolve, reject) => {
@@ -1101,9 +1101,14 @@ function clearAttachment(kind) {
 }
 
 function openViewAttachmentModal(kind, itemId) {
-  if (!activeCockpitJob) return;
-  const list = kind === 'deposit' ? (activeCockpitJob.deposits || []) : (activeCockpitJob.expenses || []);
-  const item = list.find(x => x.id === itemId);
+  let item = null;
+  if (kind === 'petty') {
+    item = (cachedPettyCashEntries || []).find(x => x.id === itemId);
+  } else {
+    if (!activeCockpitJob) return;
+    const list = kind === 'deposit' ? (activeCockpitJob.deposits || []) : (activeCockpitJob.expenses || []);
+    item = list.find(x => x.id === itemId);
+  }
   if (!item || !item.attachment?.dataUrl) return;
 
   const titleEl = document.getElementById('viewAttachmentTitle');
@@ -1111,7 +1116,13 @@ function openViewAttachmentModal(kind, itemId) {
   const imgEl = document.getElementById('viewAttachmentImg');
   const dlEl = document.getElementById('viewAttachmentDownload');
 
-  if (titleEl) titleEl.textContent = kind === 'deposit' ? `Deposit / CPO Receipt — ${item.bank}` : `Expense Receipt — ${item.category}`;
+  if (titleEl) {
+    titleEl.textContent = kind === 'deposit'
+      ? `Deposit / CPO Receipt — ${item.bank}`
+      : kind === 'petty'
+        ? `Petty Cash (${item.entryType}) — ${item.accountSource}`
+        : `Expense Receipt — ${item.category}`;
+  }
   if (metaEl) metaEl.textContent = `${item.date || ''} • ${Number(item.amount || 0).toLocaleString()} ETB • ${item.description || item.purpose || ''}`;
   if (imgEl) imgEl.src = item.attachment.dataUrl;
   if (dlEl) {
@@ -1666,7 +1677,7 @@ function switchView(viewName) {
   }
 
   // Hide all views
-  const views = ['dashboard', 'jobs', 'dj', 'cpo', 'clients', 'tax', 'cockpit', 'newjob'];
+  const views = ['dashboard', 'jobs', 'dj', 'pettycash', 'cpo', 'clients', 'tax', 'cockpit', 'newjob'];
   views.forEach(v => {
     const el = document.getElementById(`view-${v}`);
     if (el) el.classList.add('hidden');
@@ -1690,6 +1701,9 @@ function switchView(viewName) {
   } else if (viewName === 'dj') {
     breadcrumb.textContent = 'Djibouti Port & Loading Cost Sheet (ONLY DJ)';
     loadDjSheet();
+  } else if (viewName === 'pettycash') {
+    breadcrumb.textContent = 'Module 2: Office Petty Cash (GEBI / WOCHI)';
+    loadPettyCash();
   } else if (viewName === 'cpo') {
     breadcrumb.textContent = 'Multi-Bank CPO Guarantees Registry';
     loadCpoTable();
@@ -1709,6 +1723,187 @@ function switchView(viewName) {
   window.scrollTo({ top: 0, behavior: 'smooth' });
   const mainScroll = document.querySelector('div.flex-1.overflow-y-auto');
   if (mainScroll) mainScroll.scrollTo({ top: 0, behavior: 'smooth' });
+}
+
+// -----------------------------------------------------------------------------
+// MODULE 2: OFFICE PETTY CASH (GEBI / WOCHI - TELEBIRR & CASH BOX)
+// -----------------------------------------------------------------------------
+let cachedPettyCashEntries = [];
+
+async function loadPettyCash() {
+  try {
+    const account = document.getElementById('pcAccountFilter')?.value || 'ALL';
+    const type = document.getElementById('pcTypeFilter')?.value || 'ALL';
+    const search = (document.getElementById('pcSearchInput')?.value || '').trim();
+
+    let url = `/api/finance/petty-cash?account=${encodeURIComponent(account)}&type=${encodeURIComponent(type)}`;
+    if (search) url += `&search=${encodeURIComponent(search)}`;
+
+    const res = await fetch(url);
+    if (res.ok) {
+      const data = await res.json();
+      cachedPettyCashEntries = data.entries || [];
+      const sum = data.summary || {};
+      if (document.getElementById('pcTotalGebi')) {
+        document.getElementById('pcTotalGebi').textContent = `${Number(sum.totalGebi || 0).toLocaleString('en-US', { minimumFractionDigits: 2 })} ETB`;
+      }
+      if (document.getElementById('pcTotalWochi')) {
+        document.getElementById('pcTotalWochi').textContent = `${Number(sum.totalWochi || 0).toLocaleString('en-US', { minimumFractionDigits: 2 })} ETB`;
+      }
+      if (document.getElementById('pcNetBalance')) {
+        document.getElementById('pcNetBalance').textContent = `${Number(sum.balance || 0).toLocaleString('en-US', { minimumFractionDigits: 2 })} ETB`;
+      }
+      renderPettyCashTable(cachedPettyCashEntries);
+    }
+  } catch (err) {
+    console.error('Error loading petty cash:', err);
+  }
+}
+
+function renderPettyCashTable(entries) {
+  const tbody = document.getElementById('pettyCashTableBody');
+  if (!tbody) return;
+  tbody.innerHTML = '';
+
+  if (!entries || entries.length === 0) {
+    tbody.innerHTML = `<tr><td colspan="10" class="text-center py-8 text-slate-400 italic">No petty cash (GEBI/WOCHI) entries recorded yet. Click "+ Record GEBI" or "+ Record WOCHI" above.</td></tr>`;
+    refreshIcons();
+    return;
+  }
+
+  entries.forEach(item => {
+    const isGebi = item.entryType === 'GEBI';
+    const typeBadge = isGebi
+      ? `<span class="badge-pill badge-paid">GEBI (+)</span>`
+      : `<span class="badge-pill badge-due">WOCHI (-)</span>`;
+    const linkedBtn = item.linkedJobRef
+      ? `<button onclick="openPettyCashLinkedJob('${item.linkedJobRef.replace(/'/g, "\\'")}')" class="font-mono text-xs font-bold text-sky-700 hover:underline bg-sky-50 px-2 py-0.5 rounded">${item.linkedJobRef}</button>`
+      : `<span class="text-slate-400">—</span>`;
+    const photoBtn = item.attachment?.dataUrl
+      ? `<button onclick="openViewAttachmentModal('petty', '${item.id}')" class="mt-1 inline-flex items-center gap-1 text-[10px] font-bold text-sky-700 bg-sky-50 hover:bg-sky-100 border border-sky-200 px-2 py-0.5 rounded">
+           <i data-lucide="image" class="w-3 h-3"></i>
+           <span>View Photo</span>
+         </button>`
+      : '';
+
+    const tr = document.createElement('tr');
+    tr.className = 'border-b border-slate-100 hover:bg-slate-50';
+    tr.innerHTML = `
+      <td class="font-semibold text-slate-700">${item.date || ''}</td>
+      <td>${typeBadge}</td>
+      <td><span class="bg-slate-100 text-slate-700 px-2 py-0.5 rounded font-semibold">${item.accountSource || 'Abmehut Telebirr'}</span></td>
+      <td>
+        <div class="font-bold text-slate-800">${isGebi ? (item.fromPerson || 'Office') : (item.category || 'Expense')}</div>
+      </td>
+      <td>${item.description || ''}</td>
+      <td class="text-center tabular-nums">${item.qty || 1}</td>
+      <td class="text-right tabular-nums font-black ${isGebi ? 'text-emerald-700' : 'text-rose-700'}">
+        ${isGebi ? '+' : '-'}${Number(item.amount || 0).toLocaleString('en-US', { minimumFractionDigits: 2 })} ETB
+      </td>
+      <td>${linkedBtn}</td>
+      <td>
+        <div class="text-[11px] text-rose-700 font-medium">${item.nbNote || ''}</div>
+        ${photoBtn}
+      </td>
+      <td class="text-center">
+        <button onclick="deletePettyCashEntry('${item.id}')" class="p-1 rounded text-slate-400 hover:text-red-600 hover:bg-red-50 transition" title="Delete Entry">
+          <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+        </button>
+      </td>
+    `;
+    tbody.appendChild(tr);
+  });
+
+  refreshIcons();
+}
+
+function openPettyCashLinkedJob(ref) {
+  switchView('jobs');
+  const q = document.getElementById('tableQuickSearch');
+  if (q) {
+    q.value = ref;
+    handleQuickSearch();
+  }
+}
+
+function openPettyCashModal(entryType = 'WOCHI') {
+  const isGebi = entryType === 'GEBI';
+  document.getElementById('pcEntryTypeInput').value = entryType;
+  document.getElementById('pcModalTitle').textContent = isGebi ? 'Record GEBI (Cash / Telebirr In)' : 'Record WOCHI (Office / Courier Expense)';
+  document.getElementById('pcDateInput').value = new Date().toISOString().split('T')[0];
+  document.getElementById('pcFromPersonInput').value = '';
+  document.getElementById('pcDescriptionInput').value = '';
+  document.getElementById('pcQtyInput').value = '1';
+  document.getElementById('pcAmountInput').value = '';
+  document.getElementById('pcLinkedJobInput').value = '';
+  document.getElementById('pcNbInput').value = '';
+
+  const gebiRow = document.getElementById('pcGebiFromRow');
+  const wochiRow = document.getElementById('pcWochiCategoryRow');
+  if (gebiRow) gebiRow.classList.toggle('hidden', !isGebi);
+  if (wochiRow) wochiRow.classList.toggle('hidden', isGebi);
+
+  clearAttachment('petty');
+  document.getElementById('modalPettyCash').classList.remove('hidden');
+  refreshIcons();
+}
+
+async function submitPettyCashEntry() {
+  const entryType = document.getElementById('pcEntryTypeInput').value || 'WOCHI';
+  const date = document.getElementById('pcDateInput').value;
+  const accountSource = document.getElementById('pcAccountInput').value;
+  const fromPerson = document.getElementById('pcFromPersonInput').value.trim();
+  const category = document.getElementById('pcCategoryInput').value;
+  const description = document.getElementById('pcDescriptionInput').value.trim();
+  const qty = Number(document.getElementById('pcQtyInput').value) || 1;
+  const amount = Number(document.getElementById('pcAmountInput').value) || 0;
+  const linkedJobRef = document.getElementById('pcLinkedJobInput').value.trim();
+  const nbNote = document.getElementById('pcNbInput').value.trim();
+
+  if (amount <= 0) {
+    alert('Please enter a valid ETB amount.');
+    return;
+  }
+  if (entryType === 'GEBI' && !fromPerson) {
+    alert('Please enter who the cash/Telebirr was received from.');
+    return;
+  }
+  if (entryType === 'WOCHI' && !description) {
+    alert('Please enter an expense description.');
+    return;
+  }
+
+  try {
+    const res = await fetch('/api/finance/petty-cash', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        date, entryType, accountSource, fromPerson,
+        category: entryType === 'GEBI' ? 'Cash In (GEBI)' : category,
+        description: description || `Cash received from ${fromPerson}`,
+        qty, amount, linkedJobRef, nbNote,
+        attachment: pendingAttachments.petty
+      })
+    });
+    if (res.ok) {
+      clearAttachment('petty');
+      closeModal('modalPettyCash');
+      await loadPettyCash();
+      alert(`✅ ${entryType} entry (${amount.toLocaleString()} ETB) recorded!`);
+    }
+  } catch (err) {
+    console.error('Error saving petty cash:', err);
+  }
+}
+
+async function deletePettyCashEntry(id) {
+  if (!confirm('Delete this petty cash entry?')) return;
+  try {
+    const res = await fetch(`/api/finance/petty-cash/${id}`, { method: 'DELETE' });
+    if (res.ok) await loadPettyCash();
+  } catch (err) {
+    console.error('Error deleting petty cash:', err);
+  }
 }
 
 // -----------------------------------------------------------------------------

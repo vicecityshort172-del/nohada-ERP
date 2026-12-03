@@ -59,8 +59,8 @@
           <span>Dashboard</span>
         </a>
 
-        <!-- WORKSHOP / OPERATIONS SECTION -->
-        <div class="sidebar-subhead">Operations & Clearing</div>
+        <!-- MODULE 1: OPERATIONS & CLEARING -->
+        <div class="sidebar-subhead">Module 1: Operations &amp; Clearing</div>
         
         <!-- 2. Job Files (Digital Blue Jackets) -->
         <a href="#jobs" onclick="switchView('jobs')" id="nav-jobs" class="sidebar-nav-item">
@@ -80,6 +80,27 @@
           <span>Djibouti Cost Sheet</span>
         </a>
 
+        <!-- 4. Customs Duty & Tax Estimator -->
+        <a href="#tax" onclick="switchView('tax')" id="nav-tax" class="sidebar-nav-item">
+          <span class="sidebar-icon-wrap"><i data-lucide="calculator" class="w-4 h-4 text-purple-400"></i></span>
+          <span>Customs Tax Estimator</span>
+        </a>
+
+        <!-- 5. Active File Cockpit -->
+        <a href="#cockpit" onclick="loadJobCockpit(activeCockpitJob ? activeCockpitJob.id : 'ABM00240-26')" id="nav-cockpit" class="sidebar-nav-item">
+          <span class="sidebar-icon-wrap"><i data-lucide="sliders-horizontal" class="w-4 h-4 text-teal-400"></i></span>
+          <span id="sidebarCockpitText">File Cockpit</span>
+        </a>
+
+        <!-- MODULE 2: FINANCE, PETTY CASH & TREASURY -->
+        <div class="sidebar-subhead">Module 2: Finance &amp; Treasury</div>
+
+        <!-- 6. Office Petty Cash (GEBI / WOCHI) -->
+        <a href="#pettycash" onclick="switchView('pettycash')" id="nav-pettycash" class="sidebar-nav-item">
+          <span class="sidebar-icon-wrap"><i data-lucide="wallet" class="w-4 h-4 text-emerald-400"></i></span>
+          <span>Petty Cash (GEBI/WOCHI)</span>
+        </a>
+
         <!-- 3. CPO Guarantees Registry -->
         <a href="#cpo" onclick="switchView('cpo')" id="nav-cpo" class="sidebar-nav-item">
           <span class="sidebar-icon-wrap"><i data-lucide="shield-check" class="w-4 h-4 text-amber-400"></i></span>
@@ -90,21 +111,6 @@
         <a href="#clients" onclick="switchView('clients')" id="nav-clients" class="sidebar-nav-item">
           <span class="sidebar-icon-wrap"><i data-lucide="users" class="w-4 h-4 text-cyan-400"></i></span>
           <span>Client Accounts</span>
-        </a>
-
-        <!-- 4. Customs Duty & Tax Estimator -->
-        <a href="#tax" onclick="switchView('tax')" id="nav-tax" class="sidebar-nav-item">
-          <span class="sidebar-icon-wrap"><i data-lucide="calculator" class="w-4 h-4 text-purple-400"></i></span>
-          <span>Customs Tax Estimator</span>
-        </a>
-
-        <!-- ACTIVE SHIPMENT FOCUS SECTION -->
-        <div class="sidebar-subhead">Active Shipment Focus</div>
-
-        <!-- 5. Active File Cockpit -->
-        <a href="#cockpit" onclick="loadJobCockpit(activeCockpitJob ? activeCockpitJob.id : 'ABM00240-26')" id="nav-cockpit" class="sidebar-nav-item">
-          <span class="sidebar-icon-wrap"><i data-lucide="sliders-horizontal" class="w-4 h-4 text-teal-400"></i></span>
-          <span id="sidebarCockpitText">File Cockpit</span>
         </a>
       </nav>
     </div>
@@ -1446,6 +1452,92 @@
       </div>
 
       <!-- ===================================================================== -->
+      <!-- MODULE 2 VIEW: OFFICE PETTY CASH (GEBI / WOCHI - TELEBIRR & CASH BOX) -->
+      <!-- ===================================================================== -->
+      <div id="view-pettycash" class="space-y-6 hidden">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-200 pb-4">
+          <div>
+            <h1 class="text-2xl font-extrabold text-slate-900 tracking-tight">Office Petty Cash (GEBI &amp; WOCHI)</h1>
+            <p class="text-xs text-slate-500 mt-1">Abmehut Telebirr &amp; Nohada Office Cash Box — separate from client operational advances</p>
+          </div>
+          <div class="flex flex-wrap items-center gap-2">
+            <button onclick="openPettyCashModal('GEBI')" class="bg-emerald-600 hover:bg-emerald-700 text-white px-4 py-2 rounded-lg text-xs font-bold flex items-center gap-1.5 shadow-sm transition">
+              <i data-lucide="arrow-down-left" class="w-3.5 h-3.5"></i>
+              <span>+ Record GEBI (Cash In)</span>
+            </button>
+            <button onclick="openPettyCashModal('WOCHI')" class="bg-[#be123c] hover:bg-rose-800 text-white px-4 py-2 rounded-lg text-xs font-bold flex items-center gap-1.5 shadow-sm transition">
+              <i data-lucide="arrow-up-right" class="w-3.5 h-3.5"></i>
+              <span>+ Record WOCHI (Expense)</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- Top 3 Summary Cards (GEBI / WOCHI / BALANCE) -->
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+          <div class="bg-sky-50 border border-sky-200 rounded-xl p-4 shadow-xs">
+            <span class="text-[11px] font-bold text-sky-800 uppercase tracking-wider">GEBI (Total Cash / Telebirr In)</span>
+            <div class="text-2xl font-black text-sky-900 mt-1" id="pcTotalGebi">0.00 ETB</div>
+            <span class="text-[10px] text-sky-700 mt-1 block">From Hayat, Semira &amp; Office Treasury</span>
+          </div>
+          <div class="bg-orange-50 border border-orange-200 rounded-xl p-4 shadow-xs">
+            <span class="text-[11px] font-bold text-orange-800 uppercase tracking-wider">WOCHI (Total Office Expenses)</span>
+            <div class="text-2xl font-black text-orange-900 mt-1" id="pcTotalWochi">0.00 ETB</div>
+            <span class="text-[10px] text-orange-700 mt-1 block">DHL, Tele Bill, Cleaner, Adama/MOJ Docs</span>
+          </div>
+          <div class="bg-emerald-50 border-2 border-emerald-300 rounded-xl p-4 shadow-xs">
+            <span class="text-[11px] font-bold text-emerald-800 uppercase tracking-wider">Remaining Petty Cash Balance</span>
+            <div class="text-2xl font-black text-emerald-900 mt-1" id="pcNetBalance">0.00 ETB</div>
+            <span class="text-[10px] text-emerald-700 mt-1 block">Available in Telebirr / Cash Box</span>
+          </div>
+        </div>
+
+        <!-- Filter Bar -->
+        <div class="bg-white border border-slate-200 rounded-xl p-4 shadow-xs flex flex-wrap items-center justify-between gap-3">
+          <div class="flex flex-wrap items-center gap-2">
+            <select id="pcAccountFilter" onchange="loadPettyCash()" class="border border-slate-300 rounded-lg px-3 py-1.5 text-xs font-semibold bg-white">
+              <option value="ALL">All Accounts (Telebirr &amp; Cash)</option>
+              <option value="Abmehut Telebirr">Abmehut Telebirr</option>
+              <option value="Nohada Petty Cash">Nohada Petty Cash</option>
+              <option value="Office Cash Box">Office Cash Box</option>
+            </select>
+            <select id="pcTypeFilter" onchange="loadPettyCash()" class="border border-slate-300 rounded-lg px-3 py-1.5 text-xs font-semibold bg-white">
+              <option value="ALL">All (GEBI &amp; WOCHI)</option>
+              <option value="GEBI">GEBI (Cash In Only)</option>
+              <option value="WOCHI">WOCHI (Expenses Only)</option>
+            </select>
+          </div>
+          <div class="flex items-center gap-2">
+            <input type="text" id="pcSearchInput" onkeyup="loadPettyCash()" placeholder="Search DHL, ABM0148, Hayat, Tele..." class="border border-slate-300 rounded-lg px-3 py-1.5 text-xs w-60 focus:outline-none focus:ring-1 focus:ring-sky-500">
+          </div>
+        </div>
+
+        <!-- Petty Cash Ledger Table -->
+        <div class="bg-white border border-slate-200 rounded-xl shadow-xs overflow-hidden">
+          <div class="overflow-x-auto">
+            <table class="custom-table text-xs">
+              <thead>
+                <tr>
+                  <th>DATE</th>
+                  <th>TYPE</th>
+                  <th>ACCOUNT</th>
+                  <th>FROM / CATEGORY</th>
+                  <th>DESCRIPTION</th>
+                  <th class="text-center">QTY</th>
+                  <th class="text-right">AMOUNT (ETB)</th>
+                  <th>LINKED JOB</th>
+                  <th>N.B / RECEIPT</th>
+                  <th class="text-center w-16">ACTION</th>
+                </tr>
+              </thead>
+              <tbody id="pettyCashTableBody">
+                <!-- Injected via JS -->
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <!-- ===================================================================== -->
       <!-- VIEW 6: CREATE NEW JOB FILE — WISE DIGITAL STYLE -->
       <!-- ===================================================================== -->
       <div id="view-newjob" class="hidden">
@@ -2589,6 +2681,107 @@
         <button onclick="closeModal('modalDjCosts')" class="px-4 py-2 text-xs font-bold text-slate-600 hover:bg-slate-100 rounded-lg">Cancel</button>
         <button onclick="submitDjCostsModal()" class="px-5 py-2 text-xs font-bold bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg shadow-xs">
           Save Djibouti Cost Sheet
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ========================================================================= -->
+  <!-- MODAL: ADD PETTY CASH ENTRY (GEBI / WOCHI) -->
+  <!-- ========================================================================= -->
+  <div id="modalPettyCash" class="modal-overlay hidden">
+    <div class="bg-white rounded-xl shadow-2xl max-w-md w-full p-6 space-y-4 max-h-[92vh] overflow-y-auto">
+      <div class="flex items-center justify-between border-b border-slate-100 pb-3">
+        <div class="flex items-center gap-2">
+          <i data-lucide="wallet" class="w-5 h-5 text-emerald-600"></i>
+          <h3 class="font-bold text-sm text-slate-900" id="pcModalTitle">Record Petty Cash Entry</h3>
+        </div>
+        <button onclick="closeModal('modalPettyCash')" class="text-slate-400 hover:text-slate-600">
+          <i data-lucide="x" class="w-4 h-4"></i>
+        </button>
+      </div>
+
+      <input type="hidden" id="pcEntryTypeInput" value="WOCHI">
+
+      <div class="space-y-3 text-xs">
+        <div class="grid grid-cols-2 gap-2">
+          <div>
+            <label class="font-bold text-slate-700 block mb-1">Date *</label>
+            <input type="date" id="pcDateInput" class="w-full border border-slate-300 rounded px-2.5 py-2">
+          </div>
+          <div>
+            <label class="font-bold text-slate-700 block mb-1">Account Source *</label>
+            <select id="pcAccountInput" class="w-full border border-slate-300 rounded px-2.5 py-2 bg-white">
+              <option value="Abmehut Telebirr">Abmehut Telebirr</option>
+              <option value="Nohada Petty Cash">Nohada Petty Cash</option>
+              <option value="Office Cash Box">Office Cash Box</option>
+            </select>
+          </div>
+        </div>
+
+        <div id="pcGebiFromRow" class="hidden">
+          <label class="font-bold text-slate-700 block mb-1">Received From (ለገቢ) *</label>
+          <input type="text" id="pcFromPersonInput" placeholder="e.g. Hayat Nasir, Semira Husen..." class="w-full border border-slate-300 rounded px-3 py-2">
+        </div>
+
+        <div id="pcWochiCategoryRow">
+          <label class="font-bold text-slate-700 block mb-1">Expense Category *</label>
+          <select id="pcCategoryInput" class="w-full border border-slate-300 rounded px-2.5 py-2 bg-white">
+            <option value="DHL / Courier">DHL / Courier</option>
+            <option value="Document Transport">Document Sent (Adama / MOJ / Kality)</option>
+            <option value="Tele / Internet Bill">Tele / Internet Bill</option>
+            <option value="Cleaner / Staff Salary">Cleaner / Office Salary</option>
+            <option value="Office Supplies">Office Supplies (Frame, Bag, etc.)</option>
+            <option value="Refreshments">Refreshments (Coffee, Water, Tea)</option>
+            <option value="Other">Other Office Expense</option>
+          </select>
+        </div>
+
+        <div>
+          <label class="font-bold text-slate-700 block mb-1">Description *</label>
+          <input type="text" id="pcDescriptionInput" placeholder="e.g. DHL For ABM0148, Document sent to Adama..." class="w-full border border-slate-300 rounded px-3 py-2">
+        </div>
+
+        <div class="grid grid-cols-3 gap-2">
+          <div>
+            <label class="font-bold text-slate-700 block mb-1">Qty</label>
+            <input type="number" id="pcQtyInput" value="1" class="w-full border border-slate-300 rounded px-2.5 py-2">
+          </div>
+          <div class="col-span-2">
+            <label class="font-bold text-slate-700 block mb-1">Amount (ETB) *</label>
+            <input type="number" step="0.01" id="pcAmountInput" placeholder="e.g. 2971" class="w-full border border-slate-300 rounded px-3 py-2 font-bold text-slate-900">
+          </div>
+        </div>
+
+        <div class="grid grid-cols-2 gap-2">
+          <div>
+            <label class="font-bold text-slate-700 block mb-1">Linked Job Ref (Optional)</label>
+            <input type="text" id="pcLinkedJobInput" placeholder="e.g. ABM0148" class="w-full border border-slate-300 rounded px-2.5 py-2 font-mono">
+          </div>
+          <div>
+            <label class="font-bold text-slate-700 block mb-1">N.B / Change / Note</label>
+            <input type="text" id="pcNbInput" placeholder="e.g. change 40 birr, motor licence..." class="w-full border border-slate-300 rounded px-2.5 py-2">
+          </div>
+        </div>
+
+        <div class="bg-slate-50 border border-dashed border-slate-300 rounded-lg p-2.5">
+          <label class="font-bold text-slate-700 block mb-1 flex items-center gap-1.5">
+            <i data-lucide="image" class="w-3.5 h-3.5 text-sky-600"></i>
+            <span>Attach Receipt / Telebirr / Motor Photo (Optional)</span>
+          </label>
+          <input type="file" id="pettyAttachmentInput" accept="image/*" onchange="handleAttachmentSelect(event, 'petty')" class="w-full text-[11px] text-slate-600 file:mr-2 file:py-1 file:px-2.5 file:rounded file:border-0 file:text-[11px] file:font-bold file:bg-sky-50 file:text-sky-700 hover:file:bg-sky-100">
+          <div id="pettyAttachmentPreview" class="hidden mt-2 flex items-center gap-2">
+            <img id="pettyAttachmentThumb" src="" alt="Preview" class="w-12 h-12 object-cover rounded border border-slate-300">
+            <span id="pettyAttachmentName" class="text-[11px] text-emerald-700 font-semibold truncate flex-1"></span>
+            <button type="button" onclick="clearAttachment('petty')" class="text-[11px] text-rose-600 font-bold hover:underline">Remove</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="flex items-center justify-end gap-2 pt-2 border-t border-slate-100">
+        <button onclick="closeModal('modalPettyCash')" class="px-4 py-2 text-xs font-bold text-slate-600 hover:bg-slate-100 rounded-lg">Cancel</button>
+        <button onclick="submitPettyCashEntry()" class="px-5 py-2 text-xs font-bold bg-[#0284c7] hover:bg-[#0369a1] text-white rounded-lg shadow-xs">
+          Save Entry
         </button>
       </div>
     </div>

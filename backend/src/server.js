@@ -34,6 +34,21 @@ async function initPostgres() {
         data JSONB NOT NULL,
         updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
       );
+      CREATE TABLE IF NOT EXISTS petty_cash (
+        id VARCHAR(100) PRIMARY KEY,
+        date DATE,
+        entry_type VARCHAR(20) NOT NULL,
+        account_source VARCHAR(100) DEFAULT 'Abmehut Telebirr',
+        from_person VARCHAR(255),
+        category VARCHAR(100),
+        description TEXT,
+        qty NUMERIC(10,2) DEFAULT 1,
+        amount NUMERIC(15,2) NOT NULL,
+        linked_job_ref VARCHAR(100),
+        nb_note TEXT,
+        attachment JSONB,
+        created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+      );
       CREATE TABLE IF NOT EXISTS job_containers (
         id VARCHAR(100) PRIMARY KEY,
         job_id VARCHAR(100),
@@ -1218,6 +1233,153 @@ app.post('/api/tax/estimate', (req, res) => {
       grandTotalTaxEtb: Number(grandTotalTaxEtb.toFixed(2))
     }
   });
+});
+
+// =============================================================================
+// MODULE 2: FINANCE, OFFICE PETTY CASH (GEBI / WOCHI) & TREASURY APIs
+// =============================================================================
+
+// 9. Finance Overview KPIs
+app.get('/api/finance/overview', (req, res) => {
+  const db = readDB();
+  const pettyList = Array.isArray(db.pettyCash) ? db.pettyCash : [];
+
+  let totalGebi = 0;
+  let totalWochi = 0;
+  pettyList.forEach(p => {
+    const amt = Number(p.amount) || 0;
+    if (p.entryType === 'GEBI') totalGebi += amt;
+    else totalWochi += amt;
+  });
+
+  let totalOperatingCash = 0;
+  let totalJobExpenses = 0;
+  let totalCpoHeld = 0;
+  let cpoHeldCount = 0;
+  let totalClientReceivables = 0;
+  let totalClientPayables = 0;
+
+  (db.jobs || []).forEach(job => {
+    const opCash = (job.deposits || []).filter(d => d.category === 'OPERATIONAL_CASH').reduce((s, d) => s + (Number(d.amount) || 0), 0);
+    const expSum = (job.expenses || []).reduce((s, e) => s + (Number(e.amount) || 0), 0);
+    (job.deposits || []).forEach(d => {
+      if (d.category === 'GUARANTEE_CPO' && d.status === 'HELD') {
+        totalCpoHeld += Number(d.amount) || 0;
+        cpoHeldCount++;
+      }
+    });
+    totalOperatingCash += opCash;
+    totalJobExpenses += expSum;
+    const net = opCash - expSum;
+    if (net < 0) totalClientReceivables += Math.abs(net);
+    else if (net > 0) totalClientPayables += net;
+  });
+
+  res.json({
+    totalGebi,
+    totalWochi,
+    pettyCashBalance: totalGebi - totalWochi,
+    pettyEntriesCount: pettyList.length,
+    totalOperatingCash,
+    totalJobExpenses,
+    totalCpoHeld,
+    cpoHeldCount,
+    totalClientReceivables,
+    totalClientPayables
+  });
+});
+
+// 10. Get Office Petty Cash Entries (GEBI / WOCHI)
+app.get('/api/finance/petty-cash', (req, res) => {
+  const db = readDB();
+  const { account, type, search } = req.query;
+  let entries = Array.isArray(db.pettyCash) ? [...db.pettyCash] : [];
+
+  let totalGebi = 0;
+  let totalWochi = 0;
+  entries.forEach(p => {
+    const amt = Number(p.amount) || 0;
+    if (p.entryType === 'GEBI') totalGebi += amt;
+    else totalWochi += amt;
+  });
+
+  if (account && account !== 'ALL') {
+    entries = entries.filter(e => (e.accountSource || '').toLowerCase() === account.toLowerCase());
+  }
+  if (type && type !== 'ALL') {
+    entries = entries.filter(e => (e.entryType || '').toUpperCase() === type.toUpperCase());
+  }
+  if (search) {
+    const q = search.toLowerCase();
+    entries = entries.filter(e =>
+      (e.description || '').toLowerCase().includes(q) ||
+      (e.fromPerson || '').toLowerCase().includes(q) ||
+      (e.linkedJobRef || '').toLowerCase().includes(q) ||
+      (e.nbNote || '').toLowerCase().includes(q) ||
+      (e.category || '').toLowerCase().includes(q)
+    );
+  }
+
+  entries.sort((a, b) => new Date(b.date || b.createdAt || 0) - new Date(a.date || a.createdAt || 0));
+
+  res.json({
+    summary: {
+      totalGebi,
+      totalWochi,
+      balance: totalGebi - totalWochi
+    },
+    entries
+  });
+});
+
+// 11. Add Petty Cash Entry (GEBI or WOCHI)
+app.post('/api/finance/petty-cash', (req, res) => {
+  const db = readDB();
+  if (!Array.isArray(db.pettyCash)) db.pettyCash = [];
+
+  const {
+    date, entryType, accountSource, fromPerson, category,
+    description, qty, amount, linkedJobRef, nbNote, attachment
+  } = req.body;
+
+  if (!amount || Number(amount) <= 0) {
+    return res.status(400).json({ error: 'Valid amount is required.' });
+  }
+  const typeNormalized = (entryType || 'WOCHI').toUpperCase() === 'GEBI' ? 'GEBI' : 'WOCHI';
+
+  const newEntry = {
+    id: `pc-${Date.now()}`,
+    date: date || new Date().toISOString().split('T')[0],
+    entryType: typeNormalized,
+    accountSource: accountSource || 'Abmehut Telebirr',
+    fromPerson: fromPerson || '',
+    category: category || (typeNormalized === 'GEBI' ? 'Cash In (GEBI)' : 'Office Expense'),
+    description: description || (typeNormalized === 'GEBI' ? `Cash received from ${fromPerson || 'Office'}` : 'Petty cash expense'),
+    qty: Number(qty) || 1,
+    amount: Number(amount),
+    linkedJobRef: linkedJobRef || '',
+    nbNote: nbNote || '',
+    attachment: attachment || null,
+    createdAt: new Date().toISOString()
+  };
+
+  db.pettyCash.unshift(newEntry);
+  writeDB(db);
+
+  res.status(201).json({ success: true, entry: newEntry });
+});
+
+// 12. Delete Petty Cash Entry
+app.delete('/api/finance/petty-cash/:id', (req, res) => {
+  const db = readDB();
+  if (!Array.isArray(db.pettyCash)) db.pettyCash = [];
+  const before = db.pettyCash.length;
+  db.pettyCash = db.pettyCash.filter(e => e.id !== req.params.id);
+  if (db.pettyCash.length === before) {
+    return res.status(404).json({ error: 'Petty cash entry not found' });
+  }
+  writeDB(db);
+  res.json({ success: true });
 });
 
 // Serve frontend static assets from ../frontend

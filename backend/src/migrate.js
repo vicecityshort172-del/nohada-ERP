@@ -207,6 +207,23 @@ async function runMigration() {
         updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
       );
 
+      -- Module 2: Office Petty Cash Table (GEBI / WOCHI - Telebirr & Cash Box)
+      CREATE TABLE IF NOT EXISTS petty_cash (
+        id VARCHAR(100) PRIMARY KEY,
+        date DATE,
+        entry_type VARCHAR(20) NOT NULL,
+        account_source VARCHAR(100) DEFAULT 'Abmehut Telebirr',
+        from_person VARCHAR(255),
+        category VARCHAR(100),
+        description TEXT,
+        qty NUMERIC(10,2) DEFAULT 1,
+        amount NUMERIC(15,2) NOT NULL,
+        linked_job_ref VARCHAR(100),
+        nb_note TEXT,
+        attachment JSONB,
+        created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+      );
+
       -- Safe schema evolution for existing tables
       ALTER TABLE erp_stats ADD COLUMN IF NOT EXISTS transit_naz INT DEFAULT 0;
       ALTER TABLE jobs ADD COLUMN IF NOT EXISTS office_code VARCHAR(30);
