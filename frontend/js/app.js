@@ -1717,8 +1717,6 @@ function switchView(viewName) {
     loadTransportDispatches();
   } else if (viewName === 'newtransport') {
     breadcrumb.textContent = 'Module 3: New Truck Dispatch';
-    const trNav = document.getElementById('nav-transport');
-    if (trNav) trNav.classList.add('active');
     resetNewTransportForm();
   } else if (viewName === 'tax') {
     breadcrumb.textContent = 'Customs Duty & Tax Estimator (TAX.xlsx)';
