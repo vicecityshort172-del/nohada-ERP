@@ -1679,7 +1679,7 @@ function switchView(viewName) {
   }
 
   // Hide all views
-  const views = ['dashboard', 'jobs', 'dj', 'pettycash', 'cpo', 'clients', 'transport', 'tax', 'cockpit', 'newjob'];
+  const views = ['dashboard', 'jobs', 'dj', 'pettycash', 'cpo', 'clients', 'transport', 'newtransport', 'tax', 'cockpit', 'newjob'];
   views.forEach(v => {
     const el = document.getElementById(`view-${v}`);
     if (el) el.classList.add('hidden');
@@ -1715,6 +1715,11 @@ function switchView(viewName) {
   } else if (viewName === 'transport') {
     breadcrumb.textContent = 'Module 3: Inland Transport & Fleet';
     loadTransportDispatches();
+  } else if (viewName === 'newtransport') {
+    breadcrumb.textContent = 'Module 3: New Truck Dispatch';
+    const trNav = document.getElementById('nav-transport');
+    if (trNav) trNav.classList.add('active');
+    resetNewTransportForm();
   } else if (viewName === 'tax') {
     breadcrumb.textContent = 'Customs Duty & Tax Estimator (TAX.xlsx)';
   } else if (viewName === 'cockpit') {
@@ -1844,7 +1849,7 @@ function renderTransportTable(dispatches) {
   refreshIcons();
 }
 
-function openTransportModal() {
+function resetNewTransportForm() {
   const fields = ['trFileRefInput', 'trContainerInput', 'trWaybillInput', 'trTruckPlateInput', 'trDriverNameInput', 'trDriverPhoneInput', 'trTotalFreightInput', 'trAdvancePaidInput', 'trPaidByInput', 'trRemarksInput'];
   fields.forEach(id => {
     const el = document.getElementById(id);
@@ -1857,8 +1862,6 @@ function openTransportModal() {
   const syncEl = document.getElementById('trSyncJobExpenseInput');
   if (syncEl) syncEl.checked = false;
   clearAttachment('transport');
-  document.getElementById('modalTransportDispatch').classList.remove('hidden');
-  refreshIcons();
 }
 
 async function submitTransportDispatch() {
@@ -1896,9 +1899,8 @@ async function submitTransportDispatch() {
     const data = await res.json();
     if (!res.ok) throw new Error(data.error || 'Failed to save truck dispatch');
 
-    closeModal('modalTransportDispatch');
     clearAttachment('transport');
-    await loadTransportDispatches();
+    switchView('transport');
   } catch (err) {
     console.error(err);
     alert(err.message || 'Error saving dispatch');
