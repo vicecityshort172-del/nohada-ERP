@@ -124,24 +124,31 @@ async function loadDashboardData() {
     const statsRes = await fetch('/api/stats');
     if (statsRes.ok) {
       const stats = await statsRes.json();
-      document.getElementById('kpiActiveFiles').textContent = stats.activeJobFiles || 7;
-      document.getElementById('kpiActiveSub').textContent = stats.activeCount || 5;
-      document.getElementById('kpiClearedSub').textContent = stats.clearedCount || 2;
-      
-      const cpoMillions = ((stats.totalCpoGuarantees || 3450000) / 1000000).toFixed(2);
-      document.getElementById('kpiCpoTotal').innerHTML = `${cpoMillions}M <span class="text-xs font-bold">ETB</span>`;
-      document.getElementById('kpiCpoHeld').textContent = stats.cpoHeldCount || 5;
-      document.getElementById('kpiCpoReturned').textContent = stats.cpoReturnedCount || 2;
+      document.getElementById('kpiActiveFiles').textContent = stats.activeJobFiles || 0;
+      document.getElementById('kpiActiveSub').textContent = stats.activeCount || 0;
+      document.getElementById('kpiClearedSub').textContent = stats.clearedCount || 0;
+
+      const cpoVal = Number(stats.totalCpoGuarantees || 0);
+      const cpoDisplay = cpoVal >= 1000000
+        ? `${(cpoVal / 1000000).toFixed(2)}M <span class="text-xs font-bold">ETB</span>`
+        : `${cpoVal.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} <span class="text-xs font-bold">ETB</span>`;
+      document.getElementById('kpiCpoTotal').innerHTML = cpoDisplay;
+      document.getElementById('kpiCpoHeld').textContent = stats.cpoHeldCount || 0;
+      document.getElementById('kpiCpoReturned').textContent = stats.cpoReturnedCount || 0;
 
       if (document.getElementById('cpoHeldCardCount')) {
-        document.getElementById('cpoHeldCardCount').textContent = `${stats.cpoHeldCount || 5} Held Guarantees`;
+        document.getElementById('cpoHeldCardCount').textContent = `${stats.cpoHeldCount || 0} Held Guarantees`;
       }
       if (document.getElementById('cpoReturnedCardCount')) {
-        document.getElementById('cpoReturnedCardCount').textContent = `${stats.cpoReturnedCount || 2} Returned`;
+        document.getElementById('cpoReturnedCardCount').textContent = `${stats.cpoReturnedCount || 0} Returned`;
       }
 
-      document.getElementById('kpiTransitTotal').textContent = stats.containersInTransit || 18;
-      document.getElementById('kpiTotalDisbursed').textContent = `ETB ${Number(stats.totalDisbursed || 801000).toLocaleString()}`;
+      document.getElementById('kpiTransitTotal').textContent = stats.containersInTransit || 0;
+      const bdEl = document.getElementById('kpiTransitBreakdown');
+      if (bdEl) {
+        bdEl.innerHTML = `<span class="text-slate-700 font-bold">${stats.transitMojo || 0} Mojo</span> • <span>${stats.transitNaz || 0} NAZ</span> • <span>${stats.transitKality || 0} Kality</span> • <span>${stats.transitDjibouti || 0} Djibouti</span>`;
+      }
+      document.getElementById('kpiTotalDisbursed').textContent = `ETB ${Number(stats.totalDisbursed || 0).toLocaleString()}`;
 
       const pcBalEl = document.getElementById('kpiPettyCashBalance');
       if (pcBalEl) {
@@ -152,6 +159,34 @@ async function loadDashboardData() {
       const trDueEl = document.getElementById('kpiTransportDue');
       if (trDueEl) {
         trDueEl.textContent = `${Number(stats.transportBalanceDueEtb || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} ETB`;
+      }
+    }
+
+    // Fetch real-time Till Date / Demurrage Alerts (no fake data)
+    const alertsRes = await fetch('/api/alerts');
+    const alertsContainer = document.getElementById('dashboardAlertsContainer');
+    if (alertsRes.ok && alertsContainer) {
+      const alerts = await alertsRes.json();
+      if (!Array.isArray(alerts) || alerts.length === 0) {
+        alertsContainer.innerHTML = '';
+      } else {
+        alertsContainer.innerHTML = alerts.slice(0, 3).map(a => `
+          <div class="bg-amber-50/90 border ${a.status === 'CRITICAL' ? 'border-rose-300 bg-rose-50/90 text-rose-900' : 'border-amber-200 text-amber-900'} rounded-xl p-3.5 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 shadow-xs">
+            <div class="flex items-center gap-3">
+              <div class="w-8 h-8 rounded-lg ${a.status === 'CRITICAL' ? 'bg-rose-200/60 text-rose-800' : 'bg-amber-200/60 text-amber-900'} flex items-center justify-center flex-shrink-0">
+                <i data-lucide="alert-triangle" class="w-4 h-4"></i>
+              </div>
+              <div class="text-xs">
+                <span class="font-bold uppercase tracking-wider">${a.status === 'CRITICAL' ? 'Urgent Demurrage Alert:' : 'Demurrage Alert:'}</span>
+                <span class="ml-1"><strong>${a.fileRef}</strong> (${a.consignee}) ${a.container ? `· Container <strong>${a.container}</strong>` : ''} — ${a.message}</span>
+              </div>
+            </div>
+            <button onclick="loadJobCockpit('${a.jobId}')" class="bg-slate-900 hover:bg-black text-white text-xs font-semibold px-3.5 py-1.5 rounded-lg whitespace-nowrap shadow-xs transition cursor-pointer">
+              Review File
+            </button>
+          </div>
+        `).join('');
+        refreshIcons();
       }
     }
 
@@ -404,28 +439,73 @@ async function loadJobCockpit(jobId = 'ABM00240-26') {
       cockpitLabel.textContent = `Cockpit (${job.fileRefNumber})`;
     }
 
-    // Populate Blue Jacket header
-    document.getElementById('cockpitFileRefBadge').textContent = job.fileRefNumber;
-    document.getElementById('cockpitRefNumber').textContent = job.fileRefNumber;
-    document.getElementById('cockpitStatusBadge').textContent = job.status.toUpperCase();
-    document.getElementById('cockpitConsigneeName').textContent = job.consignee?.name || 'BILAL SADIK YASIN';
-    document.getElementById('cockpitTin').textContent = job.consignee?.tin || '0107735519';
-    document.getElementById('cockpitPhone').textContent = job.consignee?.phone || '0951448385';
-    document.getElementById('cockpitStaff').textContent = job.assignedStaff || 'Imran (0911525317)';
-    document.getElementById('cockpitPort').textContent = `${job.operationPort} (Mojo Dry Port)`;
-    document.getElementById('cockpitBlNumber').textContent = job.blNumber;
-    document.getElementById('cockpitContainer').textContent = `${job.containerNumber} (${job.containerType || "20GP"})`;
-    document.getElementById('cockpitCustomsTax').textContent = `${(job.declaration?.taxBreakdown?.totalTaxPaid || 268010.72).toLocaleString()} ETB`;
-    document.getElementById('cockpitDecNo').textContent = job.declaration?.decNumber || '4-25530/2026';
+    // Populate Blue Jacket header (Real data only — no fake defaults)
+    document.getElementById('cockpitFileRefBadge').textContent = job.fileRefNumber || '—';
+    document.getElementById('cockpitRefNumber').textContent = job.fileRefNumber || '—';
+    document.getElementById('cockpitStatusBadge').textContent = (job.status || 'In Transit').toUpperCase();
+    document.getElementById('cockpitConsigneeName').textContent = job.consignee?.name || job.customerName || '—';
+    document.getElementById('cockpitTin').textContent = job.consignee?.tin || '—';
+    document.getElementById('cockpitPhone').textContent = job.consignee?.phone || '—';
+    document.getElementById('cockpitStaff').textContent = job.assignedStaff || '—';
+    document.getElementById('cockpitPort').textContent = job.operationPort || 'MOJ';
+    document.getElementById('cockpitBlNumber').textContent = job.blNumber || '—';
+    document.getElementById('cockpitContainer').textContent = job.containerNumber ? `${job.containerNumber} (${job.containerType || '20GP'})` : '—';
+    const taxPaid = Number(job.declaration?.taxBreakdown?.totalTaxPaid || job.declaration?.customsTaxTotal || 0);
+    document.getElementById('cockpitCustomsTax').textContent = `${taxPaid.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} ETB`;
+    document.getElementById('cockpitDecNo').textContent = job.declaration?.decNumber || 'Pending';
 
-    // Populate Financial Summary cards
+    // Dynamic Demurrage Free Days / Till Date
+    const freeDaysEl = document.getElementById('cockpitFreeDaysText');
+    if (freeDaysEl) {
+      if (job.tillDate) {
+        const diff = Math.ceil((new Date(job.tillDate) - new Date().setHours(0,0,0,0)) / 86400000);
+        freeDaysEl.textContent = diff < 0 ? `Overdue (${Math.abs(diff)}d)` : `${diff} Days Left (${job.tillDate})`;
+      } else if (job.freeDaysRemaining !== undefined && job.freeDaysRemaining !== null) {
+        freeDaysEl.textContent = `${job.freeDaysRemaining} Days`;
+      } else {
+        freeDaysEl.textContent = '—';
+      }
+    }
+
+    // Dynamic Empty Box Guarantee status
+    const emptyBoxEl = document.getElementById('cockpitEmptyBoxStatus');
+    if (emptyBoxEl) {
+      const cpos = (job.deposits || []).filter(d => d.category === 'GUARANTEE_CPO');
+      if (cpos.some(d => d.status === 'RETURNED')) {
+        emptyBoxEl.textContent = 'CPO Returned';
+      } else if (cpos.length > 0 || job.declaration?.emptyGuaranteeApproved) {
+        emptyBoxEl.textContent = 'Approved / Held';
+      } else {
+        emptyBoxEl.textContent = 'Pending';
+      }
+    }
+
+    // Populate Financial Summary cards (0.00 ETB when empty — never sample numbers!)
     const summary = job.financialSummary || {};
-    document.getElementById('sumOperatingDeposit').textContent = `${Number(summary.totalOperatingCash || 200000).toLocaleString()}.00 ETB`;
-    document.getElementById('sumTotalExpenses').textContent = `${Number(summary.totalExpenses || 203000).toLocaleString()}.00 ETB`;
-    
-    const netBal = Number(summary.netBalance || -3000);
-    document.getElementById('sumNetBalance').textContent = `${netBal < 0 ? '' : '+'}${netBal.toLocaleString()}.00 ETB`;
-    document.getElementById('cockpitBalanceStatus').textContent = netBal < 0 ? 'CLIENT OWES NOHADA' : netBal > 0 ? 'REFUND DUE' : 'SETTLED';
+    const opCash = Number(summary.totalOperatingCash ?? 0);
+    const totalExp = Number(summary.totalBilled ?? summary.totalExpenses ?? 0);
+    const netBal = Number(summary.netBalance ?? (opCash - totalExp));
+
+    document.getElementById('sumOperatingDeposit').textContent = `${opCash.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} ETB`;
+    document.getElementById('sumTotalExpenses').textContent = `${totalExp.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} ETB`;
+    document.getElementById('sumNetBalance').textContent = `${netBal > 0 ? '+' : ''}${netBal.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} ETB`;
+
+    const balStatusEl = document.getElementById('cockpitBalanceStatus');
+    const balCardEl = document.getElementById('cockpitNetBalanceCard');
+    const balHintEl = document.getElementById('cockpitBalanceHint');
+    if (netBal < 0) {
+      if (balStatusEl) { balStatusEl.textContent = 'CLIENT OWES NOHADA'; balStatusEl.className = 'badge-pill badge-due text-[10px]'; }
+      if (balCardEl) balCardEl.className = 'bg-white border-2 border-red-300 rounded-xl p-4 shadow-xs bg-red-50/40';
+      if (balHintEl) balHintEl.textContent = `Client must settle ${Math.abs(netBal).toLocaleString()} ETB to close file`;
+    } else if (netBal > 0) {
+      if (balStatusEl) { balStatusEl.textContent = 'REFUNDABLE TO CLIENT'; balStatusEl.className = 'badge-pill badge-credit text-[10px]'; }
+      if (balCardEl) balCardEl.className = 'bg-white border-2 border-sky-300 rounded-xl p-4 shadow-xs bg-sky-50/40';
+      if (balHintEl) balHintEl.textContent = `Client has ${netBal.toLocaleString()} ETB credit balance`;
+    } else {
+      if (balStatusEl) { balStatusEl.textContent = 'SETTLED'; balStatusEl.className = 'badge-pill badge-paid text-[10px]'; }
+      if (balCardEl) balCardEl.className = 'bg-white border border-slate-200 rounded-xl p-4 shadow-xs';
+      if (balHintEl) balHintEl.textContent = 'All balances reconciled';
+    }
 
     // Populate Deposits & CPO Guarantees sub-table
     renderCockpitDeposits(job.deposits || []);
@@ -602,11 +682,19 @@ async function addContainerToActiveJob() {
 async function toggleContainerEmptyReturn(ctrId) {
   if (!activeCockpitJob) return;
   const today = new Date().toISOString().split('T')[0];
+  const returnDate = prompt(`Confirm Empty Container Return for "${ctrId}"?\n\nEnter Return Date (YYYY-MM-DD):`, today);
+  if (returnDate === null) return;
+  const interchangeNote = prompt('Optional Interchange Receipt # / Return Note (or leave blank):', '') || '';
+
   try {
     const res = await fetch(`/api/jobs/${activeCockpitJob.id}/containers/${encodeURIComponent(ctrId)}`, {
       method: 'PUT',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ emptyReturned: true, returnDate: today })
+      body: JSON.stringify({
+        emptyReturned: true,
+        returnDate: returnDate.trim() || today,
+        interchangeReceipt: interchangeNote.trim() || null
+      })
     });
     if (res.ok) {
       await loadJobCockpit(activeCockpitJob.id);
@@ -780,37 +868,77 @@ function renderCockpitDocuments(docs) {
 
   docs.forEach((doc) => {
     const isVerified = doc.status === 'verified';
+    const hasFile = Boolean(doc.attachment?.dataUrl);
     const card = document.createElement('div');
-    card.className = `p-3 rounded-lg border flex items-center justify-between ${
+    card.className = `p-3 rounded-lg border flex flex-col sm:flex-row sm:items-center justify-between gap-2 ${
       isVerified ? 'bg-emerald-50/50 border-emerald-200' : 'bg-red-50/50 border-red-200'
     }`;
 
+    const viewBtn = hasFile
+      ? `<button onclick="openViewAttachmentModal('vault', '${doc.code}')" class="px-2 py-1 rounded bg-sky-50 text-sky-700 hover:bg-sky-100 border border-sky-200 text-[10px] font-bold inline-flex items-center gap-1 cursor-pointer"><i data-lucide="eye" class="w-3 h-3"></i> View</button>`
+      : '';
+
+    const uploadBtn = `
+      <label class="px-2 py-1 rounded bg-white text-slate-700 hover:bg-slate-100 border border-slate-300 text-[10px] font-bold inline-flex items-center gap-1 cursor-pointer">
+        <i data-lucide="paperclip" class="w-3 h-3"></i>
+        <span>${hasFile ? 'Replace' : 'Attach'}</span>
+        <input type="file" accept="image/*" onchange="uploadVaultDocument('${doc.code}', event)" class="hidden">
+      </label>
+    `;
+
     card.innerHTML = `
       <div class="flex items-center gap-3">
-        <div class="w-7 h-7 rounded flex items-center justify-center font-black text-xs ${
+        <div class="w-7 h-7 rounded flex items-center justify-center font-black text-xs flex-shrink-0 ${
           isVerified ? 'bg-emerald-600 text-white' : 'bg-red-500 text-white'
         }">
           ${doc.code}
         </div>
         <div>
           <div class="font-bold text-xs text-slate-900">${doc.name}</div>
-          <div class="text-[10px] text-slate-500">${doc.ref || 'Pending Verification'}</div>
+          <div class="text-[10px] text-slate-500">${doc.ref || 'Pending Verification'} ${hasFile ? '· 📎 File Attached' : ''}</div>
         </div>
       </div>
-      <div class="text-right flex items-center gap-2">
+      <div class="text-right flex flex-wrap items-center gap-1.5">
+        ${viewBtn}
+        ${uploadBtn}
         ${
           isVerified
-            ? `<span class="text-emerald-700 font-bold text-xs flex items-center gap-1"><i data-lucide="check" class="w-3.5 h-3.5"></i> Verified</span>
-               <button onclick="toggleDocumentStatus('${doc.code}')" class="text-[10px] text-slate-400 hover:text-slate-600 underline ml-2">Uncheck</button>`
-            : `<button onclick="toggleDocumentStatus('${doc.code}')" class="bg-red-600 hover:bg-red-700 text-white font-bold text-xs px-2.5 py-1 rounded shadow-xs flex items-center gap-1">
-                 <i data-lucide="upload" class="w-3 h-3"></i>
-                 <span>Verify / Upload</span>
+            ? `<span class="text-emerald-700 font-bold text-xs flex items-center gap-1 ml-1"><i data-lucide="check" class="w-3.5 h-3.5"></i> Verified</span>
+               <button onclick="toggleDocumentStatus('${doc.code}')" class="text-[10px] text-slate-400 hover:text-slate-600 underline ml-1 cursor-pointer">Uncheck</button>`
+            : `<button onclick="toggleDocumentStatus('${doc.code}')" class="bg-red-600 hover:bg-red-700 text-white font-bold text-[11px] px-2.5 py-1 rounded shadow-xs flex items-center gap-1 cursor-pointer">
+                 <i data-lucide="check-circle" class="w-3 h-3"></i>
+                 <span>Verify</span>
                </button>`
         }
       </div>
     `;
     container.appendChild(card);
   });
+}
+
+async function uploadVaultDocument(docCode, event) {
+  if (!activeCockpitJob) return;
+  const file = event.target.files?.[0];
+  if (!file) return;
+  try {
+    const dataUrl = await compressImageFile(file);
+    const res = await fetch(`/api/jobs/${activeCockpitJob.id}/document`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        docCode,
+        status: 'verified',
+        attachment: { name: file.name, dataUrl }
+      })
+    });
+    if (res.ok) {
+      await loadJobCockpit(activeCockpitJob.id);
+      switchCockpitTab('documents');
+    }
+  } catch (err) {
+    console.error('Error uploading vault document:', err);
+    alert('Could not upload document image.');
+  }
 }
 
 // -----------------------------------------------------------------------------
@@ -874,6 +1002,14 @@ function renderCockpitStepper(job) {
 
 async function setCockpitStage(stageNum) {
   if (!activeCockpitJob) return;
+  const currentStep = Number(activeCockpitJob.statusStep) || 2;
+  const targetCfg = STAGES_CONFIG[stageNum - 1];
+  const currentCfg = STAGES_CONFIG[currentStep - 1];
+  if (stageNum === currentStep) return;
+
+  const ok = confirm(`Move shipment progress from "${currentCfg ? currentCfg.title : 'Stage ' + currentStep}" to "${targetCfg ? targetCfg.title : 'Stage ' + stageNum}"?`);
+  if (!ok) return;
+
   try {
     const res = await fetch(`/api/jobs/${activeCockpitJob.id}/stage`, {
       method: 'PUT',
@@ -1126,7 +1262,7 @@ async function confirmReturnCpo() {
 // -----------------------------------------------------------------------------
 // 5. ADD DISBURSED EXPENSE & PAYMENT SCREENSHOT ATTACHMENTS
 // -----------------------------------------------------------------------------
-const pendingAttachments = { expense: null, deposit: null, petty: null, transport: null };
+const pendingAttachments = { expense: null, deposit: null, petty: null, transport: null, newjobDeposit: null };
 
 function compressImageFile(file, maxWidth = 1200, quality = 0.75) {
   return new Promise((resolve, reject) => {
@@ -1184,6 +1320,9 @@ function openViewAttachmentModal(kind, itemId) {
     item = (cachedPettyCashEntries || []).find(x => x.id === itemId);
   } else if (kind === 'transport') {
     item = (cachedTransportDispatches || []).find(x => x.id === itemId);
+  } else if (kind === 'vault') {
+    if (!activeCockpitJob) return;
+    item = (activeCockpitJob.documents || []).find(x => x.code === itemId);
   } else {
     if (!activeCockpitJob) return;
     const list = kind === 'deposit' ? (activeCockpitJob.deposits || []) : (activeCockpitJob.expenses || []);
@@ -1201,7 +1340,11 @@ function openViewAttachmentModal(kind, itemId) {
       ? `Deposit / CPO Receipt — ${item.bank}`
       : kind === 'petty'
         ? `Petty Cash (${item.entryType}) — ${item.accountSource}`
-        : `Expense Receipt — ${item.category}`;
+        : kind === 'vault'
+          ? `eCMS Document (${item.code}) — ${item.name}`
+          : kind === 'transport'
+            ? `Transport Waybill / Doc — ${item.truckPlate || item.waybillNo}`
+            : `Expense Receipt — ${item.category}`;
   }
   if (metaEl) metaEl.textContent = `${item.date || ''} • ${Number(item.amount || 0).toLocaleString()} ETB • ${item.description || item.purpose || ''}`;
   if (imgEl) imgEl.src = item.attachment.dataUrl;
@@ -1266,6 +1409,10 @@ async function submitNewExpense() {
 
   if (!description || !amount || Number(amount) <= 0) {
     alert('Please provide a valid description and ETB amount.');
+    return;
+  }
+  if (!pendingAttachments.expense) {
+    alert('⚠️ Payment Screenshot / Receipt is REQUIRED!\n\nPlease attach the bank or WhatsApp payment screenshot before recording this expense.');
     return;
   }
 
@@ -1335,6 +1482,10 @@ async function submitNewDeposit() {
 
   if (!amount || Number(amount) <= 0) {
     alert('Please provide a valid deposit amount.');
+    return;
+  }
+  if (!pendingAttachments.deposit) {
+    alert('⚠️ CPO / Bank Payment Screenshot is REQUIRED!\n\nPlease attach the bank or WhatsApp receipt screenshot before registering this deposit.');
     return;
   }
 
@@ -1734,6 +1885,16 @@ function openPrintStatementForJob(jobId) {
 // -----------------------------------------------------------------------------
 // 9. RESPONSIVE MOBILE SIDEBAR & VIEW SWITCHING
 // -----------------------------------------------------------------------------
+function toggleSidebar() {
+  if (window.innerWidth >= 1024) {
+    document.body.classList.toggle('sidebar-desktop-collapsed');
+  } else {
+    const sidebar = document.getElementById('appSidebar');
+    const isClosed = sidebar ? sidebar.classList.contains('-translate-x-full') : true;
+    toggleMobileSidebar(isClosed);
+  }
+}
+
 function toggleMobileSidebar(open) {
   const sidebar = document.getElementById('appSidebar');
   const backdrop = document.getElementById('mobileSidebarBackdrop');
@@ -3457,6 +3618,11 @@ async function submitNewJobFile() {
 
 async function toggleDocumentStatus(docCode) {
   if (!activeCockpitJob) return;
+  const doc = (activeCockpitJob.documents || []).find(d => d.code === docCode);
+  if (doc && doc.status !== 'verified' && !doc.attachment?.dataUrl) {
+    const ok = confirm(`No document image/file is attached for "${doc.name}".\n\nVerify anyway without uploading a file?`);
+    if (!ok) return;
+  }
 
   try {
     const res = await fetch(`/api/jobs/${activeCockpitJob.id}/document`, {
@@ -3467,6 +3633,7 @@ async function toggleDocumentStatus(docCode) {
 
     if (res.ok) {
       await loadJobCockpit(activeCockpitJob.id);
+      switchCockpitTab('documents');
     }
   } catch (err) {
     console.error('Error toggling document status:', err);
@@ -3525,6 +3692,92 @@ function toggleOtherInput(selectEl, inputId) {
     input.classList.add('hidden');
     input.value = '';
   }
+}
+
+function togglePortOther(show) {
+  const input = document.getElementById('njPortOther');
+  if (!input) return;
+  if (show) {
+    input.classList.remove('hidden');
+    input.focus();
+  } else {
+    input.classList.add('hidden');
+    input.value = '';
+  }
+}
+
+function searchReturningClients(query) {
+  const box = document.getElementById('njClientSuggestions');
+  if (!box) return;
+  const q = (query || '').trim().toLowerCase();
+  if (q.length < 2 || !Array.isArray(currentJobs) || currentJobs.length === 0) {
+    box.classList.add('hidden');
+    return;
+  }
+
+  const seen = new Map();
+  currentJobs.forEach(j => {
+    const name = (j.consignee?.name || '').trim();
+    const tin = (j.consignee?.tin || '').trim();
+    if (!name) return;
+    const key = `${name.toUpperCase()}|${tin}`;
+    if (!seen.has(key) && (name.toLowerCase().includes(q) || tin.toLowerCase().includes(q))) {
+      seen.set(key, {
+        name,
+        tin,
+        phone: j.consignee?.phone || '',
+        address: j.consignee?.address || '',
+        rep: j.consignee?.customerRep || j.customerName || ''
+      });
+    }
+  });
+
+  const matches = Array.from(seen.values()).slice(0, 6);
+  if (matches.length === 0) {
+    box.classList.add('hidden');
+    return;
+  }
+
+  box.innerHTML = matches.map((c, idx) => `
+    <button type="button" onclick='selectReturningClient(${JSON.stringify(c).replace(/'/g, "&#39;")})' class="w-full text-left px-3 py-2 hover:bg-sky-50 border-b border-slate-100 last:border-0 flex items-center justify-between gap-2 cursor-pointer">
+      <div>
+        <div class="font-bold text-slate-900">${c.name}</div>
+        <div class="text-[10px] text-slate-500">TIN: ${c.tin || '—'} · Phone: ${c.phone || '—'}</div>
+      </div>
+      <span class="text-[10px] font-bold text-sky-600 bg-sky-50 px-2 py-0.5 rounded">Returning Client ➔</span>
+    </button>
+  `).join('');
+  box.classList.remove('hidden');
+}
+
+function selectReturningClient(client) {
+  if (!client) return;
+  document.getElementById('njConsignee').value = client.name || '';
+  if (client.tin) document.getElementById('njTin').value = client.tin;
+  if (client.phone) document.getElementById('njPhone').value = client.phone;
+  if (client.address) document.getElementById('njAddress').value = client.address;
+  if (client.rep) document.getElementById('njRep').value = client.rep;
+  const box = document.getElementById('njClientSuggestions');
+  if (box) box.classList.add('hidden');
+}
+
+function markFieldInvalid(el, message) {
+  if (!el) return;
+  el.classList.add('border-rose-500', 'bg-rose-50', 'ring-2', 'ring-rose-300');
+  let errEl = el.parentElement?.querySelector('.nj-field-err');
+  if (!errEl && el.parentElement) {
+    errEl = document.createElement('p');
+    errEl.className = 'nj-field-err text-[11px] font-bold text-rose-600 mt-1';
+    el.parentElement.appendChild(errEl);
+  }
+  if (errEl) errEl.textContent = message || 'This field is required';
+}
+
+function clearNewJobValidation() {
+  document.querySelectorAll('#view-newjob .nj-field-err').forEach(e => e.remove());
+  document.querySelectorAll('#view-newjob input, #view-newjob select').forEach(el => {
+    el.classList.remove('border-rose-500', 'bg-rose-50', 'ring-2', 'ring-rose-300');
+  });
 }
 
 function addExtraContainerRow() {
@@ -3610,17 +3863,68 @@ function resetNewJobForm() {
   const freeDays = document.getElementById('njFreeDays');
   if (freeDays) freeDays.value = '14';
 
-  // Reset port radio to MOJ
+  // Reset port radio to MOJ & clear custom Other / validation states
   const mojRadio = document.querySelector('input[name="njPort"][value="MOJ"]');
   if (mojRadio) mojRadio.checked = true;
+  ['njPortOther', 'njMarkOther', 'njDeliveryTermsOther'].forEach(id => {
+    const el = document.getElementById(id);
+    if (el) { el.value = ''; el.classList.add('hidden'); }
+  });
+  const suggBox = document.getElementById('njClientSuggestions');
+  if (suggBox) suggBox.classList.add('hidden');
+  clearAttachment('newjobDeposit');
+  clearNewJobValidation();
 }
 
 async function submitNewJobFromPage() {
-  const consigneeName = (document.getElementById('njConsignee')?.value || '').trim();
-  const blNumber = (document.getElementById('njBl')?.value || '').trim();
+  clearNewJobValidation();
 
-  if (!consigneeName || !blNumber) {
-    alert('Please enter both Consignee Name and Bill of Lading Number (marked with *).');
+  const consigneeEl = document.getElementById('njConsignee');
+  const tinEl = document.getElementById('njTin');
+  const phoneEl = document.getElementById('njPhone');
+  const blEl = document.getElementById('njBl');
+  const containerEl = document.getElementById('njContainer');
+  const portOtherEl = document.getElementById('njPortOther');
+
+  const consigneeName = (consigneeEl?.value || '').trim();
+  const consigneeTin = (tinEl?.value || '').trim();
+  const consigneePhone = (phoneEl?.value || '').trim();
+  const blNumber = (blEl?.value || '').trim();
+  const containerNumber = (containerEl?.value || '').trim();
+
+  let operationPort = document.querySelector('input[name="njPort"]:checked')?.value || 'MOJ';
+  if (operationPort === 'OTHER') {
+    const customPort = (portOtherEl?.value || '').trim();
+    if (!customPort) {
+      markFieldInvalid(portOtherEl, 'Please specify the custom Dry Port / Customs Office');
+      portOtherEl?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      alert('⚠️ Please specify the custom Dry Port / Customs Office name.');
+      return;
+    }
+    operationPort = customPort;
+  }
+
+  const initialDepositCategory = document.getElementById('njDepositCategory')?.value || '';
+  const initialDepositAmount = document.getElementById('njDepositAmount')?.value || '';
+  const depositAmtNum = Number(initialDepositAmount || 0);
+  const depositAttachmentEl = document.getElementById('newjobDepositAttachmentInput');
+
+  let firstInvalid = null;
+  if (!consigneeName) { markFieldInvalid(consigneeEl, 'Consignee Name is required *'); firstInvalid = firstInvalid || consigneeEl; }
+  if (!consigneeTin) { markFieldInvalid(tinEl, 'TIN Number is required *'); firstInvalid = firstInvalid || tinEl; }
+  if (!consigneePhone) { markFieldInvalid(phoneEl, 'Phone Number is required *'); firstInvalid = firstInvalid || phoneEl; }
+  if (!blNumber) { markFieldInvalid(blEl, 'Bill of Lading (B/L) Number is required *'); firstInvalid = firstInvalid || blEl; }
+  if (!containerNumber) { markFieldInvalid(containerEl, 'Container #1 Number is required *'); firstInvalid = firstInvalid || containerEl; }
+
+  if (depositAmtNum > 0 && !pendingAttachments.newjobDeposit) {
+    markFieldInvalid(depositAttachmentEl, 'Bank Receipt / Payment Screenshot is required when Deposit Amount > 0 *');
+    firstInvalid = firstInvalid || depositAttachmentEl;
+  }
+
+  if (firstInvalid) {
+    firstInvalid.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    firstInvalid.focus();
+    alert('⚠️ Please fill in all required fields highlighted in red (*).');
     return;
   }
 
@@ -3628,19 +3932,21 @@ async function submitNewJobFromPage() {
   const fileRefNumber = (document.getElementById('njFileRef')?.value || '').trim();
   const decNumber = (document.getElementById('njDecNumber')?.value || '').trim();
   const assignedStaff = document.getElementById('njStaff')?.value || 'Imran (0911525317)';
-  const operationPort = document.querySelector('input[name="njPort"]:checked')?.value || 'MOJ';
   const customerName = (document.getElementById('njCustomerName')?.value || '').trim();
   let djAgent = document.getElementById('njDjAgent')?.value || 'DJIBODDA TRANSIT';
   if (djAgent === 'Other') {
     djAgent = (document.getElementById('njDjAgentOther')?.value || '').trim() || 'Other Agent';
   }
   const openingDate = document.getElementById('njOpeningDate')?.value || '';
-  const consigneeTin = (document.getElementById('njTin')?.value || '').trim();
-  const consigneePhone = (document.getElementById('njPhone')?.value || '').trim();
   const consigneeAddress = (document.getElementById('njAddress')?.value || '').trim();
   const consigneeRep = (document.getElementById('njRep')?.value || '').trim();
   const permitNo = (document.getElementById('njPermitNo')?.value || '').trim();
-  const mark = document.getElementById('njMark')?.value || 'CY/TO CY';
+
+  let mark = document.getElementById('njMark')?.value || 'CY/TO CY';
+  if (mark === 'Other') {
+    mark = (document.getElementById('njMarkOther')?.value || '').trim() || 'Custom Mark';
+  }
+
   const exporterName = (document.getElementById('njExporter')?.value || '').trim();
   const exchangeRate = document.getElementById('njExchangeRate')?.value || '';
 
@@ -3649,12 +3955,16 @@ async function submitNewJobFromPage() {
     const customShip = (document.getElementById('njShippingLineOther')?.value || '').trim();
     shippingLine = customShip || 'Other Shipping Line';
   }
-  const deliveryTerms = document.getElementById('njDeliveryTerms')?.value || 'FOB';
+
+  let deliveryTerms = document.getElementById('njDeliveryTerms')?.value || 'FOB';
+  if (deliveryTerms === 'Other') {
+    deliveryTerms = (document.getElementById('njDeliveryTermsOther')?.value || '').trim() || 'Custom Terms';
+  }
+
   const cargoDescription = (document.getElementById('njCargoDesc')?.value || '').trim();
   const packageQty = document.getElementById('njPkgQty')?.value || '';
   const grossWeightKg = document.getElementById('njGrossWeight')?.value || '';
   const cbm = document.getElementById('njCbm')?.value || '';
-  const containerNumber = (document.getElementById('njContainer')?.value || '').trim();
   const containerOpeningNo = (document.getElementById('njContainerOpeningNo')?.value || '').trim();
   const containerType = document.getElementById('njContainerType')?.value || "1*20' GP";
   const sealNumber = (document.getElementById('njSeal')?.value || '').trim();
@@ -3689,8 +3999,6 @@ async function submitNewJobFromPage() {
     }
   });
 
-  const initialDepositCategory = document.getElementById('njDepositCategory')?.value || '';
-  const initialDepositAmount = document.getElementById('njDepositAmount')?.value || '';
   const initialDepositType = document.getElementById('njDepositType')?.value || '';
   let initialDepositBank = document.getElementById('njDepositBank')?.value || '';
   if (initialDepositBank === 'Other') {
@@ -3742,12 +4050,14 @@ async function submitNewJobFromPage() {
         initialDepositAmount: initialDepositCategory ? initialDepositAmount : '',
         initialDepositBank: initialDepositCategory ? initialDepositBank : '',
         initialDepositType: initialDepositCategory ? initialDepositType : '',
-        initialDepositCategory
+        initialDepositCategory,
+        initialDepositAttachment: pendingAttachments.newjobDeposit || null
       })
     });
 
     if (res.ok) {
       const data = await res.json();
+      clearAttachment('newjobDeposit');
       alert(`✅ Blue File Jacket "${data.job.fileRefNumber}" opened successfully!\n\nConsignee: ${consigneeName}\nPort: ${operationPort}\nContainers: ${containers.length || 1}\nB/L: ${blNumber}`);
       await loadDashboardData();
       await loadJobCockpit(data.job.id);

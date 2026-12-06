@@ -406,7 +406,7 @@ app.get('/api/stats', (req, res) => {
     clearedCount,
     abmCount,
     halalCount,
-    totalCpoGuarantees: totalCpoHeld || db.stats.totalCpoGuarantees || 0,
+    totalCpoGuarantees: totalCpoHeld,
     cpoHeldCount,
     cpoReturnedCount,
     containersInTransit,
@@ -450,8 +450,7 @@ app.get('/api/alerts', (req, res) => {
     }
   });
 
-  const alerts = dynamicAlerts.length > 0 ? dynamicAlerts : (db.demurrageAlerts || []);
-  res.json(alerts);
+  res.json(dynamicAlerts);
 });
 
 // 3. Get all jobs (with search & filter)
@@ -656,7 +655,8 @@ app.post('/api/jobs', (req, res) => {
       status: initialDepositCategory === 'GUARANTEE_CPO' ? 'HELD' : 'ACTIVE',
       returnedTo: null,
       returnDate: null,
-      remarks: 'Registered upon file opening'
+      remarks: 'Registered upon file opening',
+      attachment: req.body.initialDepositAttachment || null
     });
   }
 
@@ -938,11 +938,11 @@ app.put('/api/jobs/:id/containers/:containerId', (req, res) => {
   res.json({ success: true, container: ctr });
 });
 
-// 4c. Toggle Document Verified Status
+// 4c. Toggle Document Verified Status & Upload Attachment
 app.put('/api/jobs/:id/document', (req, res) => {
   const db = readDB();
   const idOrRef = req.params.id;
-  const { docCode, status } = req.body;
+  const { docCode, status, attachment, ref } = req.body;
 
   const job = db.jobs.find(j => j.id === idOrRef || j.fileRefNumber === idOrRef);
   if (!job) {
@@ -956,6 +956,8 @@ app.put('/api/jobs/:id/document', (req, res) => {
 
   doc.status = status || (doc.status === 'verified' ? 'missing' : 'verified');
   doc.date = new Date().toISOString().split('T')[0];
+  if (attachment !== undefined) doc.attachment = attachment;
+  if (ref !== undefined) doc.ref = ref;
   writeDB(db);
 
   res.json({ success: true, document: doc });
@@ -1657,7 +1659,7 @@ app.post('/api/transport', (req, res) => {
     if (!matchedJob.expenses) matchedJob.expenses = [];
     const syncAmount = advance > 0 ? advance : freight;
     syncedExpense = {
-      id: `exp-tr-${Date.now()}`,
+      id: `exp-tr-${newDispatch.id}`,
       date: cleanDispatchDate,
       category: 'Transport',
       description: `Inland Freight (${newDispatch.waybillNo || 'No WB'} / ${newDispatch.truckPlate || 'No Plate'}) - ${newDispatch.route}`,
@@ -1694,6 +1696,31 @@ app.put('/api/transport/:id', (req, res) => {
   };
 
   db.transportDispatches[idx] = updated;
+
+  // Auto-update synced Transport expense on linked Job if it exists
+  const cleanRef = (updated.fileRef || '').trim().toLowerCase();
+  const matchedJob = (db.jobs || []).find(j =>
+    (updated.jobId && j.id === updated.jobId) ||
+    (cleanRef && j.fileRefNumber && (
+      j.fileRefNumber.toLowerCase() === cleanRef ||
+      j.fileRefNumber.replace('/', '-').toLowerCase() === cleanRef
+    ))
+  );
+  if (matchedJob && Array.isArray(matchedJob.expenses)) {
+    const syncExp = matchedJob.expenses.find(e =>
+      e.id === `exp-tr-${updated.id}` ||
+      (e.category === 'Transport' && updated.waybillNo && e.receiptNo === updated.waybillNo)
+    );
+    const paidAmt = Number(updated.advancePaidEtb || 0) > 0 ? Number(updated.advancePaidEtb) : Number(updated.totalFreightEtb || 0);
+    if (syncExp && paidAmt > 0) {
+      syncExp.amount = paidAmt;
+      syncExp.originalAmount = paidAmt;
+      syncExp.paidTo = updated.paidBy || updated.driverName || syncExp.paidTo;
+      syncExp.description = `Inland Freight (${updated.waybillNo || 'No WB'} / ${updated.truckPlate || 'No Plate'}) - ${updated.route}`;
+      if (updated.attachment) syncExp.attachment = updated.attachment;
+    }
+  }
+
   writeDB(db);
   res.json(updated);
 });

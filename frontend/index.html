@@ -25,6 +25,44 @@
       }
     }
   </script>
+  <style>
+    /* Desktop Sidebar Collapse & Mobile Responsive Media Queries */
+    @media (min-width: 1024px) {
+      body.sidebar-desktop-collapsed #appSidebar {
+        width: 0 !important;
+        min-width: 0 !important;
+        padding: 0 !important;
+        overflow: hidden !important;
+        border: none !important;
+      }
+    }
+    @media (max-width: 1023px) {
+      #appSidebar {
+        position: fixed;
+        top: 0;
+        left: 0;
+        z-index: 50;
+        width: 280px;
+        transition: transform 0.25s ease;
+      }
+      .custom-table th, .custom-table td {
+        white-space: nowrap;
+        padding: 0.6rem 0.65rem;
+        font-size: 11px;
+      }
+    }
+    @media (max-width: 640px) {
+      .modal-overlay {
+        padding: 0.75rem;
+        align-items: flex-end;
+      }
+      .modal-overlay > div {
+        max-height: 92vh;
+        overflow-y: auto;
+        border-radius: 1rem;
+      }
+    }
+  </style>
 </head>
 <body class="bg-slate-50 text-slate-800 flex h-screen overflow-hidden">
 
@@ -154,8 +192,8 @@
     <!-- TOP NAVBAR (Responsive with 3-bar Hamburger Menu) -->
     <header class="bg-white border-b border-slate-200 px-4 sm:px-6 py-3 flex items-center justify-between sticky top-0 z-30 shadow-xs">
       <div class="flex items-center gap-3">
-        <!-- 3-Bar Hamburger Menu Button for Small Devices -->
-        <button id="mobileMenuBtn" onclick="toggleMobileSidebar(true)" class="lg:hidden p-1.5 -ml-1 text-slate-600 hover:text-slate-900 hover:bg-slate-100 rounded-lg transition" title="Open Navigation Menu">
+        <!-- 3-Bar Hamburger Menu Button (Desktop Collapse + Mobile Drawer) -->
+        <button id="sidebarToggleBtn" onclick="toggleSidebar()" class="p-1.5 -ml-1 text-slate-600 hover:text-slate-900 hover:bg-slate-100 rounded-lg transition cursor-pointer" title="Toggle Navigation Sidebar">
           <i data-lucide="menu" class="w-5 h-5"></i>
         </button>
 
@@ -201,21 +239,8 @@
           </div>
         </div>
 
-        <!-- YELLOW WARNING ALERT (Subtle Clean Wise Digital Style) -->
-        <div class="bg-amber-50/90 border border-amber-200 text-amber-900 rounded-xl p-4 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 shadow-xs">
-          <div class="flex items-center gap-3">
-            <div class="w-8 h-8 rounded-lg bg-amber-200/60 flex items-center justify-center flex-shrink-0 text-amber-900">
-              <i data-lucide="alert-triangle" class="w-4 h-4"></i>
-            </div>
-            <div>
-              <span class="font-bold text-xs uppercase tracking-wider text-amber-900">Demurrage Deadline Alert:</span>
-              <span class="text-xs text-amber-800 ml-1">Container <strong>TEMU3176663</strong> (Bilal Sadik Yasin) has only <strong>2 free detention days</strong> remaining at Mojo Dry Port!</span>
-            </div>
-          </div>
-          <button onclick="loadJobCockpit('ABM00240-26')" class="bg-slate-900 hover:bg-black text-white text-xs font-semibold px-3.5 py-1.5 rounded-lg whitespace-nowrap shadow-xs transition">
-            Review Free Days
-          </button>
-        </div>
+        <!-- DYNAMIC REAL-TIME DEMURRAGE ALERTS CONTAINER -->
+        <div id="dashboardAlertsContainer" class="space-y-2"></div>
 
         <!-- 4 CLEAN WISE DIGITAL KPI CARDS (White Card + Color Accent Icon Box) -->
         <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
@@ -228,10 +253,10 @@
               </div>
             </div>
             <div class="mt-3">
-              <div class="text-3xl font-extrabold text-slate-900 tracking-tight" id="kpiActiveFiles">7</div>
+              <div class="text-3xl font-extrabold text-slate-900 tracking-tight" id="kpiActiveFiles">0</div>
               <div class="mt-2 flex items-center gap-2 text-xs">
-                <span class="bg-sky-50 text-sky-700 font-semibold px-2 py-0.5 rounded">Active: <span id="kpiActiveSub">5</span></span>
-                <span class="bg-emerald-50 text-emerald-700 font-semibold px-2 py-0.5 rounded">Cleared: <span id="kpiClearedSub">2</span></span>
+                <span class="bg-sky-50 text-sky-700 font-semibold px-2 py-0.5 rounded">Active: <span id="kpiActiveSub">0</span></span>
+                <span class="bg-emerald-50 text-emerald-700 font-semibold px-2 py-0.5 rounded">Cleared: <span id="kpiClearedSub">0</span></span>
               </div>
             </div>
           </div>
@@ -245,10 +270,10 @@
               </div>
             </div>
             <div class="mt-3">
-              <div class="text-3xl font-extrabold text-slate-900 tracking-tight" id="kpiCpoTotal">3.45M <span class="text-xs font-semibold text-slate-400">ETB</span></div>
+              <div class="text-3xl font-extrabold text-slate-900 tracking-tight" id="kpiCpoTotal">0.00 <span class="text-xs font-semibold text-slate-400">ETB</span></div>
               <div class="mt-2 flex items-center gap-2 text-xs">
-                <span class="bg-amber-50 text-amber-700 font-semibold px-2 py-0.5 rounded">Held: <span id="kpiCpoHeld">5</span></span>
-                <span class="bg-emerald-50 text-emerald-700 font-semibold px-2 py-0.5 rounded">Returned: <span id="kpiCpoReturned">2</span></span>
+                <span class="bg-amber-50 text-amber-700 font-semibold px-2 py-0.5 rounded">Held: <span id="kpiCpoHeld">0</span></span>
+                <span class="bg-emerald-50 text-emerald-700 font-semibold px-2 py-0.5 rounded">Returned: <span id="kpiCpoReturned">0</span></span>
               </div>
             </div>
           </div>
@@ -262,9 +287,9 @@
               </div>
             </div>
             <div class="mt-3">
-              <div class="text-3xl font-extrabold text-slate-900 tracking-tight" id="kpiTransitTotal">18</div>
-              <div class="mt-2 text-[11px] font-semibold text-slate-500 flex items-center gap-1.5">
-                <span class="text-slate-700 font-bold">12 Mojo</span> • <span>4 Kality</span> • <span>2 Djibouti</span>
+              <div class="text-3xl font-extrabold text-slate-900 tracking-tight" id="kpiTransitTotal">0</div>
+              <div id="kpiTransitBreakdown" class="mt-2 text-[11px] font-semibold text-slate-500 flex items-center gap-1.5">
+                <span>0 Mojo</span> • <span>0 Kality</span> • <span>0 Djibouti</span>
               </div>
             </div>
           </div>
@@ -278,7 +303,7 @@
               </div>
             </div>
             <div class="mt-3">
-              <div class="text-2xl font-extrabold text-slate-900 tracking-tight" id="kpiTotalDisbursed">ETB 801,067</div>
+              <div class="text-2xl font-extrabold text-slate-900 tracking-tight" id="kpiTotalDisbursed">ETB 0</div>
               <div class="mt-2 text-[11px] font-semibold text-slate-500 flex items-center gap-1">
                 <i data-lucide="check" class="w-3.5 h-3.5 text-emerald-600"></i>
                 <span>Transport, Port & Service Fees</span>
@@ -977,22 +1002,22 @@
               </div>
               <div>
                 <span class="text-[10px] uppercase font-bold text-sky-200 block">Customs Tax (Cash)</span>
-                <span class="text-sm font-black text-emerald-300" id="cockpitCustomsTax">268,010.72 ETB</span>
+                <span class="text-sm font-black text-emerald-300" id="cockpitCustomsTax">0.00 ETB</span>
               </div>
               <div>
                 <span class="text-[10px] uppercase font-bold text-sky-200 block">Declaration</span>
-                <span class="text-sm font-black text-white" id="cockpitDecNo">4-25530/2026</span>
+                <span class="text-sm font-black text-white" id="cockpitDecNo">—</span>
               </div>
               <div>
                 <span class="text-[10px] uppercase font-bold text-sky-200 block">Demurrage Free Days</span>
                 <span class="text-sm font-black text-amber-300 flex items-center gap-1">
                   <i data-lucide="clock" class="w-3.5 h-3.5"></i>
-                  <span>2 Days Left</span>
+                  <span id="cockpitFreeDaysText">—</span>
                 </span>
               </div>
               <div>
                 <span class="text-[10px] uppercase font-bold text-sky-200 block">Empty Box Guarantee</span>
-                <span class="text-sm font-black text-emerald-300">Approved</span>
+                <span id="cockpitEmptyBoxStatus" class="text-sm font-black text-emerald-300">—</span>
               </div>
             </div>
 
@@ -1005,11 +1030,11 @@
             <div class="text-xs font-bold text-slate-800 uppercase tracking-wider flex items-center gap-2">
               <i data-lucide="git-commit" class="w-4 h-4 text-sky-600"></i>
               <span>Live Shipment & Clearance Progress</span>
-              <span id="cockpitCurrentStageBadge" class="text-[11px] font-bold text-sky-700 bg-sky-50 border border-sky-200 px-2.5 py-0.5 rounded-full ml-1">Stage 2: At Djibouti</span>
+              <span id="cockpitCurrentStageBadge" class="text-[11px] font-bold text-sky-700 bg-sky-50 border border-sky-200 px-2.5 py-0.5 rounded-full ml-1">—</span>
             </div>
             <div class="flex items-center gap-2">
-              <span class="text-[11px] text-slate-500 hidden md:inline">Click any stage to update:</span>
-              <button onclick="advanceCockpitStage()" class="bg-[#0284c7] hover:bg-[#0369a1] text-white text-xs font-bold px-3 py-1 rounded-lg flex items-center gap-1 shadow-xs transition">
+              <span class="text-[11px] text-slate-500 hidden md:inline">Click any stage to update (with confirmation):</span>
+              <button onclick="advanceCockpitStage()" class="bg-[#0284c7] hover:bg-[#0369a1] text-white text-xs font-bold px-3 py-1 rounded-lg flex items-center gap-1 shadow-xs transition cursor-pointer">
                 <span>Advance to Next Stage</span>
                 <i data-lucide="arrow-right" class="w-3.5 h-3.5"></i>
               </button>
@@ -1022,18 +1047,18 @@
         </div>
 
         <!-- COCKPIT DETAIL TABS (Ledger vs Documents vs Tax Estimator) -->
-        <div class="flex items-center gap-2 border-b border-slate-200 pb-1">
-          <button onclick="switchCockpitTab('ledger')" id="cockpit-tab-ledger" class="px-4 py-2 font-bold text-xs rounded-t-lg bg-[#0284c7] text-white">
+        <div class="flex items-center gap-2 border-b border-slate-200 pb-1 overflow-x-auto whitespace-nowrap">
+          <button onclick="switchCockpitTab('ledger')" id="cockpit-tab-ledger" class="px-4 py-2 font-bold text-xs rounded-t-lg bg-[#0284c7] text-white flex-shrink-0">
             💰 CPO & Financial Settlement
           </button>
-          <button onclick="switchCockpitTab('documents')" id="cockpit-tab-documents" class="px-4 py-2 font-bold text-xs rounded-t-lg text-slate-600 hover:bg-slate-100">
+          <button onclick="switchCockpitTab('documents')" id="cockpit-tab-documents" class="px-4 py-2 font-bold text-xs rounded-t-lg text-slate-600 hover:bg-slate-100 flex-shrink-0">
             📄 10-Point Document Vault (eCMS)
           </button>
-          <button onclick="switchCockpitTab('assessment')" id="cockpit-tab-assessment" class="px-4 py-2 font-bold text-xs rounded-t-lg text-slate-600 hover:bg-slate-100 flex items-center gap-1.5">
+          <button onclick="switchCockpitTab('assessment')" id="cockpit-tab-assessment" class="px-4 py-2 font-bold text-xs rounded-t-lg text-slate-600 hover:bg-slate-100 flex items-center gap-1.5 flex-shrink-0">
             <i data-lucide="receipt-text" class="w-3.5 h-3.5"></i>
             <span>🏛️ Customs Assessment & Tax Breakdown</span>
           </button>
-          <button onclick="switchCockpitTab('containers')" id="cockpit-tab-containers" class="px-4 py-2 font-bold text-xs rounded-t-lg text-slate-600 hover:bg-slate-100 flex items-center gap-1.5">
+          <button onclick="switchCockpitTab('containers')" id="cockpit-tab-containers" class="px-4 py-2 font-bold text-xs rounded-t-lg text-slate-600 hover:bg-slate-100 flex items-center gap-1.5 flex-shrink-0">
             <i data-lucide="box" class="w-3.5 h-3.5"></i>
             <span>📦 Containers &amp; Till Date</span>
           </button>
@@ -1047,23 +1072,23 @@
             
             <div class="bg-white border border-slate-200 rounded-xl p-4 shadow-xs">
               <span class="text-[11px] font-bold text-slate-500 uppercase">Operating Cash Deposited</span>
-              <div class="text-2xl font-black text-slate-900 mt-1" id="sumOperatingDeposit">200,000.00 ETB</div>
-              <span class="text-[10px] text-slate-400 mt-1 block">Abukii Bank Account (Excluding Held CPOs)</span>
+              <div class="text-2xl font-black text-slate-900 mt-1" id="sumOperatingDeposit">0.00 ETB</div>
+              <span class="text-[10px] text-slate-400 mt-1 block">Client Operational Cash (Excluding Held CPOs)</span>
             </div>
 
             <div class="bg-white border border-slate-200 rounded-xl p-4 shadow-xs">
-              <span class="text-[11px] font-bold text-slate-500 uppercase">Total Disbursed Expenses</span>
-              <div class="text-2xl font-black text-rose-600 mt-1" id="sumTotalExpenses">203,000.00 ETB</div>
-              <span class="text-[10px] text-slate-400 mt-1 block">Transport + Djibouti Fee + Nohada Agency</span>
+              <span class="text-[11px] font-bold text-slate-500 uppercase">Total Disbursed + Fees</span>
+              <div class="text-2xl font-black text-rose-600 mt-1" id="sumTotalExpenses">0.00 ETB</div>
+              <span class="text-[10px] text-slate-400 mt-1 block">Transport + Djibouti + Customs + S. Charge</span>
             </div>
 
-            <div class="bg-white border-2 border-red-300 rounded-xl p-4 shadow-xs bg-red-50/40">
+            <div id="cockpitNetBalanceCard" class="bg-white border border-slate-200 rounded-xl p-4 shadow-xs">
               <div class="flex items-center justify-between">
-                <span class="text-[11px] font-bold text-red-700 uppercase">Net Balance Reconciled</span>
-                <span class="badge-pill badge-due text-[10px]" id="cockpitBalanceStatus">CLIENT OWES NOHADA</span>
+                <span class="text-[11px] font-bold text-slate-700 uppercase">Net Balance Reconciled</span>
+                <span class="badge-pill badge-paid text-[10px]" id="cockpitBalanceStatus">SETTLED</span>
               </div>
-              <div class="text-2xl font-black text-red-600 mt-1" id="sumNetBalance">-3,000.00 ETB</div>
-              <span class="text-[10px] text-red-600 font-semibold mt-1 block">Client must settle 3,000 ETB to close file</span>
+              <div class="text-2xl font-black text-slate-900 mt-1" id="sumNetBalance">0.00 ETB</div>
+              <span id="cockpitBalanceHint" class="text-[10px] text-slate-500 font-semibold mt-1 block">Real-time ledger balance</span>
             </div>
 
           </div>
@@ -2085,13 +2110,14 @@
             </div>
             <!-- Form Grid -->
             <div class="p-6 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-5">
-              <!-- Consignee Name -->
-              <div class="lg:col-span-2">
+              <!-- Consignee Name (with Returning Client Auto-Fill) -->
+              <div class="lg:col-span-2 relative">
                 <label class="block text-xs font-semibold text-slate-600 mb-1.5">Consignee (Client) Name *</label>
                 <div class="relative">
                   <i data-lucide="search" class="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"></i>
-                  <input type="text" id="njConsignee" placeholder="Search or type client name, TIN, phone..." class="w-full border border-slate-300 rounded-lg pl-8 pr-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-sky-400 focus:border-sky-400 placeholder-slate-400">
+                  <input type="text" id="njConsignee" oninput="searchReturningClients(this.value)" placeholder="Search returning client or type new client name..." autocomplete="off" class="w-full border border-slate-300 rounded-lg pl-8 pr-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-sky-400 focus:border-sky-400 placeholder-slate-400">
                 </div>
+                <div id="njClientSuggestions" class="hidden absolute z-30 left-0 right-0 mt-1 bg-white border border-sky-200 rounded-xl shadow-lg max-h-48 overflow-y-auto text-xs"></div>
               </div>
               <!-- Assigned Staff -->
               <div>
@@ -2120,14 +2146,14 @@
                 <label class="block text-xs font-semibold text-slate-600 mb-1.5">Customs Declaration No. (የጉምሩክ ቁጥር)</label>
                 <input type="text" id="njDecNumber" placeholder="e.g. 4-006380 (if issued)" class="w-full border border-slate-300 rounded-lg px-3 py-2.5 text-sm font-mono focus:outline-none focus:ring-2 focus:ring-sky-400 focus:border-sky-400 placeholder-slate-400">
               </div>
-              <!-- TIN -->
+              <!-- TIN (Required) -->
               <div>
-                <label class="block text-xs font-semibold text-slate-600 mb-1.5">TIN Number</label>
+                <label class="block text-xs font-semibold text-slate-600 mb-1.5">TIN Number *</label>
                 <input type="text" id="njTin" placeholder="e.g. 0107735519" class="w-full border border-slate-300 rounded-lg px-3 py-2.5 text-sm font-mono focus:outline-none focus:ring-2 focus:ring-sky-400 placeholder-slate-400">
               </div>
-              <!-- Phone -->
+              <!-- Phone (Required) -->
               <div>
-                <label class="block text-xs font-semibold text-slate-600 mb-1.5">Phone Number</label>
+                <label class="block text-xs font-semibold text-slate-600 mb-1.5">Phone Number *</label>
                 <input type="text" id="njPhone" placeholder="e.g. 0951448385" class="w-full border border-slate-300 rounded-lg px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-sky-400 placeholder-slate-400">
               </div>
               <!-- Representative -->
@@ -2161,39 +2187,47 @@
                 <label class="block text-xs font-semibold text-slate-600 mb-1.5">Client Address</label>
                 <input type="text" id="njAddress" placeholder="e.g. Addis Ababa, Kolfe W-07" class="w-full border border-slate-300 rounded-lg px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-sky-400 placeholder-slate-400">
               </div>
-              <!-- Dry Port (Wise Digital style: radio as select-like group) -->
+              <!-- Dry Port (Wise Digital style: radio as select-like group + Other) -->
               <div class="lg:col-span-4">
                 <label class="block text-xs font-semibold text-slate-600 mb-1.5">Operation Dry Port / Customs Office *</label>
-                <div class="grid grid-cols-2 lg:grid-cols-4 gap-2">
+                <div class="grid grid-cols-2 lg:grid-cols-5 gap-2">
                   <label class="flex items-center gap-2 border border-slate-300 rounded-lg px-3 py-2.5 cursor-pointer hover:border-sky-400 hover:bg-sky-50 transition has-[:checked]:border-sky-500 has-[:checked]:bg-sky-50 has-[:checked]:ring-1 has-[:checked]:ring-sky-400">
-                    <input type="radio" name="njPort" value="MOJ" checked class="accent-sky-600">
+                    <input type="radio" name="njPort" value="MOJ" checked onchange="togglePortOther(false)" class="accent-sky-600">
                     <div>
                       <div class="text-xs font-bold text-slate-800">Mojo (MOJ)</div>
                       <div class="text-[10px] text-slate-500">Primary Corridor</div>
                     </div>
                   </label>
                   <label class="flex items-center gap-2 border border-slate-300 rounded-lg px-3 py-2.5 cursor-pointer hover:border-sky-400 hover:bg-sky-50 transition has-[:checked]:border-sky-500 has-[:checked]:bg-sky-50 has-[:checked]:ring-1 has-[:checked]:ring-sky-400">
-                    <input type="radio" name="njPort" value="NAZ" class="accent-sky-600">
+                    <input type="radio" name="njPort" value="NAZ" onchange="togglePortOther(false)" class="accent-sky-600">
                     <div>
                       <div class="text-xs font-bold text-slate-800">Adama (NAZ00)</div>
                       <div class="text-[10px] text-slate-500">Nazreth Clearance</div>
                     </div>
                   </label>
                   <label class="flex items-center gap-2 border border-slate-300 rounded-lg px-3 py-2.5 cursor-pointer hover:border-sky-400 hover:bg-sky-50 transition has-[:checked]:border-sky-500 has-[:checked]:bg-sky-50 has-[:checked]:ring-1 has-[:checked]:ring-sky-400">
-                    <input type="radio" name="njPort" value="KAL" class="accent-sky-600">
+                    <input type="radio" name="njPort" value="KAL" onchange="togglePortOther(false)" class="accent-sky-600">
                     <div>
                       <div class="text-xs font-bold text-slate-800">Kality (KAL)</div>
                       <div class="text-[10px] text-slate-500">Addis Direct</div>
                     </div>
                   </label>
                   <label class="flex items-center gap-2 border border-slate-300 rounded-lg px-3 py-2.5 cursor-pointer hover:border-sky-400 hover:bg-sky-50 transition has-[:checked]:border-sky-500 has-[:checked]:bg-sky-50 has-[:checked]:ring-1 has-[:checked]:ring-sky-400">
-                    <input type="radio" name="njPort" value="DDL" class="accent-sky-600">
+                    <input type="radio" name="njPort" value="DDL" onchange="togglePortOther(false)" class="accent-sky-600">
                     <div>
                       <div class="text-xs font-bold text-slate-800">Dewele (DDL)</div>
                       <div class="text-[10px] text-slate-500">Cross-Border</div>
                     </div>
                   </label>
+                  <label class="flex items-center gap-2 border border-slate-300 rounded-lg px-3 py-2.5 cursor-pointer hover:border-sky-400 hover:bg-sky-50 transition has-[:checked]:border-sky-500 has-[:checked]:bg-sky-50 has-[:checked]:ring-1 has-[:checked]:ring-sky-400">
+                    <input type="radio" name="njPort" value="OTHER" onchange="togglePortOther(true)" class="accent-sky-600">
+                    <div>
+                      <div class="text-xs font-bold text-slate-800">Other (Specify)</div>
+                      <div class="text-[10px] text-slate-500">Custom Office</div>
+                    </div>
+                  </label>
                 </div>
+                <input type="text" id="njPortOther" placeholder="Enter custom Dry Port / Customs Office name (e.g. Semera, Dire Dawa)..." class="hidden w-full mt-2 border border-sky-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-sky-400 bg-sky-50/50">
               </div>
             </div>
           </div>
@@ -2220,11 +2254,13 @@
               <!-- Mark -->
               <div>
                 <label class="block text-xs font-semibold text-slate-600 mb-1.5">Shipping Mark</label>
-                <select id="njMark" class="w-full border border-slate-300 rounded-lg px-3 py-2.5 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-sky-400">
+                <select id="njMark" onchange="toggleOtherInput(this, 'njMarkOther')" class="w-full border border-slate-300 rounded-lg px-3 py-2.5 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-sky-400">
                   <option value="CY/TO CY">CY / TO CY</option>
                   <option value="CO">CO</option>
                   <option value="LCL">LCL</option>
+                  <option value="Other">Other (Specify below)...</option>
                 </select>
+                <input type="text" id="njMarkOther" placeholder="Specify custom shipping mark..." class="hidden w-full mt-2 border border-sky-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-sky-400 bg-sky-50/50">
               </div>
               <!-- Shipping Line -->
               <div>
@@ -2242,12 +2278,14 @@
               <!-- Delivery Terms -->
               <div>
                 <label class="block text-xs font-semibold text-slate-600 mb-1.5">Delivery Terms</label>
-                <select id="njDeliveryTerms" class="w-full border border-slate-300 rounded-lg px-3 py-2.5 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-sky-400">
-                  <option>FOB</option>
-                  <option>CIF</option>
-                  <option>CFR</option>
-                  <option>EXW</option>
+                <select id="njDeliveryTerms" onchange="toggleOtherInput(this, 'njDeliveryTermsOther')" class="w-full border border-slate-300 rounded-lg px-3 py-2.5 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-sky-400">
+                  <option value="FOB">FOB</option>
+                  <option value="CIF">CIF</option>
+                  <option value="CFR">CFR</option>
+                  <option value="EXW">EXW</option>
+                  <option value="Other">Other (Specify below)...</option>
                 </select>
+                <input type="text" id="njDeliveryTermsOther" placeholder="Specify custom delivery terms..." class="hidden w-full mt-2 border border-sky-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-sky-400 bg-sky-50/50">
               </div>
               <!-- Exporter / Consignor -->
               <div>
@@ -2395,6 +2433,19 @@
                   <option value="Other">Other Bank (Specify below)...</option>
                 </select>
                 <input type="text" id="njDepositBankOther" placeholder="Enter custom bank name..." class="hidden w-full mt-2 border border-sky-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-sky-400 bg-sky-50/50">
+              </div>
+              <!-- Bank Receipt / Screenshot (Required if Amount > 0) -->
+              <div class="md:col-span-2 lg:col-span-4 bg-slate-50 border border-dashed border-slate-300 rounded-xl p-3.5">
+                <label class="block text-xs font-bold text-slate-700 mb-1.5 flex items-center gap-1.5">
+                  <i data-lucide="image" class="w-4 h-4 text-[#0284c7]"></i>
+                  <span>Bank Receipt / WhatsApp Payment Screenshot (Required if Deposit Amount &gt; 0)</span>
+                </label>
+                <input type="file" id="newjobDepositAttachmentInput" accept="image/*" onchange="handleAttachmentSelect(event, 'newjobDeposit')" class="w-full text-xs text-slate-600 file:mr-3 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-bold file:bg-sky-100 file:text-sky-800 hover:file:bg-sky-200">
+                <div id="newjobDepositAttachmentPreview" class="hidden mt-2 flex items-center gap-2">
+                  <img id="newjobDepositAttachmentThumb" src="" alt="Receipt Preview" class="w-12 h-12 object-cover rounded border border-slate-300">
+                  <span id="newjobDepositAttachmentName" class="text-xs text-emerald-700 font-semibold truncate flex-1"></span>
+                  <button type="button" onclick="clearAttachment('newjobDeposit')" class="text-xs text-rose-600 font-bold hover:underline">Remove</button>
+                </div>
               </div>
             </div>
           </div>
@@ -2644,10 +2695,10 @@
           </div>
         </div>
 
-        <div class="bg-slate-50 border border-dashed border-slate-300 rounded-lg p-2.5">
-          <label class="font-bold text-slate-700 block mb-1 flex items-center gap-1.5">
-            <i data-lucide="image" class="w-3.5 h-3.5 text-sky-600"></i>
-            <span>Attach Payment Screenshot / Receipt (Optional)</span>
+        <div class="bg-rose-50/60 border border-dashed border-rose-300 rounded-lg p-2.5">
+          <label class="font-bold text-slate-800 block mb-1 flex items-center gap-1.5">
+            <i data-lucide="image" class="w-3.5 h-3.5 text-rose-600"></i>
+            <span>Attach Payment Screenshot / Receipt * (Required)</span>
           </label>
           <input type="file" id="expenseAttachmentInput" accept="image/*" onchange="handleAttachmentSelect(event, 'expense')" class="w-full text-[11px] text-slate-600 file:mr-2 file:py-1 file:px-2.5 file:rounded file:border-0 file:text-[11px] file:font-bold file:bg-sky-50 file:text-sky-700 hover:file:bg-sky-100">
           <div id="expenseAttachmentPreview" class="hidden mt-2 flex items-center gap-2">
@@ -2724,10 +2775,10 @@
           <input type="text" id="depositPurposeInput" placeholder="e.g. 1x20' Container Guarantee..." class="w-full border border-slate-300 rounded px-3 py-2">
         </div>
 
-        <div class="bg-slate-50 border border-dashed border-slate-300 rounded-lg p-2.5">
-          <label class="font-bold text-slate-700 block mb-1 flex items-center gap-1.5">
+        <div class="bg-sky-50/60 border border-dashed border-sky-300 rounded-lg p-2.5">
+          <label class="font-bold text-slate-800 block mb-1 flex items-center gap-1.5">
             <i data-lucide="image" class="w-3.5 h-3.5 text-sky-600"></i>
-            <span>Attach CPO / Transfer Screenshot (Optional)</span>
+            <span>Attach CPO / Bank / WhatsApp Screenshot * (Required)</span>
           </label>
           <input type="file" id="depositAttachmentInput" accept="image/*" onchange="handleAttachmentSelect(event, 'deposit')" class="w-full text-[11px] text-slate-600 file:mr-2 file:py-1 file:px-2.5 file:rounded file:border-0 file:text-[11px] file:font-bold file:bg-sky-50 file:text-sky-700 hover:file:bg-sky-100">
           <div id="depositAttachmentPreview" class="hidden mt-2 flex items-center gap-2">
