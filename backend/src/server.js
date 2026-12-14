@@ -2220,6 +2220,15 @@ app.get('/api/admin/reports', (req, res) => {
     totalFreightAdvance += Number(t.advancePaidEtb || 0);
   });
 
+  const hrPayrollRuns = Array.isArray(db.hr?.payrollRuns) ? db.hr.payrollRuns : [];
+  let totalHrPayrollPaid = 0;
+  let unsyncedPayroll = 0;
+  hrPayrollRuns.forEach(r => {
+    const net = Number(r.totalNetPay || 0);
+    totalHrPayrollPaid += net;
+    if (!r.syncedToFinance) unsyncedPayroll += net;
+  });
+
   res.json({
     totalJobs: jobs.length,
     totalServiceRevenue,
@@ -2230,7 +2239,8 @@ app.get('/api/admin/reports', (req, res) => {
     pettyGebi,
     pettyWochi,
     pettyBalance: pettyGebi - pettyWochi,
-    estimatedNetProfit: totalServiceRevenue - pettyWochi,
+    totalHrPayrollPaid,
+    estimatedNetProfit: totalServiceRevenue - pettyWochi - unsyncedPayroll,
     totalFreight,
     totalFreightAdvance,
     freightBalanceDue: totalFreight - totalFreightAdvance
@@ -2352,6 +2362,224 @@ app.post('/api/admin/import', (req, res) => {
 
   writeDB(db);
   res.json({ success: true, importedCount, skippedCount });
+});
+
+// =========================================================================
+// MODULE 6: HR — CORE & STRUCTURE + PAYROLL ➔ FINANCE INTEGRATION
+// =========================================================================
+
+function ensureHrCollections(db) {
+  if (!db.hr) db.hr = {};
+  if (!Array.isArray(db.hr.employees)) db.hr.employees = [];
+  if (!Array.isArray(db.hr.contracts)) db.hr.contracts = [];
+  if (!Array.isArray(db.hr.grades)) {
+    db.hr.grades = [
+      { id: 'grd-1', code: 'G-1', title: 'Director / Operations Manager', minSalary: 35000, maxSalary: 80000 },
+      { id: 'grd-2', code: 'G-2', title: 'Senior Customs Declarant / Accountant', minSalary: 18000, maxSalary: 35000 },
+      { id: 'grd-3', code: 'G-3', title: 'Clearing / Transit Officer', minSalary: 10000, maxSalary: 18000 },
+      { id: 'grd-4', code: 'G-4', title: 'Driver / Messenger / Cleaner', minSalary: 5000, maxSalary: 12000 }
+    ];
+  }
+  if (!Array.isArray(db.hr.allowances)) {
+    db.hr.allowances = [
+      { id: 'alw-1', name: 'Transport / Fuel Allowance', defaultAmount: 1500, taxable: false },
+      { id: 'alw-2', name: 'Mobile / Telebirr Airtime', defaultAmount: 500, taxable: false },
+      { id: 'alw-3', name: 'Mojo / Djibouti Field Per Diem', defaultAmount: 3000, taxable: false }
+    ];
+  }
+  if (!Array.isArray(db.hr.payrollRuns)) db.hr.payrollRuns = [];
+}
+
+app.get('/api/hr/data', (req, res) => {
+  const db = readDB();
+  ensureHrCollections(db);
+
+  const activeEmployees = db.hr.employees.filter(e => (e.status || 'ACTIVE').toUpperCase() === 'ACTIVE');
+  const activeContracts = db.hr.contracts.filter(c => (c.status || 'ACTIVE').toUpperCase() === 'ACTIVE');
+  const totalMonthlyPayroll = activeEmployees.reduce((s, e) => s + Number(e.basicSalary || 0) + Number(e.monthlyAllowance || 0), 0);
+  const totalPayrollPaid = db.hr.payrollRuns.reduce((s, r) => s + Number(r.totalNetPay || 0), 0);
+
+  res.json({
+    overview: {
+      totalEmployees: db.hr.employees.length,
+      activeEmployees: activeEmployees.length,
+      activeContracts: activeContracts.length,
+      totalMonthlyPayroll,
+      totalGrades: db.hr.grades.length,
+      totalAllowances: db.hr.allowances.length,
+      totalPayrollPaid
+    },
+    employees: db.hr.employees,
+    contracts: db.hr.contracts,
+    grades: db.hr.grades,
+    allowances: db.hr.allowances,
+    payrollRuns: db.hr.payrollRuns
+  });
+});
+
+app.post('/api/hr/employees', (req, res) => {
+  const db = readDB();
+  ensureHrCollections(db);
+  const { fullName, department, roleTitle, grade, phone, bankAccount, hireDate, basicSalary, monthlyAllowance, status } = req.body || {};
+  if (!fullName) return res.status(400).json({ error: 'Employee full name is required' });
+
+  const emp = {
+    id: `emp-${Date.now()}`,
+    fullName: String(fullName).trim(),
+    department: String(department || 'Operations').trim(),
+    roleTitle: String(roleTitle || 'Clearing Officer').trim(),
+    grade: String(grade || 'G-3').trim(),
+    phone: String(phone || '').trim(),
+    bankAccount: String(bankAccount || '').trim(),
+    hireDate: hireDate || new Date().toISOString().split('T')[0],
+    basicSalary: Number(basicSalary || 0),
+    monthlyAllowance: Number(monthlyAllowance || 0),
+    status: String(status || 'ACTIVE').toUpperCase()
+  };
+  db.hr.employees.unshift(emp);
+  writeDB(db);
+  res.status(201).json({ success: true, employee: emp });
+});
+
+app.delete('/api/hr/employees/:id', (req, res) => {
+  const db = readDB();
+  ensureHrCollections(db);
+  db.hr.employees = db.hr.employees.filter(e => e.id !== req.params.id);
+  writeDB(db);
+  res.json({ success: true });
+});
+
+app.post('/api/hr/contracts', (req, res) => {
+  const db = readDB();
+  ensureHrCollections(db);
+  const { employeeName, contractType, startDate, endDate, salaryEtb, status } = req.body || {};
+  if (!employeeName) return res.status(400).json({ error: 'Employee name is required' });
+
+  const c = {
+    id: `ctr-hr-${Date.now()}`,
+    employeeName: String(employeeName).trim(),
+    contractType: String(contractType || 'Permanent').trim(),
+    startDate: startDate || new Date().toISOString().split('T')[0],
+    endDate: endDate || '',
+    salaryEtb: Number(salaryEtb || 0),
+    status: String(status || 'ACTIVE').toUpperCase()
+  };
+  db.hr.contracts.unshift(c);
+  writeDB(db);
+  res.status(201).json({ success: true, contract: c });
+});
+
+app.delete('/api/hr/contracts/:id', (req, res) => {
+  const db = readDB();
+  ensureHrCollections(db);
+  db.hr.contracts = db.hr.contracts.filter(c => c.id !== req.params.id);
+  writeDB(db);
+  res.json({ success: true });
+});
+
+app.post('/api/hr/grades', (req, res) => {
+  const db = readDB();
+  ensureHrCollections(db);
+  const { code, title, minSalary, maxSalary } = req.body || {};
+  if (!code || !title) return res.status(400).json({ error: 'Grade code and title are required' });
+
+  const g = {
+    id: `grd-${Date.now()}`,
+    code: String(code).trim(),
+    title: String(title).trim(),
+    minSalary: Number(minSalary || 0),
+    maxSalary: Number(maxSalary || 0)
+  };
+  db.hr.grades.push(g);
+  writeDB(db);
+  res.status(201).json({ success: true, grade: g });
+});
+
+app.delete('/api/hr/grades/:id', (req, res) => {
+  const db = readDB();
+  ensureHrCollections(db);
+  db.hr.grades = db.hr.grades.filter(g => g.id !== req.params.id);
+  writeDB(db);
+  res.json({ success: true });
+});
+
+app.post('/api/hr/allowances', (req, res) => {
+  const db = readDB();
+  ensureHrCollections(db);
+  const { name, defaultAmount, taxable } = req.body || {};
+  if (!name) return res.status(400).json({ error: 'Allowance name is required' });
+
+  const a = {
+    id: `alw-${Date.now()}`,
+    name: String(name).trim(),
+    defaultAmount: Number(defaultAmount || 0),
+    taxable: Boolean(taxable)
+  };
+  db.hr.allowances.push(a);
+  writeDB(db);
+  res.status(201).json({ success: true, allowance: a });
+});
+
+app.delete('/api/hr/allowances/:id', (req, res) => {
+  const db = readDB();
+  ensureHrCollections(db);
+  db.hr.allowances = db.hr.allowances.filter(a => a.id !== req.params.id);
+  writeDB(db);
+  res.json({ success: true });
+});
+
+app.post('/api/hr/payroll', (req, res) => {
+  const db = readDB();
+  ensureHrCollections(db);
+  const { month, accountSource, deductionsEtb, syncToFinance, notes } = req.body || {};
+  const active = db.hr.employees.filter(e => (e.status || 'ACTIVE').toUpperCase() === 'ACTIVE');
+  if (active.length === 0) {
+    return res.status(400).json({ error: 'No active employees found to run payroll' });
+  }
+
+  const totalBasic = active.reduce((s, e) => s + Number(e.basicSalary || 0), 0);
+  const totalAllowances = active.reduce((s, e) => s + Number(e.monthlyAllowance || 0), 0);
+  const totalGross = totalBasic + totalAllowances;
+  const deductions = Number(deductionsEtb || 0);
+  const totalNetPay = Math.max(0, totalGross - deductions);
+  const runMonth = month || new Date().toISOString().slice(0, 7);
+
+  const run = {
+    id: `pay-${Date.now()}`,
+    month: runMonth,
+    runDate: new Date().toISOString().split('T')[0],
+    employeeCount: active.length,
+    totalBasic,
+    totalAllowances,
+    deductionsEtb: deductions,
+    totalNetPay,
+    accountSource: accountSource || 'Company Bank / Telebirr',
+    syncedToFinance: Boolean(syncToFinance),
+    notes: String(notes || '').trim()
+  };
+
+  db.hr.payrollRuns.unshift(run);
+
+  if (syncToFinance && totalNetPay > 0) {
+    if (!Array.isArray(db.pettyCash)) db.pettyCash = [];
+    db.pettyCash.unshift({
+      id: `pc-pay-${run.id}`,
+      date: run.runDate,
+      entryType: 'WOCHI',
+      accountSource: run.accountSource,
+      fromPerson: '',
+      category: 'Staff Salaries (HR Payroll)',
+      description: `Monthly Payroll Run (${run.month}) — ${run.employeeCount} Staff`,
+      qty: run.employeeCount,
+      amount: totalNetPay,
+      linkedJobRef: '',
+      nbNote: run.notes || 'Auto-synced from HR Payroll',
+      createdAt: new Date().toISOString()
+    });
+  }
+
+  writeDB(db);
+  res.status(201).json({ success: true, payrollRun: run });
 });
 
 // Serve Nohada Public Website at / and ERP Login/Dashboard at /Login
