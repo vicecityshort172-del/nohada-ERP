@@ -2042,6 +2042,43 @@ function toggleGatePassword() {
   inp.type = inp.type === 'password' ? 'text' : 'password';
 }
 
+let loginDarkMode = false;
+function toggleLoginTheme() {
+  loginDarkMode = !loginDarkMode;
+  const panel = document.getElementById('loginRightPanel');
+  const card = document.getElementById('loginCardBox');
+  const header = document.getElementById('loginCardHeader');
+  const title = document.getElementById('loginCardTitle');
+  const btn = document.getElementById('loginThemeToggleBtn');
+  const icon = document.getElementById('loginThemeIcon');
+  const userInp = document.getElementById('gateUsernameInput');
+  const passInp = document.getElementById('gatePasswordInput');
+  const labels = [document.getElementById('loginUserLabel'), document.getElementById('loginPassLabel'), document.getElementById('loginRememberLabel')];
+
+  if (loginDarkMode) {
+    if (panel) panel.className = 'bg-[#08101d] text-white flex flex-col justify-between p-6 sm:p-10 min-h-[420px] lg:min-h-screen transition-colors duration-200';
+    if (card) card.className = 'bg-[#0f1b2e] border border-slate-700/80 rounded-xl p-7 shadow-2xl w-full max-w-md mx-auto my-auto transition-colors duration-200';
+    if (header) header.className = 'flex items-center gap-3 pb-4 border-b border-slate-700/60 mb-5';
+    if (title) title.className = 'text-base font-bold text-white';
+    if (btn) btn.className = 'w-9 h-9 rounded-lg border border-slate-700 bg-slate-900 text-amber-400 hover:bg-slate-800 flex items-center justify-center shadow-2xs transition cursor-pointer';
+    if (icon) icon.setAttribute('data-lucide', 'sun');
+    labels.forEach(l => { if (l) { l.classList.remove('text-slate-700', 'text-slate-600'); l.classList.add('text-slate-300'); } });
+    [userInp, passInp].forEach(i => { if (i) i.className = 'w-full bg-[#16243b] border border-slate-700 rounded-lg pl-10 pr-10 py-2.5 text-sm text-white placeholder-slate-500 focus:outline-none focus:border-sky-400 focus:ring-1 focus:ring-sky-400'; });
+  } else {
+    if (panel) panel.className = 'bg-slate-50 text-slate-900 flex flex-col justify-between p-6 sm:p-10 min-h-[420px] lg:min-h-screen transition-colors duration-200';
+    if (card) card.className = 'bg-white border border-slate-200 rounded-xl p-7 shadow-lg w-full max-w-md mx-auto my-auto transition-colors duration-200';
+    if (header) header.className = 'flex items-center gap-3 pb-4 border-b border-slate-100 mb-5';
+    if (title) title.className = 'text-base font-bold text-slate-900';
+    if (btn) btn.className = 'w-9 h-9 rounded-lg border border-slate-200 bg-white text-slate-700 hover:bg-slate-100 flex items-center justify-center shadow-2xs transition cursor-pointer';
+    if (icon) icon.setAttribute('data-lucide', 'moon');
+    if (labels[0]) { labels[0].classList.remove('text-slate-300'); labels[0].classList.add('text-slate-700'); }
+    if (labels[1]) { labels[1].classList.remove('text-slate-300'); labels[1].classList.add('text-slate-700'); }
+    if (labels[2]) { labels[2].classList.remove('text-slate-300'); labels[2].classList.add('text-slate-600'); }
+    [userInp, passInp].forEach(i => { if (i) i.className = 'w-full bg-slate-50 border border-slate-200 rounded-lg pl-10 pr-10 py-2.5 text-sm text-slate-900 placeholder-slate-400 focus:outline-none focus:border-[#0284c7] focus:ring-1 focus:ring-[#0284c7]'; });
+  }
+  refreshIcons();
+}
+
 async function submitGateLogin() {
   const username = document.getElementById('gateUsernameInput')?.value.trim() || '';
   const password = document.getElementById('gatePasswordInput')?.value || '';
