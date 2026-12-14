@@ -356,6 +356,10 @@
         <!-- FINANCE & TREASURY -->
         <div class="sidebar-subhead">FINANCE &amp; TREASURY</div>
 
+        <a href="#finance-overview" onclick="switchView('finance-overview')" id="nav-finance-overview" class="sidebar-nav-item">
+          <i data-lucide="landmark"></i>
+          <span>Finance Overview</span>
+        </a>
         <a href="#pettycash" onclick="switchView('pettycash')" id="nav-pettycash" class="sidebar-nav-item">
           <i data-lucide="wallet"></i>
           <span>Petty Cash (GEBI/WOCHI)</span>
@@ -388,29 +392,47 @@
 
         <!-- HR — CORE & STRUCTURE -->
         <div class="sidebar-subhead">HR — CORE &amp; STRUCTURE</div>
-        <a href="#hr-overview" onclick="openHrSection('overview')" id="nav-hr-overview" class="sidebar-nav-item">
+        <a href="#hr-overview" onclick="switchView('hr-overview')" id="nav-hr-overview" class="sidebar-nav-item">
           <i data-lucide="user-cog"></i>
           <span>HR Overview</span>
         </a>
-        <a href="#hr-employees" onclick="openHrSection('employees')" id="nav-hr-employees" class="sidebar-nav-item">
+        <a href="#hr-employees" onclick="switchView('hr-employees')" id="nav-hr-employees" class="sidebar-nav-item">
           <i data-lucide="users"></i>
           <span>Employees</span>
         </a>
-        <a href="#hr-contracts" onclick="openHrSection('contracts')" id="nav-hr-contracts" class="sidebar-nav-item">
+        <a href="#hr-contracts" onclick="switchView('hr-contracts')" id="nav-hr-contracts" class="sidebar-nav-item">
           <i data-lucide="file-text"></i>
           <span>Contracts</span>
         </a>
-        <a href="#hr-grades" onclick="openHrSection('grades')" id="nav-hr-grades" class="sidebar-nav-item">
+        <a href="#hr-grades" onclick="switchView('hr-grades')" id="nav-hr-grades" class="sidebar-nav-item">
           <i data-lucide="award"></i>
           <span>Grade &amp; Level</span>
         </a>
-        <a href="#hr-allowances" onclick="openHrSection('allowances')" id="nav-hr-allowances" class="sidebar-nav-item">
+        <a href="#hr-allowances" onclick="switchView('hr-allowances')" id="nav-hr-allowances" class="sidebar-nav-item">
           <i data-lucide="layers"></i>
           <span>Allowance Types</span>
         </a>
-        <a href="#hr-payroll" onclick="openHrSection('payroll')" id="nav-hr-payroll" class="sidebar-nav-item">
+
+        <!-- HR — TIME & ATTENDANCE -->
+        <div class="sidebar-subhead">TIME &amp; ATTENDANCE</div>
+        <a href="#hr-attendance" onclick="switchView('hr-attendance')" id="nav-hr-attendance" class="sidebar-nav-item">
+          <i data-lucide="calendar-check"></i>
+          <span>Attendance Management</span>
+        </a>
+        <a href="#hr-leave" onclick="switchView('hr-leave')" id="nav-hr-leave" class="sidebar-nav-item">
+          <i data-lucide="calendar-off"></i>
+          <span>Leave Management</span>
+        </a>
+
+        <!-- HR — PAYROLL & COMMISSIONS -->
+        <div class="sidebar-subhead">PAYROLL &amp; COMMISSIONS</div>
+        <a href="#hr-payroll-batch" onclick="switchView('hr-payroll-batch')" id="nav-hr-payroll-batch" class="sidebar-nav-item">
           <i data-lucide="banknote"></i>
-          <span>Payroll &amp; Finance Sync</span>
+          <span>Payroll (Batch)</span>
+        </a>
+        <a href="#hr-payroll-individual" onclick="switchView('hr-payroll-individual')" id="nav-hr-payroll-individual" class="sidebar-nav-item">
+          <i data-lucide="coins"></i>
+          <span>Payroll (Individual &amp; Comm.)</span>
         </a>
 
         <!-- ADMIN & REPORTS -->
@@ -2209,80 +2231,254 @@
       </div>
 
       <!-- ===================================================================== -->
-      <!-- MODULE 6: HR — CORE & STRUCTURE + PAYROLL ➔ FINANCE INTEGRATION -->
+      <!-- MODULE 2.0: FINANCE OVERVIEW & LIVE 4-CURRENCY DAILY FX ENGINE        -->
       <!-- ===================================================================== -->
-      <div id="view-hr" class="space-y-6 hidden">
+      <div id="view-finance-overview" class="space-y-6 hidden">
         <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div>
-            <div class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-indigo-50 border border-indigo-200 text-indigo-700 text-[10px] font-bold uppercase tracking-wider mb-1">
-              HR — Core &amp; Structure · Finance Synced
+            <div class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-emerald-50 border border-emerald-200 text-emerald-700 text-[10px] font-bold uppercase tracking-wider mb-1">
+              Finance &amp; Treasury · Real-Time Ledger
             </div>
-            <h2 class="text-xl font-bold text-[#0f172a] tracking-tight">Human Resources &amp; Payroll Management</h2>
-            <p class="text-xs text-[#64748b]">Employees, contracts, grades, allowance types, and monthly payroll synced directly to Finance (WOCHI)</p>
+            <h2 class="text-xl font-bold text-[#0f172a] tracking-tight">Finance &amp; Treasury Overview</h2>
+            <p class="text-xs text-[#64748b]">Consolidated client cash, job expenses, petty cash, HR payroll/commissions &amp; daily FX rates</p>
           </div>
           <div class="flex flex-wrap items-center gap-2">
-            <button onclick="openHrModal('employee')" class="inline-flex items-center gap-1.5 bg-[#0284c7] hover:bg-[#0369a1] text-white text-xs font-bold px-3.5 py-2 rounded-xl shadow-xs cursor-pointer">
-              <i data-lucide="user-plus" class="w-3.5 h-3.5"></i> Add Employee
-            </button>
-            <button onclick="openHrModal('payroll')" class="inline-flex items-center gap-1.5 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold px-3.5 py-2 rounded-xl shadow-xs cursor-pointer">
-              <i data-lucide="banknote" class="w-3.5 h-3.5"></i> Run Monthly Payroll
-            </button>
+            <button onclick="switchView('pettycash')" class="px-3 py-2 text-xs font-bold bg-white border border-slate-200 hover:bg-slate-50 text-slate-700 rounded-xl cursor-pointer">Petty Cash Ledger</button>
+            <button onclick="switchView('hr-payroll-batch')" class="px-3 py-2 text-xs font-bold bg-[#0284c7] hover:bg-[#0369a1] text-white rounded-xl cursor-pointer">Payroll &amp; Commissions</button>
           </div>
         </div>
 
-        <!-- HR Sub-Tabs -->
-        <div class="flex items-center gap-2 border-b border-slate-200 pb-1 overflow-x-auto whitespace-nowrap">
-          <button onclick="openHrSection('overview')" id="hr-tab-overview" class="px-4 py-2 font-bold text-xs rounded-t-lg bg-[#0284c7] text-white flex-shrink-0 cursor-pointer">HR Overview</button>
-          <button onclick="openHrSection('employees')" id="hr-tab-employees" class="px-4 py-2 font-bold text-xs rounded-t-lg text-slate-600 hover:bg-slate-100 flex-shrink-0 cursor-pointer">Employees</button>
-          <button onclick="openHrSection('contracts')" id="hr-tab-contracts" class="px-4 py-2 font-bold text-xs rounded-t-lg text-slate-600 hover:bg-slate-100 flex-shrink-0 cursor-pointer">Contracts</button>
-          <button onclick="openHrSection('grades')" id="hr-tab-grades" class="px-4 py-2 font-bold text-xs rounded-t-lg text-slate-600 hover:bg-slate-100 flex-shrink-0 cursor-pointer">Grade &amp; Level</button>
-          <button onclick="openHrSection('allowances')" id="hr-tab-allowances" class="px-4 py-2 font-bold text-xs rounded-t-lg text-slate-600 hover:bg-slate-100 flex-shrink-0 cursor-pointer">Allowance Types</button>
-          <button onclick="openHrSection('payroll')" id="hr-tab-payroll" class="px-4 py-2 font-bold text-xs rounded-t-lg text-slate-600 hover:bg-slate-100 flex-shrink-0 cursor-pointer">Payroll &amp; Finance Sync</button>
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+          <div class="bg-white rounded-xl border border-slate-200 p-4 shadow-2xs">
+            <span class="text-[11px] font-bold uppercase tracking-wider text-slate-500">Client Deposits (Op Cash)</span>
+            <p id="finOvDeposits" class="text-xl font-extrabold text-slate-900 mt-1.5">0.00 ETB</p>
+            <p class="text-[11px] text-slate-400 mt-0.5">Operational cash received</p>
+          </div>
+          <div class="bg-white rounded-xl border border-rose-200 p-4 shadow-2xs">
+            <span class="text-[11px] font-bold uppercase tracking-wider text-rose-600">Disbursed Job Expenses</span>
+            <p id="finOvExpenses" class="text-xl font-extrabold text-rose-700 mt-1.5">0.00 ETB</p>
+            <p class="text-[11px] text-rose-500 mt-0.5">Clearance, Djibouti &amp; Freight</p>
+          </div>
+          <div class="bg-white rounded-xl border border-emerald-200 p-4 shadow-2xs">
+            <span class="text-[11px] font-bold uppercase tracking-wider text-emerald-600">Petty Cash Balance</span>
+            <p id="finOvPettyBalance" class="text-xl font-extrabold text-emerald-700 mt-1.5">0.00 ETB</p>
+            <p class="text-[11px] text-emerald-500 mt-0.5">GEBI minus WOCHI</p>
+          </div>
+          <div class="bg-white rounded-xl border border-indigo-200 p-4 shadow-2xs">
+            <span class="text-[11px] font-bold uppercase tracking-wider text-indigo-600">HR Payroll &amp; Commissions</span>
+            <p id="finOvHrPayroll" class="text-xl font-extrabold text-indigo-700 mt-1.5">0.00 ETB</p>
+            <p class="text-[11px] text-indigo-500 mt-0.5">Batch + Container Payouts</p>
+          </div>
+          <div class="bg-white rounded-xl border border-amber-200 p-4 shadow-2xs">
+            <span class="text-[11px] font-bold uppercase tracking-wider text-amber-600">Held CPO Guarantees</span>
+            <p id="finOvCpoHeld" class="text-xl font-extrabold text-amber-700 mt-1.5">0.00 ETB</p>
+            <p class="text-[11px] text-amber-500 mt-0.5">Customs / Shipping Line</p>
+          </div>
+          <div class="bg-white rounded-xl border border-sky-200 p-4 shadow-2xs">
+            <span class="text-[11px] font-bold uppercase tracking-wider text-sky-600">Client Outstanding</span>
+            <p id="finOvOutstanding" class="text-xl font-extrabold text-sky-700 mt-1.5">0.00 ETB</p>
+            <p class="text-[11px] text-sky-500 mt-0.5">Unsettled client deficits</p>
+          </div>
+          <div class="bg-white rounded-xl border border-purple-200 p-4 shadow-2xs">
+            <span class="text-[11px] font-bold uppercase tracking-wider text-purple-600">Service Fee Revenue</span>
+            <p id="finOvServiceRev" class="text-xl font-extrabold text-purple-700 mt-1.5">0.00 ETB</p>
+            <p class="text-[11px] text-purple-500 mt-0.5">Billed agency invoices</p>
+          </div>
+          <div class="bg-white rounded-xl border border-orange-200 p-4 shadow-2xs">
+            <span class="text-[11px] font-bold uppercase tracking-wider text-orange-600">Freight Balance Due</span>
+            <p id="finOvFreightDue" class="text-xl font-extrabold text-orange-700 mt-1.5">0.00 ETB</p>
+            <p class="text-[11px] text-orange-500 mt-0.5">Unpaid truck waybills</p>
+          </div>
         </div>
 
-        <!-- HR Overview KPIs -->
-        <div id="hr-section-overview" class="space-y-5">
-          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-            <div class="bg-white rounded-xl border border-slate-200 p-4 shadow-2xs">
-              <span class="text-[11px] font-bold uppercase tracking-wider text-slate-500">Active Employees</span>
-              <p id="hrKpiEmployees" class="text-2xl font-extrabold text-slate-900 mt-2">0</p>
-              <p class="text-[11px] text-slate-400 mt-0.5">Total staff in directory</p>
+        <!-- Live 4-Currency Daily FX Engine Card -->
+        <div class="bg-white rounded-xl border border-slate-200 p-5 shadow-2xs">
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-4">
+            <div>
+              <h3 class="text-sm font-bold text-slate-900 flex items-center gap-2">
+                <i data-lucide="globe" class="w-4 h-4 text-[#0284c7]"></i>
+                Live 4-Currency Daily Exchange Rates (ETB Base)
+              </h3>
+              <p id="fxMetaText" class="text-[11px] text-slate-500 mt-0.5">Auto-fetched daily via API for ETB, USD, DJF &amp; CNY</p>
             </div>
-            <div class="bg-white rounded-xl border border-sky-200 p-4 shadow-2xs">
-              <span class="text-[11px] font-bold uppercase tracking-wider text-sky-600">Active Contracts</span>
-              <p id="hrKpiContracts" class="text-2xl font-extrabold text-sky-700 mt-2">0</p>
-              <p class="text-[11px] text-sky-500 mt-0.5">Permanent &amp; fixed-term</p>
-            </div>
-            <div class="bg-white rounded-xl border border-indigo-200 p-4 shadow-2xs">
-              <span class="text-[11px] font-bold uppercase tracking-wider text-indigo-600">Est. Monthly Payroll</span>
-              <p id="hrKpiMonthlyPayroll" class="text-2xl font-extrabold text-indigo-700 mt-2">0.00 ETB</p>
-              <p class="text-[11px] text-indigo-500 mt-0.5">Basic Salary + Allowances</p>
-            </div>
-            <div class="bg-white rounded-xl border border-emerald-200 p-4 shadow-2xs">
-              <span class="text-[11px] font-bold uppercase tracking-wider text-emerald-600">Total Payroll Disbursed</span>
-              <p id="hrKpiPayrollPaid" class="text-2xl font-extrabold text-emerald-700 mt-2">0.00 ETB</p>
-              <p class="text-[11px] text-emerald-500 mt-0.5">Synced to Finance Ledger</p>
-            </div>
+            <button onclick="refreshLiveFxRates()" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#0284c7] hover:bg-[#0369a1] text-white text-xs font-bold cursor-pointer">
+              <i data-lucide="refresh-cw" class="w-3.5 h-3.5"></i> Refresh Daily Rates
+            </button>
           </div>
+          <div class="grid grid-cols-2 sm:grid-cols-4 gap-3" id="fxRatesGrid">
+            <div class="p-3 rounded-lg bg-slate-50 border border-slate-200"><div class="text-[10px] font-bold text-slate-500">ETB (Ethiopian Birr)</div><div id="fxRateETB" class="text-base font-extrabold text-slate-900 mt-1">1.0000 ETB</div></div>
+            <div class="p-3 rounded-lg bg-sky-50 border border-sky-200"><div class="text-[10px] font-bold text-sky-700">1 USD ($) ➔ ETB</div><div id="fxRateUSD" class="text-base font-extrabold text-sky-900 mt-1">--</div></div>
+            <div class="p-3 rounded-lg bg-amber-50 border border-amber-200"><div class="text-[10px] font-bold text-amber-700">1 DJF (Djibouti Franc) ➔ ETB</div><div id="fxRateDJF" class="text-base font-extrabold text-amber-900 mt-1">--</div></div>
+            <div class="p-3 rounded-lg bg-rose-50 border border-rose-200"><div class="text-[10px] font-bold text-rose-700">1 CNY (Chinese Yuan ¥) ➔ ETB</div><div id="fxRateCNY" class="text-base font-extrabold text-rose-900 mt-1">--</div></div>
+          </div>
+        </div>
+      </div>
 
+      <!-- ===================================================================== -->
+      <!-- MODULE 6: HR DEDICATED PAGES (9 SEPARATE FULL PAGES)                  -->
+      <!-- ===================================================================== -->
+      <!-- 1. HR OVERVIEW -->
+      <div id="view-hr-overview" class="space-y-6 hidden">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div>
+            <div class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-indigo-50 border border-indigo-200 text-indigo-700 text-[10px] font-bold uppercase tracking-wider mb-1">HR — Core &amp; Structure</div>
+            <h2 class="text-xl font-bold text-[#0f172a] tracking-tight">HR &amp; Workforce Overview</h2>
+            <p class="text-xs text-[#64748b]">Salaried office staff, port commission agents, attendance, leave &amp; payroll summary</p>
+          </div>
+          <div class="flex flex-wrap items-center gap-2">
+            <button onclick="openHrModal('employee')" class="inline-flex items-center gap-1.5 bg-[#0284c7] hover:bg-[#0369a1] text-white text-xs font-bold px-3.5 py-2 rounded-xl cursor-pointer"><i data-lucide="user-plus" class="w-3.5 h-3.5"></i> Add Employee</button>
+            <button onclick="openHrModal('payroll_individual')" class="inline-flex items-center gap-1.5 bg-amber-600 hover:bg-amber-700 text-white text-xs font-bold px-3.5 py-2 rounded-xl cursor-pointer"><i data-lucide="coins" class="w-3.5 h-3.5"></i> Container Commission Payout</button>
+          </div>
+        </div>
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+          <div class="bg-white rounded-xl border border-slate-200 p-4 shadow-2xs">
+            <span class="text-[11px] font-bold uppercase tracking-wider text-slate-500">Total Staff</span>
+            <p id="hrKpiEmployees" class="text-2xl font-extrabold text-slate-900 mt-2">0</p>
+            <p id="hrKpiStaffBreakdown" class="text-[11px] text-slate-400 mt-0.5">Office + Commission</p>
+          </div>
+          <div class="bg-white rounded-xl border border-sky-200 p-4 shadow-2xs">
+            <span class="text-[11px] font-bold uppercase tracking-wider text-sky-600">Active Contracts</span>
+            <p id="hrKpiContracts" class="text-2xl font-extrabold text-sky-700 mt-2">0</p>
+            <p class="text-[11px] text-sky-500 mt-0.5">Permanent &amp; fixed-term</p>
+          </div>
+          <div class="bg-white rounded-xl border border-indigo-200 p-4 shadow-2xs">
+            <span class="text-[11px] font-bold uppercase tracking-wider text-indigo-600">Est. Monthly Office Payroll</span>
+            <p id="hrKpiMonthlyPayroll" class="text-2xl font-extrabold text-indigo-700 mt-2">0.00 ETB</p>
+            <p class="text-[11px] text-indigo-500 mt-0.5">Salaried staff base + allowances</p>
+          </div>
+          <div class="bg-white rounded-xl border border-emerald-200 p-4 shadow-2xs">
+            <span class="text-[11px] font-bold uppercase tracking-wider text-emerald-600">Total Payroll &amp; Comm. Paid</span>
+            <p id="hrKpiPayrollPaid" class="text-2xl font-extrabold text-emerald-700 mt-2">0.00 ETB</p>
+            <p class="text-[11px] text-emerald-500 mt-0.5">Synced to Finance WOCHI</p>
+          </div>
+        </div>
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
           <div class="bg-white rounded-xl border border-slate-200 p-5 shadow-2xs">
-            <h3 class="text-sm font-bold text-slate-900 mb-2">HR ➔ Finance Integration Summary</h3>
-            <p class="text-xs text-slate-600">Every approved monthly Payroll Run automatically posts a <span class="font-bold text-rose-600">WOCHI (Staff Salaries)</span> entry into Module 2 (Petty Cash &amp; Treasury) and deducts from Agency Net Operating Profit in Module 5 Reports.</p>
+            <h3 class="text-sm font-bold text-slate-900 mb-1.5">Two-Track Nohada Compensation Model</h3>
+            <p class="text-xs text-slate-600 leading-relaxed"><span class="font-bold text-[#0284c7]">Track 1 (Monthly Salaried):</span> Office accountants, reception &amp; coordinators paid via Monthly Batch Payroll.<br><span class="font-bold text-amber-600">Track 2 (Per-Container Commission):</span> Port transiters &amp; clearance runners paid per container cleared/unloaded (<code class="bg-slate-100 px-1 rounded">Containers × Rate</code>), synced to Finance &amp; optionally to Job Expenses.</p>
+          </div>
+          <div class="bg-white rounded-xl border border-slate-200 p-5 shadow-2xs flex items-center justify-between">
+            <div>
+              <h3 class="text-sm font-bold text-slate-900 mb-1">Pending Leave &amp; Attendance</h3>
+              <p id="hrKpiLeaveAttSummary" class="text-xs text-slate-600">0 pending leave requests · 0 attendance logs</p>
+            </div>
+            <div class="flex gap-2">
+              <button onclick="switchView('hr-attendance')" class="px-3 py-1.5 text-xs font-bold bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-lg cursor-pointer">Attendance</button>
+              <button onclick="switchView('hr-leave')" class="px-3 py-1.5 text-xs font-bold bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-lg cursor-pointer">Leave</button>
+            </div>
           </div>
         </div>
+      </div>
 
-        <!-- HR Dynamic Table Section (Employees / Contracts / Grades / Allowances / Payroll) -->
-        <div id="hr-section-table" class="bg-white rounded-xl border border-slate-200 shadow-2xs overflow-hidden hidden">
-          <div class="px-5 py-3.5 bg-slate-50 border-b border-slate-200 flex items-center justify-between">
-            <h3 id="hrTableTitle" class="text-xs font-bold uppercase tracking-wider text-slate-800">Records</h3>
-            <button id="hrAddBtn" onclick="openHrModal('employee')" class="px-3 py-1.5 text-xs font-bold bg-[#0284c7] hover:bg-[#0369a1] text-white rounded-lg cursor-pointer">+ Add New</button>
+      <!-- 2. HR EMPLOYEES -->
+      <div id="view-hr-employees" class="space-y-5 hidden">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div>
+            <h2 class="text-xl font-bold text-[#0f172a]">Employees Directory</h2>
+            <p class="text-xs text-[#64748b]">Manage monthly salaried office staff and per-container commission transiters</p>
           </div>
-          <div class="overflow-x-auto">
-            <table class="w-full text-left border-collapse">
-              <thead id="hrTableHead"></thead>
-              <tbody id="hrTableBody" class="divide-y divide-slate-100 text-xs"></tbody>
-            </table>
+          <button onclick="openHrModal('employee')" class="inline-flex items-center gap-1.5 bg-[#0284c7] hover:bg-[#0369a1] text-white text-xs font-bold px-3.5 py-2 rounded-xl cursor-pointer"><i data-lucide="user-plus" class="w-3.5 h-3.5"></i> Add Employee</button>
+        </div>
+        <div class="bg-white rounded-xl border border-slate-200 shadow-2xs overflow-hidden">
+          <div class="overflow-x-auto"><table class="w-full text-left border-collapse"><thead id="hrEmpHead"></thead><tbody id="hrEmpBody" class="divide-y divide-slate-100 text-xs"></tbody></table></div>
+        </div>
+      </div>
+
+      <!-- 3. HR CONTRACTS -->
+      <div id="view-hr-contracts" class="space-y-5 hidden">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div>
+            <h2 class="text-xl font-bold text-[#0f172a]">Employment Contracts</h2>
+            <p class="text-xs text-[#64748b]">Permanent, fixed-term &amp; port commission agreements</p>
           </div>
+          <button onclick="openHrModal('contract')" class="inline-flex items-center gap-1.5 bg-[#0284c7] hover:bg-[#0369a1] text-white text-xs font-bold px-3.5 py-2 rounded-xl cursor-pointer">+ Add Contract</button>
+        </div>
+        <div class="bg-white rounded-xl border border-slate-200 shadow-2xs overflow-hidden">
+          <div class="overflow-x-auto"><table class="w-full text-left border-collapse"><thead id="hrConHead"></thead><tbody id="hrConBody" class="divide-y divide-slate-100 text-xs"></tbody></table></div>
+        </div>
+      </div>
+
+      <!-- 4. HR GRADES -->
+      <div id="view-hr-grades" class="space-y-5 hidden">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div>
+            <h2 class="text-xl font-bold text-[#0f172a]">Grade &amp; Level Structure</h2>
+            <p class="text-xs text-[#64748b]">Standardized salary bands across Nohada departments</p>
+          </div>
+          <button onclick="openHrModal('grade')" class="inline-flex items-center gap-1.5 bg-[#0284c7] hover:bg-[#0369a1] text-white text-xs font-bold px-3.5 py-2 rounded-xl cursor-pointer">+ Add Grade</button>
+        </div>
+        <div class="bg-white rounded-xl border border-slate-200 shadow-2xs overflow-hidden">
+          <div class="overflow-x-auto"><table class="w-full text-left border-collapse"><thead id="hrGradeHead"></thead><tbody id="hrGradeBody" class="divide-y divide-slate-100 text-xs"></tbody></table></div>
+        </div>
+      </div>
+
+      <!-- 5. HR ALLOWANCE TYPES -->
+      <div id="view-hr-allowances" class="space-y-5 hidden">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div>
+            <h2 class="text-xl font-bold text-[#0f172a]">Allowance Types</h2>
+            <p class="text-xs text-[#64748b]">Transport, housing, port per-diem &amp; phone allowances</p>
+          </div>
+          <button onclick="openHrModal('allowance')" class="inline-flex items-center gap-1.5 bg-[#0284c7] hover:bg-[#0369a1] text-white text-xs font-bold px-3.5 py-2 rounded-xl cursor-pointer">+ Add Allowance Type</button>
+        </div>
+        <div class="bg-white rounded-xl border border-slate-200 shadow-2xs overflow-hidden">
+          <div class="overflow-x-auto"><table class="w-full text-left border-collapse"><thead id="hrAllowHead"></thead><tbody id="hrAllowBody" class="divide-y divide-slate-100 text-xs"></tbody></table></div>
+        </div>
+      </div>
+
+      <!-- 6. HR ATTENDANCE MANAGEMENT -->
+      <div id="view-hr-attendance" class="space-y-5 hidden">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div>
+            <h2 class="text-xl font-bold text-[#0f172a]">Attendance Management</h2>
+            <p class="text-xs text-[#64748b]">Daily office check-in/out &amp; field port attendance (Mojo / Djibouti / Kaliti)</p>
+          </div>
+          <button onclick="openHrModal('attendance')" class="inline-flex items-center gap-1.5 bg-[#0284c7] hover:bg-[#0369a1] text-white text-xs font-bold px-3.5 py-2 rounded-xl cursor-pointer"><i data-lucide="calendar-check" class="w-3.5 h-3.5"></i> Log Daily Attendance</button>
+        </div>
+        <div class="bg-white rounded-xl border border-slate-200 shadow-2xs overflow-hidden">
+          <div class="overflow-x-auto"><table class="w-full text-left border-collapse"><thead id="hrAttHead"></thead><tbody id="hrAttBody" class="divide-y divide-slate-100 text-xs"></tbody></table></div>
+        </div>
+      </div>
+
+      <!-- 7. HR LEAVE MANAGEMENT -->
+      <div id="view-hr-leave" class="space-y-5 hidden">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div>
+            <h2 class="text-xl font-bold text-[#0f172a]">Leave Management</h2>
+            <p class="text-xs text-[#64748b]">Annual, Sick, Emergency &amp; Unpaid leave requests with Manager Approve / Reject</p>
+          </div>
+          <button onclick="openHrModal('leave')" class="inline-flex items-center gap-1.5 bg-[#0284c7] hover:bg-[#0369a1] text-white text-xs font-bold px-3.5 py-2 rounded-xl cursor-pointer"><i data-lucide="calendar-off" class="w-3.5 h-3.5"></i> New Leave Request</button>
+        </div>
+        <div class="bg-white rounded-xl border border-slate-200 shadow-2xs overflow-hidden">
+          <div class="overflow-x-auto"><table class="w-full text-left border-collapse"><thead id="hrLeaveHead"></thead><tbody id="hrLeaveBody" class="divide-y divide-slate-100 text-xs"></tbody></table></div>
+        </div>
+      </div>
+
+      <!-- 8. HR PAYROLL (BATCH) -->
+      <div id="view-hr-payroll-batch" class="space-y-5 hidden">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div>
+            <h2 class="text-xl font-bold text-[#0f172a]">Monthly Payroll (Batch — Office Staff)</h2>
+            <p class="text-xs text-[#64748b]">Run monthly salary batch for Salaried &amp; Hybrid staff — auto-posts WOCHI to Finance</p>
+          </div>
+          <button onclick="openHrModal('payroll')" class="inline-flex items-center gap-1.5 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold px-3.5 py-2 rounded-xl cursor-pointer"><i data-lucide="banknote" class="w-3.5 h-3.5"></i> Run Monthly Batch</button>
+        </div>
+        <div class="bg-white rounded-xl border border-slate-200 shadow-2xs overflow-hidden">
+          <div class="overflow-x-auto"><table class="w-full text-left border-collapse"><thead id="hrPayBatchHead"></thead><tbody id="hrPayBatchBody" class="divide-y divide-slate-100 text-xs"></tbody></table></div>
+        </div>
+      </div>
+
+      <!-- 9. HR PAYROLL (INDIVIDUAL & PER-CONTAINER COMMISSION) -->
+      <div id="view-hr-payroll-individual" class="space-y-5 hidden">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div>
+            <h2 class="text-xl font-bold text-[#0f172a]">Payroll (Individual &amp; Container Commissions)</h2>
+            <p class="text-xs text-[#64748b]">Pay individual bonuses or per-container clearance commissions (<code class="bg-slate-100 px-1 rounded">Containers × Rate</code>) synced to Finance &amp; Job Expenses</p>
+          </div>
+          <button onclick="openHrModal('payroll_individual')" class="inline-flex items-center gap-1.5 bg-amber-600 hover:bg-amber-700 text-white text-xs font-bold px-3.5 py-2 rounded-xl cursor-pointer"><i data-lucide="coins" class="w-3.5 h-3.5"></i> Pay Individual / Commission</button>
+        </div>
+        <div class="bg-white rounded-xl border border-slate-200 shadow-2xs overflow-hidden">
+          <div class="overflow-x-auto"><table class="w-full text-left border-collapse"><thead id="hrPayIndHead"></thead><tbody id="hrPayIndBody" class="divide-y divide-slate-100 text-xs"></tbody></table></div>
         </div>
       </div>
 
@@ -3321,6 +3517,7 @@
               <option value="ETB">ETB (Birr)</option>
               <option value="USD">USD ($)</option>
               <option value="DJF">DJF (Franc)</option>
+              <option value="CNY">CNY (Yuan ¥)</option>
             </select>
           </div>
           <div>

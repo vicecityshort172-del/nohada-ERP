@@ -1408,7 +1408,7 @@ app.post('/api/tax/estimate', (req, res) => {
 // =============================================================================
 
 // 9. Finance Overview KPIs
-app.get('/api/finance/overview', (req, res) => {
+app.get('/api/finance/overview', async (req, res) => {
   const db = readDB();
   const pettyList = Array.isArray(db.pettyCash) ? db.pettyCash : [];
 
@@ -1443,17 +1443,48 @@ app.get('/api/finance/overview', (req, res) => {
     else if (net > 0) totalClientPayables += net;
   });
 
+  let totalServiceRevenue = 0;
+  (db.invoices || []).forEach(inv => {
+    totalServiceRevenue += Number(inv.totalEtb || inv.total || 0);
+  });
+
+  let freightBalanceDue = 0;
+  (db.transports || []).forEach(t => {
+    const agreed = Number(t.agreedFreightEtb || t.agreedRate || 0);
+    const paid = Number(t.advancePaidEtb || t.advancePaid || 0) + Number(t.finalPaidEtb || 0);
+    if (agreed > paid) freightBalanceDue += (agreed - paid);
+  });
+
+  const hrBatchPaid = (db.hr?.payrollRuns || []).reduce((s, r) => s + (Number(r.totalNetPay) || 0), 0);
+  const hrIndPaid = (db.hr?.individualPayouts || []).reduce((s, p) => s + (Number(p.totalPay) || 0), 0);
+  const totalHrPayrollPaid = hrBatchPaid + hrIndPaid;
+
+  let fxRates = null;
+  try {
+    fxRates = await getDailyFxRates(false);
+  } catch (e) {
+    fxRates = { base: 'ETB', ratesToEtb: { ETB: 1, USD: 126.5, DJF: 0.71, CNY: 17.4 }, source: 'fallback' };
+  }
+
   res.json({
     totalGebi,
     totalWochi,
     pettyCashBalance: totalGebi - totalWochi,
     pettyEntriesCount: pettyList.length,
     totalOperatingCash,
+    totalClientDeposits: totalOperatingCash,
     totalJobExpenses,
+    totalServiceRevenue,
     totalCpoHeld,
     cpoHeldCount,
     totalClientReceivables,
-    totalClientPayables
+    totalClientOutstanding: totalClientReceivables,
+    totalClientPayables,
+    freightBalanceDue,
+    totalHrPayrollPaid,
+    hrBatchPaid,
+    hrIndPaid,
+    fxRates
   });
 });
 
@@ -2221,12 +2252,18 @@ app.get('/api/admin/reports', (req, res) => {
   });
 
   const hrPayrollRuns = Array.isArray(db.hr?.payrollRuns) ? db.hr.payrollRuns : [];
+  const hrIndividualPayouts = Array.isArray(db.hr?.individualPayouts) ? db.hr.individualPayouts : [];
   let totalHrPayrollPaid = 0;
   let unsyncedPayroll = 0;
   hrPayrollRuns.forEach(r => {
     const net = Number(r.totalNetPay || 0);
     totalHrPayrollPaid += net;
     if (!r.syncedToFinance) unsyncedPayroll += net;
+  });
+  hrIndividualPayouts.forEach(p => {
+    const pay = Number(p.totalPay || 0);
+    totalHrPayrollPaid += pay;
+    if (!p.syncedToFinance) unsyncedPayroll += pay;
   });
 
   res.json({
@@ -2365,7 +2402,70 @@ app.post('/api/admin/import', (req, res) => {
 });
 
 // =========================================================================
-// MODULE 6: HR — CORE & STRUCTURE + PAYROLL ➔ FINANCE INTEGRATION
+// REAL-TIME 4-CURRENCY DAILY FX ENGINE (ETB, USD, DJF, CNY)
+// =========================================================================
+
+async function getDailyFxRates(forceRefresh = false) {
+  const db = readDB();
+  const todayKey = new Date().toISOString().split('T')[0];
+  const cached = db.fxRates;
+
+  if (!forceRefresh && cached && cached.dateKey === todayKey && cached.rates?.USD && cached.rates?.CNY && cached.rates?.DJF) {
+    return cached;
+  }
+
+  try {
+    const resp = await fetch('https://open.er-api.com/v6/latest/USD', { signal: AbortSignal.timeout(7000) });
+    if (resp.ok) {
+      const data = await resp.json();
+      const r = data.rates || {};
+      if (r.ETB && r.CNY && r.DJF) {
+        const usdToEtb = Number(r.ETB);
+        const cnyToEtb = Number((usdToEtb / Number(r.CNY)).toFixed(4));
+        const djfToEtb = Number((usdToEtb / Number(r.DJF)).toFixed(4));
+        const fresh = {
+          base: 'ETB',
+          dateKey: todayKey,
+          lastUpdated: new Date().toISOString(),
+          source: 'open.er-api.com (Live Daily)',
+          rates: {
+            ETB: 1,
+            USD: Number(usdToEtb.toFixed(4)),
+            CNY: cnyToEtb,
+            DJF: djfToEtb
+          }
+        };
+        db.fxRates = fresh;
+        writeDB(db);
+        return fresh;
+      }
+    }
+  } catch (err) {
+    console.warn('FX live fetch failed, using fallback:', err.message);
+  }
+
+  if (cached && cached.rates) return cached;
+  return {
+    base: 'ETB',
+    dateKey: todayKey,
+    lastUpdated: new Date().toISOString(),
+    source: 'Fallback Reference Rate',
+    rates: { ETB: 1, USD: 126.5, CNY: 17.4, DJF: 0.71 }
+  };
+}
+
+app.get('/api/fx/rates', async (req, res) => {
+  const fx = await getDailyFxRates(false);
+  res.json(fx);
+});
+
+app.post('/api/fx/refresh', async (req, res) => {
+  const fx = await getDailyFxRates(true);
+  res.json(fx);
+});
+
+// =========================================================================
+// MODULE 6: HR — CORE, ATTENDANCE, LEAVE & DUAL-PAY PAYROLL ➔ FINANCE
 // =========================================================================
 
 function ensureHrCollections(db) {
@@ -2377,7 +2477,7 @@ function ensureHrCollections(db) {
       { id: 'grd-1', code: 'G-1', title: 'Director / Operations Manager', minSalary: 35000, maxSalary: 80000 },
       { id: 'grd-2', code: 'G-2', title: 'Senior Customs Declarant / Accountant', minSalary: 18000, maxSalary: 35000 },
       { id: 'grd-3', code: 'G-3', title: 'Clearing / Transit Officer', minSalary: 10000, maxSalary: 18000 },
-      { id: 'grd-4', code: 'G-4', title: 'Driver / Messenger / Cleaner', minSalary: 5000, maxSalary: 12000 }
+      { id: 'grd-4', code: 'G-4', title: 'Field / Port Commission Worker & Driver', minSalary: 5000, maxSalary: 15000 }
     ];
   }
   if (!Array.isArray(db.hr.allowances)) {
@@ -2387,40 +2487,59 @@ function ensureHrCollections(db) {
       { id: 'alw-3', name: 'Mojo / Djibouti Field Per Diem', defaultAmount: 3000, taxable: false }
     ];
   }
+  if (!Array.isArray(db.hr.attendance)) db.hr.attendance = [];
+  if (!Array.isArray(db.hr.leaveRequests)) db.hr.leaveRequests = [];
   if (!Array.isArray(db.hr.payrollRuns)) db.hr.payrollRuns = [];
+  if (!Array.isArray(db.hr.individualPayouts)) db.hr.individualPayouts = [];
 }
 
 app.get('/api/hr/data', (req, res) => {
   const db = readDB();
   ensureHrCollections(db);
 
+  const today = new Date().toISOString().split('T')[0];
   const activeEmployees = db.hr.employees.filter(e => (e.status || 'ACTIVE').toUpperCase() === 'ACTIVE');
+  const salariedCount = activeEmployees.filter(e => (e.payType || 'SALARIED').toUpperCase() !== 'COMMISSION').length;
+  const commissionCount = activeEmployees.filter(e => ['COMMISSION', 'BOTH'].includes((e.payType || '').toUpperCase())).length;
   const activeContracts = db.hr.contracts.filter(c => (c.status || 'ACTIVE').toUpperCase() === 'ACTIVE');
-  const totalMonthlyPayroll = activeEmployees.reduce((s, e) => s + Number(e.basicSalary || 0) + Number(e.monthlyAllowance || 0), 0);
-  const totalPayrollPaid = db.hr.payrollRuns.reduce((s, r) => s + Number(r.totalNetPay || 0), 0);
+  const totalMonthlyPayroll = activeEmployees
+    .filter(e => (e.payType || 'SALARIED').toUpperCase() !== 'COMMISSION')
+    .reduce((s, e) => s + Number(e.basicSalary || 0) + Number(e.monthlyAllowance || 0), 0);
+
+  const totalBatchPaid = db.hr.payrollRuns.reduce((s, r) => s + Number(r.totalNetPay || 0), 0);
+  const totalIndividualPaid = db.hr.individualPayouts.reduce((s, p) => s + Number(p.amountEtb || 0), 0);
+  const presentToday = db.hr.attendance.filter(a => a.date === today && ['PRESENT_OFFICE', 'FIELD_PORT', 'LATE'].includes((a.status || '').toUpperCase())).length;
+  const pendingLeaveCount = db.hr.leaveRequests.filter(l => (l.status || 'PENDING').toUpperCase() === 'PENDING').length;
 
   res.json({
     overview: {
       totalEmployees: db.hr.employees.length,
       activeEmployees: activeEmployees.length,
+      salariedCount,
+      commissionCount,
       activeContracts: activeContracts.length,
+      presentToday,
+      pendingLeaveCount,
       totalMonthlyPayroll,
-      totalGrades: db.hr.grades.length,
-      totalAllowances: db.hr.allowances.length,
-      totalPayrollPaid
+      totalBatchPaid,
+      totalIndividualPaid,
+      totalPayrollPaid: totalBatchPaid + totalIndividualPaid
     },
     employees: db.hr.employees,
     contracts: db.hr.contracts,
     grades: db.hr.grades,
     allowances: db.hr.allowances,
-    payrollRuns: db.hr.payrollRuns
+    attendance: db.hr.attendance,
+    leaveRequests: db.hr.leaveRequests,
+    payrollRuns: db.hr.payrollRuns,
+    individualPayouts: db.hr.individualPayouts
   });
 });
 
 app.post('/api/hr/employees', (req, res) => {
   const db = readDB();
   ensureHrCollections(db);
-  const { fullName, department, roleTitle, grade, phone, bankAccount, hireDate, basicSalary, monthlyAllowance, status } = req.body || {};
+  const { fullName, department, roleTitle, grade, payType, phone, bankAccount, hireDate, basicSalary, monthlyAllowance, commissionPerContainer, status } = req.body || {};
   if (!fullName) return res.status(400).json({ error: 'Employee full name is required' });
 
   const emp = {
@@ -2429,11 +2548,13 @@ app.post('/api/hr/employees', (req, res) => {
     department: String(department || 'Operations').trim(),
     roleTitle: String(roleTitle || 'Clearing Officer').trim(),
     grade: String(grade || 'G-3').trim(),
+    payType: String(payType || 'SALARIED').toUpperCase(),
     phone: String(phone || '').trim(),
     bankAccount: String(bankAccount || '').trim(),
     hireDate: hireDate || new Date().toISOString().split('T')[0],
     basicSalary: Number(basicSalary || 0),
     monthlyAllowance: Number(monthlyAllowance || 0),
+    commissionPerContainer: Number(commissionPerContainer || 0),
     status: String(status || 'ACTIVE').toUpperCase()
   };
   db.hr.employees.unshift(emp);
@@ -2528,17 +2649,98 @@ app.delete('/api/hr/allowances/:id', (req, res) => {
   res.json({ success: true });
 });
 
+// Attendance Management
+app.post('/api/hr/attendance', (req, res) => {
+  const db = readDB();
+  ensureHrCollections(db);
+  const { employeeId, employeeName, date, status, checkIn, portLocation, notes } = req.body || {};
+  if (!employeeName) return res.status(400).json({ error: 'Employee name is required' });
+
+  const attDate = date || new Date().toISOString().split('T')[0];
+  const existingIdx = db.hr.attendance.findIndex(a => a.date === attDate && a.employeeName.toLowerCase() === employeeName.trim().toLowerCase());
+
+  const rec = {
+    id: existingIdx >= 0 ? db.hr.attendance[existingIdx].id : `att-${Date.now()}`,
+    employeeId: employeeId || '',
+    employeeName: String(employeeName).trim(),
+    date: attDate,
+    status: String(status || 'PRESENT_OFFICE').toUpperCase(),
+    checkIn: checkIn || '08:30',
+    portLocation: String(portLocation || 'Addis Office').trim(),
+    notes: String(notes || '').trim()
+  };
+
+  if (existingIdx >= 0) db.hr.attendance[existingIdx] = rec;
+  else db.hr.attendance.unshift(rec);
+
+  writeDB(db);
+  res.status(201).json({ success: true, record: rec });
+});
+
+app.delete('/api/hr/attendance/:id', (req, res) => {
+  const db = readDB();
+  ensureHrCollections(db);
+  db.hr.attendance = db.hr.attendance.filter(a => a.id !== req.params.id);
+  writeDB(db);
+  res.json({ success: true });
+});
+
+// Leave Management
+app.post('/api/hr/leave', (req, res) => {
+  const db = readDB();
+  ensureHrCollections(db);
+  const { employeeName, leaveType, startDate, endDate, days, reason } = req.body || {};
+  if (!employeeName || !startDate) return res.status(400).json({ error: 'Employee name and start date are required' });
+
+  const lv = {
+    id: `lv-${Date.now()}`,
+    employeeName: String(employeeName).trim(),
+    leaveType: String(leaveType || 'Annual Leave').trim(),
+    startDate,
+    endDate: endDate || startDate,
+    days: Number(days || 1),
+    reason: String(reason || '').trim(),
+    status: 'PENDING',
+    createdAt: new Date().toISOString()
+  };
+  db.hr.leaveRequests.unshift(lv);
+  writeDB(db);
+  res.status(201).json({ success: true, leave: lv });
+});
+
+app.put('/api/hr/leave/:id', (req, res) => {
+  const db = readDB();
+  ensureHrCollections(db);
+  const lv = db.hr.leaveRequests.find(l => l.id === req.params.id);
+  if (!lv) return res.status(404).json({ error: 'Leave request not found' });
+  lv.status = String(req.body?.status || 'APPROVED').toUpperCase();
+  writeDB(db);
+  res.json({ success: true, leave: lv });
+});
+
+app.delete('/api/hr/leave/:id', (req, res) => {
+  const db = readDB();
+  ensureHrCollections(db);
+  db.hr.leaveRequests = db.hr.leaveRequests.filter(l => l.id !== req.params.id);
+  writeDB(db);
+  res.json({ success: true });
+});
+
+// Batch Payroll (Monthly Salaried Staff)
 app.post('/api/hr/payroll', (req, res) => {
   const db = readDB();
   ensureHrCollections(db);
   const { month, accountSource, deductionsEtb, syncToFinance, notes } = req.body || {};
-  const active = db.hr.employees.filter(e => (e.status || 'ACTIVE').toUpperCase() === 'ACTIVE');
-  if (active.length === 0) {
-    return res.status(400).json({ error: 'No active employees found to run payroll' });
+  const salariedActive = db.hr.employees.filter(e =>
+    (e.status || 'ACTIVE').toUpperCase() === 'ACTIVE' &&
+    (e.payType || 'SALARIED').toUpperCase() !== 'COMMISSION'
+  );
+  if (salariedActive.length === 0) {
+    return res.status(400).json({ error: 'No active Salaried employees found for Batch Payroll' });
   }
 
-  const totalBasic = active.reduce((s, e) => s + Number(e.basicSalary || 0), 0);
-  const totalAllowances = active.reduce((s, e) => s + Number(e.monthlyAllowance || 0), 0);
+  const totalBasic = salariedActive.reduce((s, e) => s + Number(e.basicSalary || 0), 0);
+  const totalAllowances = salariedActive.reduce((s, e) => s + Number(e.monthlyAllowance || 0), 0);
   const totalGross = totalBasic + totalAllowances;
   const deductions = Number(deductionsEtb || 0);
   const totalNetPay = Math.max(0, totalGross - deductions);
@@ -2548,7 +2750,7 @@ app.post('/api/hr/payroll', (req, res) => {
     id: `pay-${Date.now()}`,
     month: runMonth,
     runDate: new Date().toISOString().split('T')[0],
-    employeeCount: active.length,
+    employeeCount: salariedActive.length,
     totalBasic,
     totalAllowances,
     deductionsEtb: deductions,
@@ -2568,18 +2770,91 @@ app.post('/api/hr/payroll', (req, res) => {
       entryType: 'WOCHI',
       accountSource: run.accountSource,
       fromPerson: '',
-      category: 'Staff Salaries (HR Payroll)',
-      description: `Monthly Payroll Run (${run.month}) — ${run.employeeCount} Staff`,
+      category: 'Staff Salaries (Batch Payroll)',
+      description: `Batch Payroll (${run.month}) — ${run.employeeCount} Salaried Staff`,
       qty: run.employeeCount,
       amount: totalNetPay,
       linkedJobRef: '',
-      nbNote: run.notes || 'Auto-synced from HR Payroll',
+      nbNote: run.notes || 'Auto-synced from HR Batch Payroll',
       createdAt: new Date().toISOString()
     });
   }
 
   writeDB(db);
   res.status(201).json({ success: true, payrollRun: run });
+});
+
+// Individual & Per-Container Commission Payout
+app.post('/api/hr/payroll/individual', (req, res) => {
+  const db = readDB();
+  ensureHrCollections(db);
+  const { employeeName, payoutType, jobRef, containerCount, ratePerContainer, amountEtb, accountSource, syncToFinance, syncToJobExpenses, notes } = req.body || {};
+  if (!employeeName) return res.status(400).json({ error: 'Employee name is required' });
+
+  const qty = Number(containerCount || 1);
+  const rate = Number(ratePerContainer || 0);
+  const finalAmount = Number(amountEtb || 0) > 0 ? Number(amountEtb) : (qty * rate);
+  if (finalAmount <= 0) return res.status(400).json({ error: 'Payout amount must be greater than 0' });
+
+  const payout = {
+    id: `payind-${Date.now()}`,
+    date: new Date().toISOString().split('T')[0],
+    employeeName: String(employeeName).trim(),
+    payoutType: String(payoutType || 'COMMISSION').toUpperCase(),
+    jobRef: String(jobRef || '').trim(),
+    containerCount: qty,
+    ratePerContainer: rate,
+    amountEtb: finalAmount,
+    accountSource: accountSource || 'Abmehut Telebirr',
+    syncedToFinance: Boolean(syncToFinance),
+    syncedToJobExpenses: Boolean(syncToJobExpenses),
+    notes: String(notes || '').trim()
+  };
+
+  db.hr.individualPayouts.unshift(payout);
+
+  if (syncToFinance) {
+    if (!Array.isArray(db.pettyCash)) db.pettyCash = [];
+    db.pettyCash.unshift({
+      id: `pc-ind-${payout.id}`,
+      date: payout.date,
+      entryType: 'WOCHI',
+      accountSource: payout.accountSource,
+      fromPerson: '',
+      category: payout.payoutType === 'COMMISSION' ? 'Container Commission (HR)' : 'Individual Salary / Advance',
+      description: `${payout.employeeName} — ${payout.payoutType === 'COMMISSION' ? `${qty} Container(s) Commission` : 'Individual Payout'}`,
+      qty,
+      amount: finalAmount,
+      linkedJobRef: payout.jobRef,
+      nbNote: payout.notes || 'Auto-synced from HR Individual/Commission',
+      createdAt: new Date().toISOString()
+    });
+  }
+
+  if (syncToJobExpenses && payout.jobRef) {
+    const cleanRef = payout.jobRef.toLowerCase();
+    const matchedJob = (db.jobs || []).find(j => j.fileRefNumber && (j.fileRefNumber.toLowerCase() === cleanRef || j.fileRefNumber.replace('/', '-').toLowerCase() === cleanRef));
+    if (matchedJob) {
+      if (!matchedJob.expenses) matchedJob.expenses = [];
+      matchedJob.expenses.push({
+        id: `exp-hr-${payout.id}`,
+        date: payout.date,
+        category: 'Clearing Commission',
+        description: `Container Commission — ${payout.employeeName} (${qty} ctr)`,
+        currency: 'ETB',
+        originalAmount: finalAmount,
+        exchangeRate: 1,
+        amount: finalAmount,
+        paidTo: payout.employeeName,
+        receiptNo: payout.id,
+        containerRef: null,
+        attachment: null
+      });
+    }
+  }
+
+  writeDB(db);
+  res.status(201).json({ success: true, payout });
 });
 
 // Serve Nohada Public Website at / and ERP Login/Dashboard at /Login
