@@ -1826,6 +1826,280 @@ app.put('/api/jobs/:id/billing', (req, res) => {
   res.json({ success: true, billing: job.billing });
 });
 
+// =============================================================================
+// RECEPTION & 10-POINT DOCUMENT CHECKLIST ENDPOINTS
+// =============================================================================
+
+function defaultChecklistDocuments() {
+  return [
+    { code: "DOC_INV", name: "1. Commercial Invoice", required: true, status: "PENDING", fileUrl: "", fileName: "", uploadDate: null },
+    { code: "DOC_PKG", name: "2. Packing List", required: true, status: "PENDING", fileUrl: "", fileName: "", uploadDate: null },
+    { code: "DOC_BOL", name: "3. Bill of Lading (BL / AWB)", required: true, status: "PENDING", fileUrl: "", fileName: "", uploadDate: null },
+    { code: "DOC_BANK", name: "4. Bank Import Permit & FX Approval", required: true, status: "PENDING", fileUrl: "", fileName: "", uploadDate: null },
+    { code: "DOC_COO", name: "5. Certificate of Origin (COO)", required: true, status: "PENDING", fileUrl: "", fileName: "", uploadDate: null },
+    { code: "DOC_DEC", name: "6. Customs Duty & Tax Declaration", required: true, status: "PENDING", fileUrl: "", fileName: "", uploadDate: null },
+    { code: "DOC_TIN", name: "7. TIN & Business License Copy", required: true, status: "PENDING", fileUrl: "", fileName: "", uploadDate: null },
+    { code: "DOC_INS", name: "8. Insurance Certificate", required: true, status: "PENDING", fileUrl: "", fileName: "", uploadDate: null },
+    { code: "DOC_QUAL", name: "9. Quality / Inspection Cert (ECA/SONCAP)", required: false, status: "PENDING", fileUrl: "", fileName: "", uploadDate: null },
+    { code: "DOC_AUTH", name: "10. Authorization & Support Letter", required: true, status: "PENDING", fileUrl: "", fileName: "", uploadDate: null }
+  ];
+}
+
+function initReceptionData(db) {
+  if (!db.reception || !Array.isArray(db.reception)) {
+    db.reception = [
+      {
+        id: "REC-2026-001",
+        bookingRef: "REC-2026-001",
+        fullName: "Abebe Bikila",
+        companyName: "Ethiopian Coffee Export PLC",
+        phone: "0911223344",
+        address: "Addis Ababa / Kirkos / Woreda 03",
+        cargoType: "Import Customs Clearing (40ft HQ Container)",
+        declarationNo: "DEC-884920",
+        blNumber: "MSK-9948271",
+        source: "CLIENT_PORTAL",
+        status: "Pending",
+        statusNotes: "Documents uploaded, awaiting Bank Permit confirmation.",
+        createdAt: "2026-03-30T10:15:00Z",
+        updatedAt: "2026-03-30T10:15:00Z",
+        documents: [
+          { code: "DOC_INV", name: "1. Commercial Invoice", required: true, status: "UPLOADED", fileUrl: "/uploads/invoice_001.pdf", fileName: "Commercial_Invoice_Abebe.pdf", uploadDate: "2026-03-30" },
+          { code: "DOC_PKG", name: "2. Packing List", required: true, status: "UPLOADED", fileUrl: "/uploads/packing_001.pdf", fileName: "Packing_List_Abebe.pdf", uploadDate: "2026-03-30" },
+          { code: "DOC_BOL", name: "3. Bill of Lading (BL / AWB)", required: true, status: "UPLOADED", fileUrl: "/uploads/bl_001.pdf", fileName: "Bill_of_Lading_MSK.pdf", uploadDate: "2026-03-30" },
+          { code: "DOC_BANK", name: "4. Bank Import Permit & FX Approval", required: true, status: "PENDING", fileUrl: "", fileName: "", uploadDate: null },
+          { code: "DOC_COO", name: "5. Certificate of Origin (COO)", required: true, status: "UPLOADED", fileUrl: "/uploads/coo_001.pdf", fileName: "Origin_Certificate.pdf", uploadDate: "2026-03-30" },
+          { code: "DOC_DEC", name: "6. Customs Duty & Tax Declaration", required: true, status: "PENDING", fileUrl: "", fileName: "", uploadDate: null },
+          { code: "DOC_TIN", name: "7. TIN & Business License Copy", required: true, status: "UPLOADED", fileUrl: "/uploads/tin_001.pdf", fileName: "TIN_License_Copy.pdf", uploadDate: "2026-03-30" },
+          { code: "DOC_INS", name: "8. Insurance Certificate", required: true, status: "UPLOADED", fileUrl: "/uploads/insurance_001.pdf", fileName: "Marine_Insurance.pdf", uploadDate: "2026-03-30" },
+          { code: "DOC_QUAL", name: "9. Quality / Inspection Cert (ECA/SONCAP)", required: false, status: "PENDING", fileUrl: "", fileName: "", uploadDate: null },
+          { code: "DOC_AUTH", name: "10. Authorization & Support Letter", required: true, status: "UPLOADED", fileUrl: "/uploads/auth_letter.pdf", fileName: "Authorization_Letter.pdf", uploadDate: "2026-03-30" }
+        ]
+      },
+      {
+        id: "REC-2026-002",
+        bookingRef: "REC-2026-002",
+        fullName: "Selamawit Kebede",
+        companyName: "Kebede General Trading",
+        phone: "0912445566",
+        address: "Addis Ababa / Bole / Woreda 02",
+        cargoType: "Spare Parts Customs Clearance",
+        declarationNo: "DEC-904112",
+        blNumber: "EGL-4488219",
+        source: "RECEPTION_DESK",
+        status: "Approved",
+        statusNotes: "All 10 documents verified. Ready for Blue File creation.",
+        createdAt: "2026-03-31T08:30:00Z",
+        updatedAt: "2026-03-31T09:00:00Z",
+        documents: [
+          { code: "DOC_INV", name: "1. Commercial Invoice", required: true, status: "UPLOADED", fileUrl: "/uploads/inv_002.pdf", fileName: "Inv_Selamawit.pdf", uploadDate: "2026-03-31" },
+          { code: "DOC_PKG", name: "2. Packing List", required: true, status: "UPLOADED", fileUrl: "/uploads/pkg_002.pdf", fileName: "Pkg_Selamawit.pdf", uploadDate: "2026-03-31" },
+          { code: "DOC_BOL", name: "3. Bill of Lading (BL / AWB)", required: true, status: "UPLOADED", fileUrl: "/uploads/bol_002.pdf", fileName: "BL_Evergreen.pdf", uploadDate: "2026-03-31" },
+          { code: "DOC_BANK", name: "4. Bank Import Permit & FX Approval", required: true, status: "UPLOADED", fileUrl: "/uploads/bank_002.pdf", fileName: "CBE_FX_Permit.pdf", uploadDate: "2026-03-31" },
+          { code: "DOC_COO", name: "5. Certificate of Origin (COO)", required: true, status: "UPLOADED", fileUrl: "/uploads/coo_002.pdf", fileName: "COO_China.pdf", uploadDate: "2026-03-31" },
+          { code: "DOC_DEC", name: "6. Customs Duty & Tax Declaration", required: true, status: "UPLOADED", fileUrl: "/uploads/dec_002.pdf", fileName: "Declaration_Form.pdf", uploadDate: "2026-03-31" },
+          { code: "DOC_TIN", name: "7. TIN & Business License Copy", required: true, status: "UPLOADED", fileUrl: "/uploads/tin_002.pdf", fileName: "TIN_0109923.pdf", uploadDate: "2026-03-31" },
+          { code: "DOC_INS", name: "8. Insurance Certificate", required: true, status: "UPLOADED", fileUrl: "/uploads/ins_002.pdf", fileName: "Nyala_Insurance.pdf", uploadDate: "2026-03-31" },
+          { code: "DOC_QUAL", name: "9. Quality / Inspection Cert (ECA/SONCAP)", required: false, status: "UPLOADED", fileUrl: "/uploads/qual_002.pdf", fileName: "ECA_Inspection.pdf", uploadDate: "2026-03-31" },
+          { code: "DOC_AUTH", name: "10. Authorization & Support Letter", required: true, status: "UPLOADED", fileUrl: "/uploads/auth_002.pdf", fileName: "Power_Of_Attorney.pdf", uploadDate: "2026-03-31" }
+        ]
+      }
+    ];
+    writeDB(db);
+  }
+}
+
+// Get all reception entries
+app.get('/api/reception', (req, res) => {
+  const db = readDB();
+  initReceptionData(db);
+  const { search, status } = req.query;
+  let list = db.reception || [];
+
+  if (search) {
+    const q = search.toLowerCase();
+    list = list.filter(item =>
+      (item.fullName || '').toLowerCase().includes(q) ||
+      (item.companyName || '').toLowerCase().includes(q) ||
+      (item.phone || '').toLowerCase().includes(q) ||
+      (item.bookingRef || '').toLowerCase().includes(q) ||
+      (item.address || '').toLowerCase().includes(q)
+    );
+  }
+
+  if (status && status !== 'ALL') {
+    list = list.filter(item => (item.status || '').toUpperCase() === status.toUpperCase());
+  }
+
+  const enhancedList = list.map(item => {
+    const docs = item.documents || [];
+    const uploadedCount = docs.filter(d => d.status === 'UPLOADED' || (d.fileUrl && d.fileUrl.length > 0)).length;
+    return {
+      ...item,
+      uploadedDocCount: uploadedCount,
+      totalDocCount: docs.length || 10,
+      completionPercent: Math.round((uploadedCount / (docs.length || 10)) * 100)
+    };
+  });
+
+  res.json(enhancedList);
+});
+
+// Create new reception entry (Manual Reception / Client Online Booking)
+app.post('/api/reception', (req, res) => {
+  const db = readDB();
+  initReceptionData(db);
+
+  const { fullName, companyName, phone, address, cargoType, declarationNo, blNumber, source, uploadedDocs } = req.body;
+
+  if (!fullName || !phone || !address) {
+    return res.status(400).json({ error: 'Full Name, Phone Number, and Address are required.' });
+  }
+
+  const nextNum = (db.reception.length + 1).toString().padStart(3, '0');
+  const newId = `REC-2026-${nextNum}`;
+
+  const defaultDocs = defaultChecklistDocuments();
+  if (Array.isArray(uploadedDocs)) {
+    uploadedDocs.forEach(uDoc => {
+      const target = defaultDocs.find(d => d.code === uDoc.code);
+      if (target) {
+        target.status = 'UPLOADED';
+        target.fileUrl = uDoc.fileUrl || `/uploads/${uDoc.fileName || 'document.pdf'}`;
+        target.fileName = uDoc.fileName || target.name;
+        target.uploadDate = new Date().toISOString().split('T')[0];
+      }
+    });
+  }
+
+  const newEntry = {
+    id: newId,
+    bookingRef: newId,
+    fullName: fullName.trim(),
+    companyName: (companyName || '').trim(),
+    phone: phone.trim(),
+    address: address.trim(),
+    cargoType: cargoType || 'Import Customs Clearing',
+    declarationNo: (declarationNo || '').trim(),
+    blNumber: (blNumber || '').trim(),
+    source: source || 'RECEPTION_DESK',
+    status: 'Pending',
+    statusNotes: 'Registered at Reception. Awaiting document review.',
+    createdAt: new Date().toISOString(),
+    updatedAt: new Date().toISOString(),
+    documents: defaultDocs
+  };
+
+  db.reception.unshift(newEntry);
+  writeDB(db);
+
+  res.status(201).json({ success: true, message: 'Reception entry created successfully', entry: newEntry });
+});
+
+// Update Reception Entry Status (Pending / Approved / Rejected)
+app.put('/api/reception/:id/status', (req, res) => {
+  const db = readDB();
+  initReceptionData(db);
+
+  const { status, statusNotes } = req.body;
+  const entry = db.reception.find(r => r.id === req.params.id);
+
+  if (!entry) {
+    return res.status(404).json({ error: 'Reception entry not found' });
+  }
+
+  if (status) entry.status = status;
+  if (statusNotes !== undefined) entry.statusNotes = statusNotes;
+  entry.updatedAt = new Date().toISOString();
+
+  writeDB(db);
+  res.json({ success: true, message: `Status updated to ${entry.status}`, entry });
+});
+
+// Update a specific 10-point document for a reception entry
+app.put('/api/reception/:id/document', (req, res) => {
+  const db = readDB();
+  initReceptionData(db);
+
+  const { docCode, fileUrl, fileName, status } = req.body;
+  const entry = db.reception.find(r => r.id === req.params.id);
+
+  if (!entry) {
+    return res.status(404).json({ error: 'Reception entry not found' });
+  }
+
+  const doc = (entry.documents || []).find(d => d.code === docCode);
+  if (!doc) {
+    return res.status(404).json({ error: 'Document code not found in 10-point checklist' });
+  }
+
+  if (fileUrl !== undefined) doc.fileUrl = fileUrl;
+  if (fileName !== undefined) doc.fileName = fileName;
+  if (status) doc.status = status;
+  doc.uploadDate = new Date().toISOString().split('T')[0];
+  entry.updatedAt = new Date().toISOString();
+
+  writeDB(db);
+  res.json({ success: true, message: `Document ${doc.name} updated`, entry });
+});
+
+// Convert Reception Entry into Blue Job File
+app.post('/api/reception/:id/convert-to-job', (req, res) => {
+  const db = readDB();
+  initReceptionData(db);
+
+  const entry = db.reception.find(r => r.id === req.params.id);
+  if (!entry) {
+    return res.status(404).json({ error: 'Reception entry not found' });
+  }
+
+  const nextJobNum = (db.jobs.length + 245).toString();
+  const fileRef = `ABM00${nextJobNum}/26`;
+
+  const newJob = {
+    id: `job-${Date.now()}`,
+    fileRefNumber: fileRef,
+    consignee: {
+      name: entry.fullName + (entry.companyName ? ` (${entry.companyName})` : ''),
+      phone: entry.phone,
+      address: entry.address,
+      tin: 'PENDING-TIN',
+      customerRep: entry.fullName
+    },
+    assignedStaff: 'Imran (Director / Admin)',
+    status: 'Opened at Reception',
+    statusStep: 1,
+    operationPort: 'MOJ',
+    blNumber: entry.blNumber || 'PENDING-BL',
+    shippingLine: 'Maersk Line',
+    originPort: 'Origin Port',
+    destinationPort: 'Mojo Dry Port',
+    deliveryTerms: 'FOB',
+    cargoDescription: entry.cargoType || 'General Cargo',
+    packageQty: 100,
+    containerNumber: 'PENDING',
+    containerType: "1*40' HQ",
+    freeDaysRemaining: 15,
+    declaration: {
+      decRequestDate: new Date().toISOString().split('T')[0],
+      decNumber: entry.declarationNo || 'Pending Dec',
+      customsTaxTotal: 0
+    },
+    deposits: [],
+    expenses: [],
+    documents: entry.documents
+  };
+
+  db.jobs.unshift(newJob);
+  entry.status = 'Approved';
+  entry.statusNotes = `Converted to Blue Job File (${fileRef})`;
+  entry.convertedJobId = newJob.id;
+  entry.convertedFileRef = fileRef;
+  writeDB(db);
+
+  res.json({ success: true, message: `Reception entry converted to Job File ${fileRef}`, job: newJob });
+});
+
 // =========================================================================
 // MODULE 5: STAFF AUTH, EXECUTIVE REPORTS & REAL EXCEL/CSV IMPORTER
 // =========================================================================

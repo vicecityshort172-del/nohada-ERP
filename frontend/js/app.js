@@ -1918,7 +1918,7 @@ function switchView(viewName) {
   }
 
   // Hide all views
-  const views = ['dashboard', 'jobs', 'dj', 'pettycash', 'cpo', 'clients', 'invoices', 'transport', 'newtransport', 'reports', 'tax', 'cockpit', 'newjob'];
+  const views = ['dashboard', 'reception', 'jobs', 'dj', 'pettycash', 'cpo', 'clients', 'invoices', 'transport', 'newtransport', 'reports', 'tax', 'cockpit', 'newjob'];
   views.forEach(v => {
     const el = document.getElementById(`view-${v}`);
     if (el) el.classList.add('hidden');
@@ -1936,6 +1936,9 @@ function switchView(viewName) {
   const breadcrumb = document.getElementById('breadcrumbCurrent');
   if (viewName === 'dashboard') {
     breadcrumb.textContent = 'Dashboard';
+  } else if (viewName === 'reception') {
+    breadcrumb.textContent = 'Module 1: Reception Desk & 10-Point Document Registry';
+    loadReceptionView();
   } else if (viewName === 'jobs') {
     breadcrumb.textContent = 'Job Files Registry (Blue Jackets)';
     loadJobsTable();
@@ -2015,9 +2018,9 @@ function applyStaffSessionUI() {
   const role = (currentStaffUser.role || 'ADMIN').toUpperCase();
   const roleAllowedNavs = {
     ADMIN: null, // all
-    OPERATIONS: ['nav-dashboard', 'nav-jobs', 'nav-newjob', 'nav-dj', 'nav-tax', 'nav-cockpit', 'nav-transport', 'nav-newtransport'],
-    FINANCE: ['nav-dashboard', 'nav-jobs', 'nav-cockpit', 'nav-pettycash', 'nav-cpo', 'nav-clients', 'nav-invoices', 'nav-reports'],
-    DJIBOUTI: ['nav-dashboard', 'nav-dj', 'nav-transport', 'nav-newtransport']
+    OPERATIONS: ['nav-dashboard', 'nav-reception', 'nav-jobs', 'nav-newjob', 'nav-dj', 'nav-tax', 'nav-cockpit', 'nav-transport', 'nav-newtransport'],
+    FINANCE: ['nav-dashboard', 'nav-reception', 'nav-jobs', 'nav-cockpit', 'nav-pettycash', 'nav-cpo', 'nav-clients', 'nav-invoices', 'nav-reports'],
+    DJIBOUTI: ['nav-dashboard', 'nav-reception', 'nav-dj', 'nav-transport', 'nav-newtransport']
   };
   const allowed = roleAllowedNavs[role] || null;
   document.querySelectorAll('.sidebar-nav-item').forEach(el => {
@@ -3943,6 +3946,427 @@ function autoCalcNewJobTillDate() {
       d.setDate(d.getDate() + freeVal);
       tillEl.value = d.toISOString().split('T')[0];
     }
+  }
+}
+
+// =============================================================================
+// MODULE 1: RECEPTION DESK & 10-POINT CUSTOMS DOCUMENT CHECKLIST
+// =============================================================================
+
+let receptionEntries = [];
+let activeReceptionEntry = null;
+
+const CHECKLIST_DOC_NAMES = [
+  { code: "DOC_INV", name: "1. Commercial Invoice", required: true },
+  { code: "DOC_PKG", name: "2. Packing List", required: true },
+  { code: "DOC_BOL", name: "3. Bill of Lading (BL / AWB)", required: true },
+  { code: "DOC_BANK", name: "4. Bank Import Permit & FX Approval", required: true },
+  { code: "DOC_COO", name: "5. Certificate of Origin (COO)", required: true },
+  { code: "DOC_DEC", name: "6. Customs Duty & Tax Declaration", required: true },
+  { code: "DOC_TIN", name: "7. TIN & Business License Copy", required: true },
+  { code: "DOC_INS", name: "8. Insurance Certificate", required: true },
+  { code: "DOC_QUAL", name: "9. Quality / Inspection Cert (ECA/SONCAP)", required: false },
+  { code: "DOC_AUTH", name: "10. Authorization & Support Letter", required: true }
+];
+
+async function loadReceptionView() {
+  try {
+    const res = await fetch('/api/reception');
+    receptionEntries = await res.json();
+    renderReceptionTable(receptionEntries);
+  } catch (err) {
+    console.error('Failed to load reception entries:', err);
+  }
+}
+
+function renderReceptionTable(entries) {
+  const tbody = document.getElementById('receptionTableBody');
+  if (!tbody) return;
+
+  const total = entries.length;
+  const pending = entries.filter(e => (e.status || '').toLowerCase() === 'pending').length;
+  const approved = entries.filter(e => (e.status || '').toLowerCase() === 'approved').length;
+  const rejected = entries.filter(e => (e.status || '').toLowerCase() === 'rejected').length;
+
+  const statTotal = document.getElementById('recStatTotal');
+  const statPending = document.getElementById('recStatPending');
+  const statApproved = document.getElementById('recStatApproved');
+  const statRejected = document.getElementById('recStatRejected');
+
+  if (statTotal) statTotal.textContent = total;
+  if (statPending) statPending.textContent = pending;
+  if (statApproved) statApproved.textContent = approved;
+  if (statRejected) statRejected.textContent = rejected;
+
+  if (entries.length === 0) {
+    tbody.innerHTML = `
+      <tr>
+        <td colspan="8" class="text-center py-8 text-slate-400">
+          <i data-lucide="inbox" class="w-8 h-8 mx-auto mb-2 opacity-50"></i>
+          <p class="font-semibold">No reception bookings found</p>
+          <p class="text-[11px] mt-1">Click "+ New Reception Entry" to register a client order</p>
+        </td>
+      </tr>
+    `;
+    refreshIcons();
+    return;
+  }
+
+  tbody.innerHTML = entries.map(entry => {
+    const docs = entry.documents || [];
+    const uploadedCount = entry.uploadedDocCount !== undefined ? entry.uploadedDocCount : docs.filter(d => d.status === 'UPLOADED' || d.fileUrl).length;
+    const totalCount = entry.totalDocCount || 10;
+    const percent = Math.round((uploadedCount / totalCount) * 100);
+
+    let statusPill = `<span class="px-2 py-0.5 rounded-md font-bold text-[10px] bg-amber-100 text-amber-800 uppercase">Pending</span>`;
+    if ((entry.status || '').toLowerCase() === 'approved') {
+      statusPill = `<span class="px-2 py-0.5 rounded-md font-bold text-[10px] bg-emerald-100 text-emerald-800 uppercase">Approved</span>`;
+    } else if ((entry.status || '').toLowerCase() === 'rejected') {
+      statusPill = `<span class="px-2 py-0.5 rounded-md font-bold text-[10px] bg-rose-100 text-rose-800 uppercase">Rejected</span>`;
+    }
+
+    const createdDate = entry.createdAt ? new Date(entry.createdAt).toLocaleDateString() : 'Mar 31, 2026';
+
+    return `
+      <tr class="hover:bg-slate-50 transition border-b border-slate-100">
+        <td class="py-3 px-4">
+          <div class="font-bold text-slate-900 font-mono">${entry.bookingRef || entry.id}</div>
+          <div class="text-[10px] text-slate-400 font-medium">${createdDate}</div>
+        </td>
+        <td class="py-3 px-4">
+          <div class="font-bold text-slate-900">${escapeHtml(entry.fullName || '-')}</div>
+          <div class="text-[10px] text-slate-400">${entry.source === 'CLIENT_PORTAL' ? '🌐 Public Online Portal' : '🏢 Reception Desk'}</div>
+        </td>
+        <td class="py-3 px-4 font-semibold text-slate-700">
+          ${escapeHtml(entry.companyName || '— Optional —')}
+        </td>
+        <td class="py-3 px-4">
+          <div class="font-bold text-[#0284c7]">${escapeHtml(entry.phone || '-')}</div>
+          <div class="text-[10px] text-slate-500 truncate max-w-[160px]">${escapeHtml(entry.address || '-')}</div>
+        </td>
+        <td class="py-3 px-4 font-medium text-slate-700">
+          ${escapeHtml(entry.cargoType || 'Customs Clearing')}
+        </td>
+        <td class="py-3 px-4 text-center">
+          <div class="flex flex-col items-center">
+            <span class="font-bold text-[11px] ${uploadedCount === 10 ? 'text-emerald-600' : 'text-slate-700'}">${uploadedCount}/${totalCount} Docs</span>
+            <div class="w-16 h-1.5 bg-slate-200 rounded-full overflow-hidden mt-1">
+              <div class="h-full ${uploadedCount === 10 ? 'bg-emerald-500' : 'bg-[#0284c7]'}" style="width: ${percent}%"></div>
+            </div>
+          </div>
+        </td>
+        <td class="py-3 px-4 text-center">
+          ${statusPill}
+        </td>
+        <td class="py-3 px-4 text-right">
+          <div class="flex items-center justify-end gap-1.5">
+            <button onclick="openReceptionDetails('${entry.id}')" class="px-2.5 py-1 rounded bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-[11px] flex items-center gap-1 transition" title="View 10-Point Checklist">
+              <i data-lucide="eye" class="w-3.5 h-3.5"></i>
+              <span>10 Docs</span>
+            </button>
+            ${(entry.status || '').toLowerCase() === 'approved' ? `
+              <button onclick="convertReceptionToJobFile('${entry.id}')" class="px-2.5 py-1 rounded bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-[11px] flex items-center gap-1 shadow-2xs transition" title="Create Blue Job File">
+                <i data-lucide="folder-plus" class="w-3.5 h-3.5"></i>
+                <span>+ Blue File</span>
+              </button>
+            ` : ''}
+          </div>
+        </td>
+      </tr>
+    `;
+  }).join('');
+
+  refreshIcons();
+}
+
+function filterReceptionTable() {
+  const search = (document.getElementById('recSearchInput')?.value || '').toLowerCase();
+  const statusFilter = document.getElementById('recStatusFilter')?.value || 'ALL';
+  const docFilter = document.getElementById('recDocFilter')?.value || 'ALL';
+
+  let filtered = receptionEntries.filter(entry => {
+    const qMatch = !search ||
+      (entry.fullName || '').toLowerCase().includes(search) ||
+      (entry.companyName || '').toLowerCase().includes(search) ||
+      (entry.phone || '').toLowerCase().includes(search) ||
+      (entry.bookingRef || '').toLowerCase().includes(search) ||
+      (entry.address || '').toLowerCase().includes(search);
+
+    const sMatch = statusFilter === 'ALL' || (entry.status || '').toLowerCase() === statusFilter.toLowerCase();
+
+    const docs = entry.documents || [];
+    const uploaded = docs.filter(d => d.status === 'UPLOADED' || d.fileUrl).length;
+    const dMatch = docFilter === 'ALL' ||
+      (docFilter === 'COMPLETE' && uploaded === 10) ||
+      (docFilter === 'INCOMPLETE' && uploaded < 10);
+
+    return qMatch && sMatch && dMatch;
+  });
+
+  renderReceptionTable(filtered);
+}
+
+function openNewReceptionModal() {
+  const container = document.getElementById('recNewDocsContainer');
+  if (container) {
+    container.innerHTML = CHECKLIST_DOC_NAMES.map(doc => `
+      <div class="bg-white border border-slate-200 rounded-lg p-2 flex items-center justify-between gap-2">
+        <div class="truncate">
+          <span class="font-bold text-slate-800 block truncate">${doc.name} ${doc.required ? '<span class="text-rose-500">*</span>' : ''}</span>
+          <span class="text-[10px] text-slate-400">PDF, JPG, PNG</span>
+        </div>
+        <input type="file" id="newDocFile_${doc.code}" accept=".pdf,.jpg,.jpeg,.png" class="w-36 text-[10px] text-slate-500 file:mr-1 file:py-0.5 file:px-1.5 file:rounded file:border-0 file:text-[10px] file:font-bold file:bg-sky-50 file:text-sky-700">
+      </div>
+    `).join('');
+  }
+  openModal('modalNewReception');
+}
+
+async function submitNewReceptionEntry() {
+  const fullName = document.getElementById('recInputFullName')?.value || '';
+  const companyName = document.getElementById('recInputCompany')?.value || '';
+  const phone = document.getElementById('recInputPhone')?.value || '';
+  const address = document.getElementById('recInputAddress')?.value || '';
+  const cargoType = document.getElementById('recInputCargoType')?.value || '';
+  const declarationNo = document.getElementById('recInputRefNo')?.value || '';
+
+  if (!fullName || !phone || !address) {
+    alert('Please enter Full Name, Phone Number, and Address.');
+    return;
+  }
+
+  const uploadedDocs = [];
+  CHECKLIST_DOC_NAMES.forEach(doc => {
+    const fileInp = document.getElementById(`newDocFile_${doc.code}`);
+    if (fileInp && fileInp.files && fileInp.files[0]) {
+      const file = fileInp.files[0];
+      uploadedDocs.push({
+        code: doc.code,
+        fileName: file.name,
+        fileUrl: `/uploads/${file.name}`
+      });
+    }
+  });
+
+  try {
+    const res = await fetch('/api/reception', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        fullName,
+        companyName,
+        phone,
+        address,
+        cargoType,
+        declarationNo,
+        source: 'RECEPTION_DESK',
+        uploadedDocs
+      })
+    });
+    const data = await res.json();
+    if (data.success) {
+      closeModal('modalNewReception');
+      loadReceptionView();
+      alert(`Reception Entry Registered Successfully: ${data.entry.bookingRef}`);
+    } else {
+      alert(data.error || 'Failed to create entry');
+    }
+  } catch (err) {
+    alert('Error creating reception entry: ' + err.message);
+  }
+}
+
+function openReceptionDetails(id) {
+  const entry = receptionEntries.find(e => e.id === id);
+  if (!entry) return;
+  activeReceptionEntry = entry;
+
+  document.getElementById('recDetailRef').textContent = entry.bookingRef || entry.id;
+  document.getElementById('recDetailClientHeader').textContent = `${entry.fullName} ${entry.companyName ? '• ' + entry.companyName : ''}`;
+
+  document.getElementById('recDetailFullName').textContent = entry.fullName || '-';
+  document.getElementById('recDetailCompany').textContent = entry.companyName || '— Optional —';
+  document.getElementById('recDetailPhone').textContent = entry.phone || '-';
+  document.getElementById('recDetailAddress').textContent = entry.address || '-';
+  document.getElementById('recDetailCargo').textContent = entry.cargoType || '-';
+
+  const statusPill = document.getElementById('recDetailStatusPill');
+  if (statusPill) {
+    statusPill.textContent = entry.status || 'Pending';
+    if ((entry.status || '').toLowerCase() === 'approved') {
+      statusPill.className = 'px-2.5 py-0.5 rounded-md font-bold text-[10px] bg-emerald-100 text-emerald-800 uppercase';
+    } else if ((entry.status || '').toLowerCase() === 'rejected') {
+      statusPill.className = 'px-2.5 py-0.5 rounded-md font-bold text-[10px] bg-rose-100 text-rose-800 uppercase';
+    } else {
+      statusPill.className = 'px-2.5 py-0.5 rounded-md font-bold text-[10px] bg-amber-100 text-amber-800 uppercase';
+    }
+  }
+
+  const notesInp = document.getElementById('recDetailNotes');
+  if (notesInp) notesInp.value = entry.statusNotes || '';
+
+  renderReceptionDocsList(entry);
+
+  openModal('modalReceptionDetails');
+}
+
+function renderReceptionDocsList(entry) {
+  const docs = entry.documents || [];
+  const uploadedCount = docs.filter(d => d.status === 'UPLOADED' || d.fileUrl).length;
+
+  const badge = document.getElementById('recDetailDocProgressBadge');
+  if (badge) badge.textContent = `${uploadedCount}/10 Uploaded`;
+
+  const container = document.getElementById('recDetailDocsList');
+  if (!container) return;
+
+  container.innerHTML = CHECKLIST_DOC_NAMES.map(dMeta => {
+    const doc = docs.find(d => d.code === dMeta.code) || { ...dMeta, status: 'PENDING', fileUrl: '' };
+    const isUploaded = doc.status === 'UPLOADED' || (doc.fileUrl && doc.fileUrl.length > 0);
+
+    return `
+      <div class="border ${isUploaded ? 'border-emerald-200 bg-emerald-50/20' : 'border-slate-200 bg-white'} rounded-xl p-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-2xs">
+        <div class="flex items-start gap-2.5">
+          <div class="w-8 h-8 rounded-lg ${isUploaded ? 'bg-emerald-100 text-emerald-700' : 'bg-slate-100 text-slate-400'} flex items-center justify-center font-bold flex-shrink-0 mt-0.5">
+            <i data-lucide="${isUploaded ? 'check-circle-2' : 'file-text'}" class="w-4 h-4"></i>
+          </div>
+          <div>
+            <div class="flex items-center gap-2">
+              <span class="font-bold text-slate-900 text-xs">${doc.name}</span>
+              ${dMeta.required ? '<span class="text-rose-500 font-bold text-[10px]">*Required</span>' : ''}
+            </div>
+            <div class="text-[11px] text-slate-500 mt-0.5 flex items-center gap-2">
+              ${isUploaded ? `
+                <span class="font-semibold text-emerald-700 flex items-center gap-1">
+                  <i data-lucide="paperclip" class="w-3 h-3"></i>
+                  ${escapeHtml(doc.fileName || 'document.pdf')}
+                </span>
+                <span class="text-slate-400">• Uploaded ${doc.uploadDate || 'recently'}</span>
+              ` : `
+                <span class="text-amber-600 font-medium">Pending Client / Reception Upload</span>
+              `}
+            </div>
+          </div>
+        </div>
+
+        <div class="flex items-center gap-2 self-end sm:self-center">
+          ${isUploaded ? `
+            <a href="${doc.fileUrl || '#'}" target="_blank" class="px-2.5 py-1.5 rounded-lg bg-sky-50 hover:bg-sky-100 text-[#0284c7] font-bold text-[11px] flex items-center gap-1 transition">
+              <i data-lucide="eye" class="w-3.5 h-3.5"></i>
+              <span>View File</span>
+            </a>
+          ` : ''}
+          <label class="px-2.5 py-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 font-bold text-[11px] flex items-center gap-1 cursor-pointer transition">
+            <i data-lucide="upload" class="w-3.5 h-3.5 text-slate-500"></i>
+            <span>${isUploaded ? 'Replace' : 'Upload'}</span>
+            <input type="file" accept=".pdf,.jpg,.jpeg,.png" onchange="uploadSingleReceptionDoc('${entry.id}', '${doc.code}', event)" class="hidden">
+          </label>
+        </div>
+      </div>
+    `;
+  }).join('');
+
+  refreshIcons();
+}
+
+async function updateReceptionStatus(newStatus) {
+  if (!activeReceptionEntry) return;
+  const notes = document.getElementById('recDetailNotes')?.value || '';
+
+  try {
+    const res = await fetch(`/api/reception/${activeReceptionEntry.id}/status`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ status: newStatus, statusNotes: notes })
+    });
+    const data = await res.json();
+    if (data.success) {
+      activeReceptionEntry.status = newStatus;
+      activeReceptionEntry.statusNotes = notes;
+
+      const statusPill = document.getElementById('recDetailStatusPill');
+      if (statusPill) {
+        statusPill.textContent = newStatus;
+        if (newStatus === 'Approved') statusPill.className = 'px-2.5 py-0.5 rounded-md font-bold text-[10px] bg-emerald-100 text-emerald-800 uppercase';
+        else if (newStatus === 'Rejected') statusPill.className = 'px-2.5 py-0.5 rounded-md font-bold text-[10px] bg-rose-100 text-rose-800 uppercase';
+        else statusPill.className = 'px-2.5 py-0.5 rounded-md font-bold text-[10px] bg-amber-100 text-amber-800 uppercase';
+      }
+
+      loadReceptionView();
+      alert(`Status updated to ${newStatus}`);
+    }
+  } catch (err) {
+    alert('Failed to update status: ' + err.message);
+  }
+}
+
+async function saveReceptionStatusNotes() {
+  if (!activeReceptionEntry) return;
+  const notes = document.getElementById('recDetailNotes')?.value || '';
+
+  try {
+    const res = await fetch(`/api/reception/${activeReceptionEntry.id}/status`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ status: activeReceptionEntry.status, statusNotes: notes })
+    });
+    const data = await res.json();
+    if (data.success) {
+      alert('Status notes saved successfully.');
+    }
+  } catch (err) {
+    alert('Failed to save notes: ' + err.message);
+  }
+}
+
+async function uploadSingleReceptionDoc(entryId, docCode, event) {
+  const file = event.target.files && event.target.files[0];
+  if (!file) return;
+
+  try {
+    const res = await fetch(`/api/reception/${entryId}/document`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        docCode,
+        fileName: file.name,
+        fileUrl: `/uploads/${file.name}`,
+        status: 'UPLOADED'
+      })
+    });
+    const data = await res.json();
+    if (data.success) {
+      activeReceptionEntry = data.entry;
+      renderReceptionDocsList(data.entry);
+      loadReceptionView();
+      alert(`Document uploaded successfully: ${file.name}`);
+    }
+  } catch (err) {
+    alert('Failed to upload document: ' + err.message);
+  }
+}
+
+async function convertReceptionToJobFile(targetId) {
+  const id = targetId || (activeReceptionEntry ? activeReceptionEntry.id : null);
+  if (!id) return;
+
+  if (!confirm('Are you sure you want to convert this Reception Booking into an active Nohada Blue Job File?')) return;
+
+  try {
+    const res = await fetch(`/api/reception/${id}/convert-to-job`, {
+      method: 'POST'
+    });
+    const data = await res.json();
+    if (data.success) {
+      closeModal('modalReceptionDetails');
+      loadReceptionView();
+      switchView('jobs');
+      alert(`Success! Reception Booking converted to Job File ${data.job.fileRefNumber}`);
+    } else {
+      alert(data.error || 'Failed to convert');
+    }
+  } catch (err) {
+    alert('Error converting to Job File: ' + err.message);
   }
 }
 

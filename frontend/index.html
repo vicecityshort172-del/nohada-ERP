@@ -294,6 +294,12 @@
           <span>Dashboard</span>
         </a>
 
+        <!-- RECEPTION (Main Operational Module 1) -->
+        <a href="#reception" onclick="switchView('reception')" id="nav-reception" class="sidebar-nav-item">
+          <i data-lucide="inbox"></i>
+          <span>Reception</span>
+        </a>
+
         <!-- OPERATIONS & CLEARING -->
         <div class="sidebar-subhead">OPERATIONS &amp; CLEARING</div>
 
@@ -801,6 +807,127 @@
         </div>
 
       </div>
+
+      <!-- ===================================================================== -->
+      <!-- VIEW: RECEPTION & 10-POINT DOCUMENT CHECKLIST DESK -->
+      <!-- ===================================================================== -->
+      <div id="view-reception" class="space-y-6 hidden">
+
+        <!-- Page Header & Action Bar -->
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-slate-200 pb-4">
+          <div>
+            <div class="flex items-center gap-2">
+              <span class="px-2.5 py-0.5 rounded-md bg-sky-100 text-[#0284c7] font-bold text-[11px] uppercase tracking-wider">Module 1</span>
+              <h1 class="text-2xl font-extrabold text-slate-900 tracking-tight">Reception Desk &amp; 10-Point Document Registry</h1>
+            </div>
+            <p class="text-xs text-slate-500 mt-1">Register walk-in client orders, inspect public online bookings, track 10-point customs documents, and manage approval status.</p>
+          </div>
+          <div class="flex items-center gap-2">
+            <button onclick="openNewReceptionModal()" class="bg-[#0284c7] hover:bg-[#0369a1] text-white px-4 py-2.5 rounded-lg text-xs font-bold flex items-center gap-2 shadow-sm transition cursor-pointer">
+              <i data-lucide="plus-circle" class="w-4 h-4"></i>
+              <span>+ New Reception Entry</span>
+            </button>
+            <button onclick="loadReceptionView()" class="border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 px-3 py-2.5 rounded-lg text-xs font-semibold flex items-center gap-1.5 shadow-2xs transition cursor-pointer" title="Refresh List">
+              <i data-lucide="refresh-cw" class="w-3.5 h-3.5"></i>
+            </button>
+          </div>
+        </div>
+
+        <!-- Executive Stat Cards for Reception -->
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+          <div class="bg-white border border-slate-200 rounded-xl p-4 flex items-center justify-between shadow-xs">
+            <div>
+              <p class="text-[11px] font-bold uppercase text-slate-400 tracking-wider">Total Bookings</p>
+              <h3 id="recStatTotal" class="text-2xl font-black text-slate-900 mt-1">0</h3>
+              <p class="text-[11px] text-slate-500 mt-0.5">Reception &amp; Client Entries</p>
+            </div>
+            <div class="w-10 h-10 rounded-xl bg-sky-50 text-[#0284c7] flex items-center justify-center font-bold">
+              <i data-lucide="inbox" class="w-5 h-5"></i>
+            </div>
+          </div>
+
+          <div class="bg-white border border-amber-200 bg-amber-50/30 rounded-xl p-4 flex items-center justify-between shadow-xs">
+            <div>
+              <p class="text-[11px] font-bold uppercase text-amber-600 tracking-wider">Pending Review</p>
+              <h3 id="recStatPending" class="text-2xl font-black text-amber-600 mt-1">0</h3>
+              <p class="text-[11px] text-amber-700 mt-0.5">Awaiting Doc Verification</p>
+            </div>
+            <div class="w-10 h-10 rounded-xl bg-amber-100 text-amber-700 flex items-center justify-center font-bold">
+              <i data-lucide="clock" class="w-5 h-5"></i>
+            </div>
+          </div>
+
+          <div class="bg-white border border-emerald-200 bg-emerald-50/30 rounded-xl p-4 flex items-center justify-between shadow-xs">
+            <div>
+              <p class="text-[11px] font-bold uppercase text-emerald-600 tracking-wider">Approved &amp; Ready</p>
+              <h3 id="recStatApproved" class="text-2xl font-black text-emerald-600 mt-1">0</h3>
+              <p class="text-[11px] text-emerald-700 mt-0.5">Ready for Blue File</p>
+            </div>
+            <div class="w-10 h-10 rounded-xl bg-emerald-100 text-emerald-700 flex items-center justify-center font-bold">
+              <i data-lucide="check-circle-2" class="w-5 h-5"></i>
+            </div>
+          </div>
+
+          <div class="bg-white border border-rose-200 bg-rose-50/30 rounded-xl p-4 flex items-center justify-between shadow-xs">
+            <div>
+              <p class="text-[11px] font-bold uppercase text-rose-600 tracking-wider">Rejected / Hold</p>
+              <h3 id="recStatRejected" class="text-2xl font-black text-rose-600 mt-1">0</h3>
+              <p class="text-[11px] text-rose-700 mt-0.5">Missing Required Docs</p>
+            </div>
+            <div class="w-10 h-10 rounded-xl bg-rose-100 text-rose-700 flex items-center justify-center font-bold">
+              <i data-lucide="x-circle" class="w-5 h-5"></i>
+            </div>
+          </div>
+        </div>
+
+        <!-- Filter & Search Toolbar -->
+        <div class="bg-white border border-slate-200 rounded-xl p-4 flex flex-col md:flex-row items-center justify-between gap-4 shadow-2xs">
+          <div class="relative w-full md:w-80">
+            <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2"></i>
+            <input type="text" id="recSearchInput" onkeyup="filterReceptionTable()" placeholder="Search by Client, Phone, Company, Ref..." class="w-full bg-slate-50 border border-slate-200 rounded-lg pl-9 pr-3 py-2 text-xs text-slate-800 placeholder-slate-400 focus:outline-none focus:border-[#0284c7]">
+          </div>
+
+          <div class="flex flex-wrap items-center gap-3 w-full md:w-auto justify-end">
+            <select id="recStatusFilter" onchange="filterReceptionTable()" class="bg-slate-50 border border-slate-200 rounded-lg px-3 py-2 text-xs text-slate-700 font-semibold focus:outline-none">
+              <option value="ALL">All Statuses (Pending / Approved / Rejected)</option>
+              <option value="Pending">Pending Only</option>
+              <option value="Approved">Approved Only</option>
+              <option value="Rejected">Rejected Only</option>
+            </select>
+
+            <select id="recDocFilter" onchange="filterReceptionTable()" class="bg-slate-50 border border-slate-200 rounded-lg px-3 py-2 text-xs text-slate-700 font-semibold focus:outline-none">
+              <option value="ALL">All Documents Status</option>
+              <option value="COMPLETE">Complete (10/10 Docs)</option>
+              <option value="INCOMPLETE">Incomplete (&lt;10 Docs)</option>
+            </select>
+          </div>
+        </div>
+
+        <!-- Reception Entries Data Table -->
+        <div class="bg-white border border-slate-200 rounded-xl overflow-hidden shadow-xs">
+          <div class="overflow-x-auto">
+            <table class="custom-table w-full text-left border-collapse">
+              <thead>
+                <tr class="bg-slate-50 text-slate-600 text-[11px] font-bold uppercase border-b border-slate-200">
+                  <th class="py-3 px-4">Ref # &amp; Date</th>
+                  <th class="py-3 px-4">Client Full Name *</th>
+                  <th class="py-3 px-4">Company Name</th>
+                  <th class="py-3 px-4">Phone * &amp; Address *</th>
+                  <th class="py-3 px-4">Cargo / Service Type</th>
+                  <th class="py-3 px-4 text-center">10-Point Docs</th>
+                  <th class="py-3 px-4 text-center">Status</th>
+                  <th class="py-3 px-4 text-right">Actions</th>
+                </tr>
+              </thead>
+              <tbody id="receptionTableBody" class="divide-y divide-slate-100 text-xs">
+                <!-- Dynamic Rows injected via JS -->
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+      </div>
+
       <!-- ===================================================================== -->
       <!-- VIEW 2: JOB FILES REGISTRY (DIGITAL BLUE JACKETS) -->
       <!-- ===================================================================== -->
@@ -3672,6 +3799,193 @@
         <button onclick="submitStaffLogin()" class="px-5 py-2 text-xs font-bold bg-[#0284c7] hover:bg-[#0369a1] text-white rounded-lg shadow-xs cursor-pointer">
           Sign In
         </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ========================================================================= -->
+  <!-- MODAL: CREATE NEW RECEPTION ENTRY (MODULE 1) -->
+  <!-- ========================================================================= -->
+  <div id="modalNewReception" class="modal-overlay hidden">
+    <div class="bg-white rounded-2xl shadow-2xl max-w-3xl w-full p-6 space-y-4 max-h-[90vh] overflow-y-auto">
+      <div class="flex items-center justify-between border-b border-slate-100 pb-3">
+        <div class="flex items-center gap-2.5">
+          <div class="w-8 h-8 rounded-lg bg-sky-50 text-[#0284c7] flex items-center justify-center font-bold">
+            <i data-lucide="plus-circle" class="w-4 h-4"></i>
+          </div>
+          <div>
+            <h3 class="text-base font-bold text-slate-900">New Reception Client Booking</h3>
+            <p class="text-[11px] text-slate-500">Register client order &amp; upload 10-point customs checklist documents</p>
+          </div>
+        </div>
+        <button onclick="closeModal('modalNewReception')" class="text-slate-400 hover:text-slate-600 cursor-pointer">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+
+      <form onsubmit="event.preventDefault(); submitNewReceptionEntry();" class="space-y-4 text-xs">
+        <!-- Client Details -->
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+          <div>
+            <label class="font-bold text-slate-700 block mb-1">Full Name *</label>
+            <input type="text" id="recInputFullName" required placeholder="e.g. Abebe Bikila" class="w-full border border-slate-300 rounded-lg px-3 py-2 text-slate-900 font-semibold focus:border-[#0284c7]">
+          </div>
+          <div>
+            <label class="font-bold text-slate-700 block mb-1">Company Name (Optional)</label>
+            <input type="text" id="recInputCompany" placeholder="e.g. Ethiopian Coffee Export PLC" class="w-full border border-slate-300 rounded-lg px-3 py-2 text-slate-900 focus:border-[#0284c7]">
+          </div>
+          <div>
+            <label class="font-bold text-slate-700 block mb-1">Phone Number *</label>
+            <input type="text" id="recInputPhone" required placeholder="e.g. 0911223344" class="w-full border border-slate-300 rounded-lg px-3 py-2 text-slate-900 font-semibold focus:border-[#0284c7]">
+          </div>
+          <div>
+            <label class="font-bold text-slate-700 block mb-1">Address (City / Sub-City / Woreda) *</label>
+            <input type="text" id="recInputAddress" required placeholder="e.g. Addis Ababa / Kirkos / Woreda 03" class="w-full border border-slate-300 rounded-lg px-3 py-2 text-slate-900 font-semibold focus:border-[#0284c7]">
+          </div>
+          <div>
+            <label class="font-bold text-slate-700 block mb-1">Service / Cargo Type</label>
+            <select id="recInputCargoType" class="w-full border border-slate-300 rounded-lg px-3 py-2 text-slate-900 font-medium">
+              <option value="Import Customs Clearing (40ft HQ Container)">Import Customs Clearing (40ft HQ Container)</option>
+              <option value="Import Customs Clearing (20ft Container)">Import Customs Clearing (20ft Container)</option>
+              <option value="Air Freight Customs Clearing">Air Freight Customs Clearing</option>
+              <option value="Inland Transport &amp; Trucking Dispatch">Inland Transport &amp; Trucking Dispatch</option>
+              <option value="Djibouti Port Transit Handling">Djibouti Port Transit Handling</option>
+              <option value="CPO Bank Guarantee Settlement">CPO Bank Guarantee Settlement</option>
+            </select>
+          </div>
+          <div>
+            <label class="font-bold text-slate-700 block mb-1">Customs Dec # / BL Ref (Optional)</label>
+            <input type="text" id="recInputRefNo" placeholder="e.g. DEC-884920 / BL-MSK994" class="w-full border border-slate-300 rounded-lg px-3 py-2 text-slate-900 font-mono">
+          </div>
+        </div>
+
+        <!-- 10-Point Customs Checklist Upload Section -->
+        <div class="border border-slate-200 rounded-xl p-3 bg-slate-50 space-y-2">
+          <div class="flex items-center justify-between pb-1 border-b border-slate-200">
+            <span class="font-bold text-slate-800 text-[11px] uppercase tracking-wider flex items-center gap-1.5">
+              <i data-lucide="file-check-2" class="w-4 h-4 text-[#0284c7]"></i>
+              <span>Attach 10-Point Customs Checklist Documents</span>
+            </span>
+            <span class="text-[10px] text-slate-500 font-semibold">Select files for available documents</span>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 text-[11px]" id="recNewDocsContainer">
+            <!-- Dynamic 10 document upload fields injected via JS -->
+          </div>
+        </div>
+
+        <div class="flex items-center justify-end gap-2 pt-2 border-t border-slate-100">
+          <button type="button" onclick="closeModal('modalNewReception')" class="px-4 py-2 text-xs font-bold text-slate-600 hover:bg-slate-100 rounded-lg cursor-pointer">Cancel</button>
+          <button type="submit" class="px-5 py-2 text-xs font-bold bg-[#0284c7] hover:bg-[#0369a1] text-white rounded-lg shadow-xs cursor-pointer">
+            Save &amp; Create Reception Entry
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ========================================================================= -->
+  <!-- MODAL: RECEPTION 10-POINT DETAILS & STATUS MANAGEMENT -->
+  <!-- ========================================================================= -->
+  <div id="modalReceptionDetails" class="modal-overlay hidden">
+    <div class="bg-white rounded-2xl shadow-2xl max-w-4xl w-full p-6 space-y-5 max-h-[92vh] overflow-y-auto">
+      <!-- Header -->
+      <div class="flex items-center justify-between border-b border-slate-100 pb-3">
+        <div class="flex items-center gap-3">
+          <div class="w-10 h-10 rounded-xl bg-sky-50 text-[#0284c7] flex items-center justify-center font-bold">
+            <i data-lucide="inbox" class="w-5 h-5"></i>
+          </div>
+          <div>
+            <div class="flex items-center gap-2">
+              <h3 id="recDetailRef" class="text-base font-extrabold text-slate-900">REC-2026-001</h3>
+              <span id="recDetailStatusPill" class="px-2.5 py-0.5 rounded-md font-bold text-[10px] uppercase">Pending</span>
+            </div>
+            <p id="recDetailClientHeader" class="text-xs text-slate-500 mt-0.5">Abebe Bikila • Ethiopian Coffee Export PLC</p>
+          </div>
+        </div>
+        <button onclick="closeModal('modalReceptionDetails')" class="text-slate-400 hover:text-slate-600 cursor-pointer">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+
+      <!-- Main Grid: Client Info + Status Actions + 10-Point Documents List -->
+      <div class="grid grid-cols-1 lg:grid-cols-3 gap-5">
+        <!-- Left Column: Client Contact & Status Manager -->
+        <div class="space-y-4">
+          <!-- Contact Info Box -->
+          <div class="bg-slate-50 border border-slate-200 rounded-xl p-3.5 text-xs space-y-2">
+            <h4 class="font-bold text-slate-800 border-b border-slate-200 pb-1 uppercase tracking-wider text-[10px]">Client Registration Profile</h4>
+            <div>
+              <span class="text-slate-400 block text-[10px]">Full Name *</span>
+              <span id="recDetailFullName" class="font-bold text-slate-900">-</span>
+            </div>
+            <div>
+              <span class="text-slate-400 block text-[10px]">Company Name</span>
+              <span id="recDetailCompany" class="font-semibold text-slate-800">-</span>
+            </div>
+            <div>
+              <span class="text-slate-400 block text-[10px]">Phone Number *</span>
+              <span id="recDetailPhone" class="font-bold text-sky-600">-</span>
+            </div>
+            <div>
+              <span class="text-slate-400 block text-[10px]">Address (City / Sub-City / Woreda) *</span>
+              <span id="recDetailAddress" class="font-semibold text-slate-800">-</span>
+            </div>
+            <div>
+              <span class="text-slate-400 block text-[10px]">Cargo / Service Request</span>
+              <span id="recDetailCargo" class="font-medium text-slate-700">-</span>
+            </div>
+          </div>
+
+          <!-- Status Manager Box -->
+          <div class="border border-slate-200 rounded-xl p-3.5 space-y-3 bg-white shadow-2xs">
+            <h4 class="font-bold text-slate-800 text-[11px] uppercase tracking-wider">Status Management</h4>
+            <div class="flex flex-col gap-2">
+              <button onclick="updateReceptionStatus('Approved')" class="w-full py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg font-bold text-xs flex items-center justify-center gap-1.5 shadow-xs transition cursor-pointer">
+                <i data-lucide="check-circle-2" class="w-4 h-4"></i>
+                <span>Approve Entry</span>
+              </button>
+              <button onclick="updateReceptionStatus('Pending')" class="w-full py-2 bg-amber-500 hover:bg-amber-600 text-white rounded-lg font-bold text-xs flex items-center justify-center gap-1.5 shadow-xs transition cursor-pointer">
+                <i data-lucide="clock" class="w-4 h-4"></i>
+                <span>Set to Pending</span>
+              </button>
+              <button onclick="updateReceptionStatus('Rejected')" class="w-full py-2 bg-rose-600 hover:bg-rose-700 text-white rounded-lg font-bold text-xs flex items-center justify-center gap-1.5 shadow-xs transition cursor-pointer">
+                <i data-lucide="x-circle" class="w-4 h-4"></i>
+                <span>Reject / Hold</span>
+              </button>
+            </div>
+            <div>
+              <label class="text-[10px] font-bold text-slate-500 uppercase block mb-1">Status Notes &amp; Verification Remarks</label>
+              <textarea id="recDetailNotes" rows="2" placeholder="Enter notes..." class="w-full border border-slate-200 rounded-lg p-2 text-xs text-slate-800 focus:outline-none focus:border-[#0284c7]"></textarea>
+              <button onclick="saveReceptionStatusNotes()" class="w-full mt-1.5 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-lg font-bold text-[11px] transition cursor-pointer">Save Notes</button>
+            </div>
+          </div>
+
+          <!-- Convert to Blue Job File Button -->
+          <div class="bg-gradient-to-br from-sky-50 to-blue-50 border border-sky-200 rounded-xl p-3 text-center space-y-2">
+            <p class="text-[11px] text-sky-900 font-semibold">Ready to convert client booking into active Blue Job File?</p>
+            <button onclick="convertReceptionToJobFile()" class="w-full py-2.5 bg-[#0284c7] hover:bg-[#0369a1] text-white font-bold text-xs rounded-lg shadow-sm flex items-center justify-center gap-1.5 transition cursor-pointer">
+              <i data-lucide="folder-plus" class="w-4 h-4"></i>
+              <span>Convert to Blue Job File</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- Right Column (2 spans): 10-Point Checklist Documents List -->
+        <div class="lg:col-span-2 space-y-3">
+          <div class="flex items-center justify-between">
+            <h4 class="font-bold text-slate-800 text-xs uppercase tracking-wider flex items-center gap-1.5">
+              <i data-lucide="file-check-2" class="w-4 h-4 text-[#0284c7]"></i>
+              <span>10-Point Customs Checklist Documents</span>
+            </h4>
+            <span id="recDetailDocProgressBadge" class="px-2.5 py-0.5 rounded-full bg-sky-100 text-[#0284c7] font-bold text-[11px]">7/10 Uploaded</span>
+          </div>
+
+          <!-- Documents List Container -->
+          <div id="recDetailDocsList" class="space-y-2 max-h-[500px] overflow-y-auto pr-1">
+            <!-- Dynamic 10 doc cards injected via JS -->
+          </div>
+        </div>
       </div>
     </div>
   </div>
