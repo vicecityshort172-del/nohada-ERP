@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Dehab EV Care - Workshop System</title>
+  <title>Nohada Logistics - Customs Clearing &amp; CPO Settlement ERP</title>
   <!-- Google Fonts: Inter -->
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -265,19 +265,19 @@
   <div id="mobileSidebarBackdrop" onclick="toggleMobileSidebar(false)" class="fixed inset-0 bg-slate-900/60 backdrop-blur-xs z-40 hidden lg:hidden transition-opacity"></div>
 
   <!-- ========================================================================= -->
-  <!-- SIDEBAR (Dehab EV Care Inspired Charcoal Navigation) -->
+  <!-- SIDEBAR (Dehab EV Care Inspired Dark Charcoal UI Design for Nohada ERP) -->
   <!-- ========================================================================= -->
   <aside id="appSidebar" class="sidebar flex flex-col justify-between flex-shrink-0 h-screen -translate-x-full lg:translate-x-0 overflow-y-auto">
     <div>
-      <!-- Brand Logo Header (36x34px White Rounded Box + Title & Subtitle) -->
+      <!-- Brand Logo Header (36x34px White Rounded Box + Nohada Brand Title) -->
       <div class="p-3.5 border-b border-[#27272a] flex items-center justify-between">
         <div class="flex items-center gap-2.5">
           <div class="w-[36px] h-[34px] min-w-[36px] min-h-[34px] rounded-[6px] bg-white p-1 flex items-center justify-center shadow-xs flex-shrink-0">
-            <img src="/assets/logo.png" alt="Dehab EV Care Logo" class="w-full h-full object-contain">
+            <img src="/assets/logo.png" alt="Nohada Logistics Logo" class="w-full h-full object-contain">
           </div>
           <div class="flex flex-col leading-tight">
-            <span class="text-white font-semibold text-[0.88rem] tracking-tight">Dehab EV Care</span>
-            <span class="text-[#71717a] font-medium text-[0.7rem]">Workshop System</span>
+            <span class="text-white font-semibold text-[0.88rem] tracking-tight">Nohada Logistics</span>
+            <span class="text-[#71717a] font-medium text-[0.7rem]">Clearing &amp; Freight ERP</span>
           </div>
         </div>
         <!-- Close button for mobile -->
@@ -294,21 +294,21 @@
           <span>Dashboard</span>
         </a>
 
-        <!-- WORKSHOP -->
-        <div class="sidebar-subhead">WORKSHOP</div>
+        <!-- OPERATIONS & CLEARING -->
+        <div class="sidebar-subhead">OPERATIONS &amp; CLEARING</div>
 
         <div class="sidebar-group-header">
           <i data-lucide="clipboard-list"></i>
-          <span>Job Cards</span>
+          <span>Job Files</span>
         </div>
         <div class="sidebar-tree">
           <a href="#newjob" onclick="switchView('newjob')" id="nav-newjob" class="sidebar-nav-item">
             <i data-lucide="file-plus-2"></i>
-            <span>New Job Card</span>
+            <span>New Job File</span>
           </a>
           <a href="#jobs" onclick="switchView('jobs')" id="nav-jobs" class="sidebar-nav-item">
             <i data-lucide="history"></i>
-            <span>Job Card History</span>
+            <span>Job Files Registry</span>
           </a>
           <a href="#cockpit" onclick="loadJobCockpit(activeCockpitJob ? activeCockpitJob.id : 'ABM00240-26')" id="nav-cockpit" class="sidebar-nav-item">
             <i data-lucide="sliders-horizontal"></i>
@@ -317,38 +317,38 @@
         </div>
 
         <div class="sidebar-group-header">
-          <i data-lucide="file-spreadsheet"></i>
-          <span>Performa</span>
+          <i data-lucide="ship"></i>
+          <span>Djibouti &amp; Customs</span>
         </div>
         <div class="sidebar-tree">
           <a href="#dj" onclick="switchView('dj')" id="nav-dj" class="sidebar-nav-item">
-            <i data-lucide="plus-circle"></i>
-            <span>New Performa</span>
+            <i data-lucide="file-spreadsheet"></i>
+            <span>Djibouti Cost Sheet</span>
           </a>
           <a href="#tax" onclick="switchView('tax')" id="nav-tax" class="sidebar-nav-item">
             <i data-lucide="calculator"></i>
-            <span>Performa History</span>
+            <span>Customs Tax Estimator</span>
           </a>
         </div>
 
-        <!-- HR — CORE & STRUCTURE -->
-        <div class="sidebar-subhead">HR — CORE &amp; STRUCTURE</div>
+        <!-- FINANCE & TREASURY -->
+        <div class="sidebar-subhead">FINANCE &amp; TREASURY</div>
 
         <a href="#pettycash" onclick="switchView('pettycash')" id="nav-pettycash" class="sidebar-nav-item">
           <i data-lucide="wallet"></i>
-          <span>HR Overview</span>
-        </a>
-        <a href="#clients" onclick="switchView('clients')" id="nav-clients" class="sidebar-nav-item">
-          <i data-lucide="users"></i>
-          <span>Employees</span>
-        </a>
-        <a href="#invoices" onclick="switchView('invoices')" id="nav-invoices" class="sidebar-nav-item">
-          <i data-lucide="receipt"></i>
-          <span>Contracts</span>
+          <span>Petty Cash (GEBI/WOCHI)</span>
         </a>
         <a href="#cpo" onclick="switchView('cpo')" id="nav-cpo" class="sidebar-nav-item">
           <i data-lucide="shield-check"></i>
-          <span>Allowance Types</span>
+          <span>CPO Guarantees</span>
+        </a>
+        <a href="#clients" onclick="switchView('clients')" id="nav-clients" class="sidebar-nav-item">
+          <i data-lucide="users"></i>
+          <span>Client Accounts</span>
+        </a>
+        <a href="#invoices" onclick="switchView('invoices')" id="nav-invoices" class="sidebar-nav-item">
+          <i data-lucide="receipt"></i>
+          <span>Client Invoices</span>
         </a>
 
         <!-- INLAND TRANSPORT -->
@@ -368,7 +368,7 @@
         <div class="sidebar-subhead">ADMIN &amp; REPORTS</div>
         <a href="#reports" onclick="switchView('reports')" id="nav-reports" class="sidebar-nav-item">
           <i data-lucide="bar-chart-3"></i>
-          <span>Reports &amp; Analytics</span>
+          <span>Reports, Export &amp; Import</span>
         </a>
       </nav>
     </div>
@@ -376,8 +376,8 @@
     <!-- Sidebar Footer -->
     <div class="p-3 border-t border-[#27272a] text-[11px] text-[#a1a1aa] flex items-center justify-between bg-[#141417]">
       <div class="flex flex-col">
-        <span class="font-semibold text-[#d4d4d8]">Dehab EV Care</span>
-        <span class="text-[10px] text-[#60a5fa] font-medium">Workshop v2.6</span>
+        <span class="font-semibold text-[#d4d4d8]">Mercato Ras Sosa #304</span>
+        <span class="text-[10px] text-[#60a5fa] font-medium">Nohada ERP v2.6</span>
       </div>
       <button onclick="logoutStaff()" class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-[6px] bg-rose-500/10 hover:bg-rose-500/20 text-rose-300 font-semibold text-[11px] border border-rose-500/20 transition cursor-pointer" title="Sign Out">
         <i data-lucide="log-out" class="w-3.5 h-3.5"></i>
