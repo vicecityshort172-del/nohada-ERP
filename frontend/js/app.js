@@ -1918,7 +1918,7 @@ function switchView(viewName) {
   }
 
   // Hide all views
-  const views = ['dashboard', 'reception', 'jobs', 'dj', 'pettycash', 'cpo', 'clients', 'invoices', 'transport', 'newtransport', 'reports', 'tax', 'cockpit', 'newjob'];
+  const views = ['dashboard', 'rec-overview', 'rec-new', 'rec-files', 'reception', 'jobs', 'dj', 'pettycash', 'cpo', 'clients', 'invoices', 'transport', 'newtransport', 'reports', 'tax', 'cockpit', 'newjob'];
   views.forEach(v => {
     const el = document.getElementById(`view-${v}`);
     if (el) el.classList.add('hidden');
@@ -1936,8 +1936,14 @@ function switchView(viewName) {
   const breadcrumb = document.getElementById('breadcrumbCurrent');
   if (viewName === 'dashboard') {
     breadcrumb.textContent = 'Dashboard';
-  } else if (viewName === 'reception') {
-    breadcrumb.textContent = 'Module 1: Reception Desk & 10-Point Document Registry';
+  } else if (viewName === 'rec-overview') {
+    breadcrumb.textContent = 'Reception Overview & Analytics';
+    loadReceptionView();
+  } else if (viewName === 'rec-new') {
+    breadcrumb.textContent = 'New Reception Client Order Entry';
+    loadNewReceptionForm();
+  } else if (viewName === 'rec-files') {
+    breadcrumb.textContent = 'Reception Entry Files Registry & 10 Docs';
     loadReceptionView();
   } else if (viewName === 'jobs') {
     breadcrumb.textContent = 'Job Files Registry (Blue Jackets)';
@@ -2018,9 +2024,9 @@ function applyStaffSessionUI() {
   const role = (currentStaffUser.role || 'ADMIN').toUpperCase();
   const roleAllowedNavs = {
     ADMIN: null, // all
-    OPERATIONS: ['nav-dashboard', 'nav-reception', 'nav-jobs', 'nav-newjob', 'nav-dj', 'nav-tax', 'nav-cockpit', 'nav-transport', 'nav-newtransport'],
-    FINANCE: ['nav-dashboard', 'nav-reception', 'nav-jobs', 'nav-cockpit', 'nav-pettycash', 'nav-cpo', 'nav-clients', 'nav-invoices', 'nav-reports'],
-    DJIBOUTI: ['nav-dashboard', 'nav-reception', 'nav-dj', 'nav-transport', 'nav-newtransport']
+    OPERATIONS: ['nav-dashboard', 'nav-rec-overview', 'nav-rec-new', 'nav-rec-files', 'nav-jobs', 'nav-newjob', 'nav-dj', 'nav-tax', 'nav-cockpit', 'nav-transport', 'nav-newtransport'],
+    FINANCE: ['nav-dashboard', 'nav-rec-overview', 'nav-rec-new', 'nav-rec-files', 'nav-jobs', 'nav-cockpit', 'nav-pettycash', 'nav-cpo', 'nav-clients', 'nav-invoices', 'nav-reports'],
+    DJIBOUTI: ['nav-dashboard', 'nav-rec-overview', 'nav-rec-new', 'nav-rec-files', 'nav-dj', 'nav-transport', 'nav-newtransport']
   };
   const allowed = roleAllowedNavs[role] || null;
   document.querySelectorAll('.sidebar-nav-item').forEach(el => {
@@ -3974,8 +3980,114 @@ async function loadReceptionView() {
     const res = await fetch('/api/reception');
     receptionEntries = await res.json();
     renderReceptionTable(receptionEntries);
+    renderReceptionOverview(receptionEntries);
   } catch (err) {
     console.error('Failed to load reception entries:', err);
+  }
+}
+
+function renderReceptionOverview(entries) {
+  const tbody = document.getElementById('recOverviewTableBody');
+  if (!tbody) return;
+
+  const recent = entries.slice(0, 5);
+  if (recent.length === 0) {
+    tbody.innerHTML = `
+      <tr>
+        <td colspan="5" class="text-center py-6 text-slate-400">No client registrations yet. Click "+ Register New Client" to start.</td>
+      </tr>
+    `;
+    return;
+  }
+
+  tbody.innerHTML = recent.map(entry => {
+    const docs = entry.documents || [];
+    const uploadedCount = entry.uploadedDocCount !== undefined ? entry.uploadedDocCount : docs.filter(d => d.status === 'UPLOADED' || d.fileUrl).length;
+
+    let statusPill = `<span class="px-2 py-0.5 rounded font-bold text-[10px] bg-amber-100 text-amber-800 uppercase">Pending</span>`;
+    if ((entry.status || '').toLowerCase() === 'approved') {
+      statusPill = `<span class="px-2 py-0.5 rounded font-bold text-[10px] bg-emerald-100 text-emerald-800 uppercase">Approved</span>`;
+    } else if ((entry.status || '').toLowerCase() === 'rejected') {
+      statusPill = `<span class="px-2 py-0.5 rounded font-bold text-[10px] bg-rose-100 text-rose-800 uppercase">Rejected</span>`;
+    }
+
+    return `
+      <tr class="hover:bg-slate-50 transition border-b border-slate-100">
+        <td class="py-2.5 px-3 font-bold font-mono text-slate-900">${entry.bookingRef || entry.id}</td>
+        <td class="py-2.5 px-3 font-bold text-slate-900">${escapeHtml(entry.fullName || '-')}</td>
+        <td class="py-2.5 px-3 font-bold text-[#0284c7]">${escapeHtml(entry.phone || '-')}</td>
+        <td class="py-2.5 px-3 text-center font-bold text-slate-700">${uploadedCount}/10 Docs</td>
+        <td class="py-2.5 px-3 text-center">${statusPill}</td>
+      </tr>
+    `;
+  }).join('');
+}
+
+function loadNewReceptionForm() {
+  const container = document.getElementById('recFullPageDocsContainer');
+  if (container) {
+    container.innerHTML = CHECKLIST_DOC_NAMES.map(doc => `
+      <div class="bg-white border border-slate-200 rounded-xl p-3 flex flex-col justify-between space-y-2">
+        <div>
+          <span class="font-bold text-slate-900 text-xs block">${doc.name} ${doc.required ? '<span class="text-rose-500 font-bold">*</span>' : ''}</span>
+          <span class="text-[10px] text-slate-400">Accepted: PDF, PNG, JPG (Max 10MB)</span>
+        </div>
+        <input type="file" id="fullDocFile_${doc.code}" accept=".pdf,.jpg,.jpeg,.png" class="w-full text-xs text-slate-500 file:mr-2 file:py-1 file:px-2.5 file:rounded-md file:border-0 file:text-xs file:font-bold file:bg-sky-50 file:text-[#0284c7] hover:file:bg-sky-100">
+      </div>
+    `).join('');
+  }
+}
+
+async function submitFullPageReceptionEntry() {
+  const fullName = document.getElementById('recFullPageFullName')?.value || '';
+  const companyName = document.getElementById('recFullPageCompany')?.value || '';
+  const phone = document.getElementById('recFullPagePhone')?.value || '';
+  const address = document.getElementById('recFullPageAddress')?.value || '';
+  const cargoType = document.getElementById('recFullPageCargoType')?.value || '';
+  const declarationNo = document.getElementById('recFullPageRefNo')?.value || '';
+
+  if (!fullName || !phone || !address) {
+    alert('Please enter Full Name, Phone Number, and Address.');
+    return;
+  }
+
+  const uploadedDocs = [];
+  CHECKLIST_DOC_NAMES.forEach(doc => {
+    const fileInp = document.getElementById(`fullDocFile_${doc.code}`);
+    if (fileInp && fileInp.files && fileInp.files[0]) {
+      const file = fileInp.files[0];
+      uploadedDocs.push({
+        code: doc.code,
+        fileName: file.name,
+        fileUrl: `/uploads/${file.name}`
+      });
+    }
+  });
+
+  try {
+    const res = await fetch('/api/reception', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        fullName,
+        companyName,
+        phone,
+        address,
+        cargoType,
+        declarationNo,
+        source: 'RECEPTION_DESK',
+        uploadedDocs
+      })
+    });
+    const data = await res.json();
+    if (data.success) {
+      alert(`Reception Entry Registered Successfully: ${data.entry.bookingRef}`);
+      switchView('rec-files');
+    } else {
+      alert(data.error || 'Failed to create entry');
+    }
+  } catch (err) {
+    alert('Error creating reception entry: ' + err.message);
   }
 }
 
