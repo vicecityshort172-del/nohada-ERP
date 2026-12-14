@@ -2035,16 +2035,23 @@ app.post('/api/admin/import', (req, res) => {
   res.json({ success: true, importedCount, skippedCount });
 });
 
-// Serve frontend static assets from ../frontend
+// Serve Nohada Public Website at / and ERP Login/Dashboard at /Login
+const publicSitePath = path.join(__dirname, '../../public-site');
 const frontendPath = path.join(__dirname, '../../frontend');
-app.use(express.static(frontendPath));
 
-// Fallback to index.html for SPA navigation
+app.use(express.static(publicSitePath, { index: false }));
+app.use(express.static(frontendPath, { index: false }));
+
+app.get(['/Login', '/login', '/erp', '/erp/*'], (req, res) => {
+  res.sendFile(path.join(frontendPath, 'index.html'));
+});
+
+// Fallback to public website index.html for / and public SPA navigation
 app.use((req, res) => {
   if (req.path.startsWith('/api')) {
     return res.status(404).json({ error: 'Endpoint not found' });
   }
-  res.sendFile(path.join(frontendPath, 'index.html'));
+  res.sendFile(path.join(publicSitePath, 'index.html'));
 });
 
 initPostgres().then(() => {
