@@ -62,35 +62,59 @@
         border-radius: 1rem;
       }
     }
-    /* Enhanced Modern Sidebar Styling */
+    /* Dehab EV Care Inspired Clean Charcoal Sidebar */
     #appSidebar {
-      background: linear-gradient(180deg, #0b1628 0%, #07101e 100%);
-      border-right: 1px solid rgba(56, 189, 248, 0.12);
+      background: #141820;
+      border-right: 1px solid #222834;
     }
     .sidebar-nav-item {
-      margin: 2px 10px;
+      margin: 2px 12px;
+      padding: 9px 12px;
       border-radius: 10px;
-      transition: all 0.18s ease;
+      font-size: 13px;
+      font-weight: 500;
+      color: #cbd5e1;
+      transition: all 0.15s ease;
       border-left: 3px solid transparent;
     }
     .sidebar-nav-item:hover {
-      background: rgba(56, 189, 248, 0.08);
-      transform: translateX(2px);
+      background: rgba(255, 255, 255, 0.05);
+      color: #ffffff;
     }
     .sidebar-nav-item.active {
-      background: linear-gradient(90deg, rgba(2, 132, 199, 0.25) 0%, rgba(2, 132, 199, 0.06) 100%);
+      background: #1f3b5c;
       border-left: 3px solid #38bdf8;
+      color: #ffffff;
+      font-weight: 600;
+    }
+    .sidebar-nav-item i {
+      color: #94a3b8;
+    }
+    .sidebar-nav-item.active i,
+    .sidebar-nav-item:hover i {
       color: #ffffff;
     }
     .sidebar-subhead {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
+      padding: 16px 20px 6px 20px;
+      font-size: 10px;
+      font-weight: 700;
       letter-spacing: 0.08em;
+      text-transform: uppercase;
       color: #64748b;
-      border-top: 1px solid rgba(148, 163, 184, 0.08);
-      margin-top: 10px;
-      padding-top: 10px;
+    }
+    .sidebar-tree {
+      margin-left: 26px;
+      padding-left: 10px;
+      border-left: 1px solid #2a3140;
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+      margin-bottom: 6px;
+    }
+    .sidebar-tree .sidebar-nav-item {
+      margin: 1px 12px 1px 0;
+      padding: 7px 10px;
+      font-size: 12.5px;
     }
   </style>
 </head>
@@ -183,17 +207,19 @@
   <div id="mobileSidebarBackdrop" onclick="toggleMobileSidebar(false)" class="fixed inset-0 bg-slate-900/60 backdrop-blur-xs z-40 hidden lg:hidden transition-opacity"></div>
 
   <!-- ========================================================================= -->
-  <!-- SIDEBAR (Dark Black Theme, 280px, Responsive Off-Canvas / Desktop Sticky) -->
+  <!-- SIDEBAR (Dehab EV Care Inspired Charcoal Tree Navigation) -->
   <!-- ========================================================================= -->
   <aside id="appSidebar" class="sidebar flex flex-col justify-between flex-shrink-0 h-screen -translate-x-full lg:translate-x-0 overflow-y-auto">
     <div>
       <!-- Brand Logo Header -->
-      <div class="p-4 flex items-center justify-between border-b border-slate-800/80">
+      <div class="p-4 flex items-center justify-between">
         <div class="flex items-center gap-3">
-          <img src="/assets/logo.png" alt="Nohada Logistics Logo" class="w-10 h-10 rounded-xl object-contain shadow-md border border-amber-500/30 bg-slate-900/60 p-0.5">
+          <div class="w-10 h-10 rounded-xl bg-white p-1.5 flex items-center justify-center shadow-sm flex-shrink-0">
+            <img src="/assets/logo.png" alt="Nohada Logistics Logo" class="w-full h-full object-contain">
+          </div>
           <div class="flex flex-col">
-            <span class="text-white font-extrabold text-sm tracking-wider uppercase">Nohada Logistics</span>
-            <span class="text-amber-400 font-bold text-[10px] tracking-wider uppercase">Trading &amp; Clearing ERP</span>
+            <span class="text-white font-bold text-sm tracking-tight">Nohada Logistics</span>
+            <span class="text-slate-400 font-medium text-[11px]">Clearing &amp; Freight ERP</span>
           </div>
         </div>
         <!-- Close button for mobile -->
@@ -203,95 +229,94 @@
       </div>
 
       <!-- Navigation Menu -->
-      <nav class="py-3">
-        <!-- 1. Executive Operations Dashboard -->
+      <nav class="pb-4">
+        <!-- Dashboard -->
         <a href="#dashboard" onclick="switchView('dashboard')" id="nav-dashboard" class="sidebar-nav-item active">
-          <span class="sidebar-icon-wrap"><i data-lucide="layout-dashboard" class="w-4 h-4 text-sky-400"></i></span>
+          <span class="sidebar-icon-wrap"><i data-lucide="layout-grid" class="w-4 h-4"></i></span>
           <span>Dashboard</span>
         </a>
 
-        <!-- MODULE 1: OPERATIONS & CLEARING -->
-        <div class="sidebar-subhead">Module 1: Operations &amp; Clearing</div>
-        
-        <!-- 2. Job Files (Digital Blue Jackets) -->
-        <a href="#jobs" onclick="switchView('jobs')" id="nav-jobs" class="sidebar-nav-item">
-          <span class="sidebar-icon-wrap"><i data-lucide="briefcase" class="w-4 h-4 text-blue-400"></i></span>
-          <span>Job Files Registry</span>
-        </a>
+        <!-- OPERATIONS & CLEARING -->
+        <div class="sidebar-subhead">Operations &amp; Clearing</div>
 
-        <!-- 2b. Open New Blue File Jacket -->
-        <a href="#newjob" onclick="switchView('newjob')" id="nav-newjob" class="sidebar-nav-item">
-          <span class="sidebar-icon-wrap"><i data-lucide="folder-plus" class="w-4 h-4 text-emerald-400"></i></span>
-          <span>New Job File</span>
-        </a>
+        <div class="px-5 py-2 flex items-center gap-3 text-[13px] font-medium text-slate-300">
+          <i data-lucide="clipboard-list" class="w-4 h-4 text-slate-400"></i>
+          <span>Job Files</span>
+        </div>
+        <div class="sidebar-tree">
+          <a href="#newjob" onclick="switchView('newjob')" id="nav-newjob" class="sidebar-nav-item">
+            <span class="sidebar-icon-wrap"><i data-lucide="file-plus-2" class="w-4 h-4"></i></span>
+            <span>New Job File</span>
+          </a>
+          <a href="#jobs" onclick="switchView('jobs')" id="nav-jobs" class="sidebar-nav-item">
+            <span class="sidebar-icon-wrap"><i data-lucide="history" class="w-4 h-4"></i></span>
+            <span>Job Files Registry</span>
+          </a>
+          <a href="#cockpit" onclick="loadJobCockpit(activeCockpitJob ? activeCockpitJob.id : 'ABM00240-26')" id="nav-cockpit" class="sidebar-nav-item">
+            <span class="sidebar-icon-wrap"><i data-lucide="sliders-horizontal" class="w-4 h-4"></i></span>
+            <span id="sidebarCockpitText">File Cockpit</span>
+          </a>
+        </div>
 
-        <!-- 2c. Djibouti Port & Loading Cost Sheet (ONLY DJ / HALAL) -->
-        <a href="#dj" onclick="switchView('dj')" id="nav-dj" class="sidebar-nav-item">
-          <span class="sidebar-icon-wrap"><i data-lucide="ship" class="w-4 h-4 text-indigo-400"></i></span>
-          <span>Djibouti Cost Sheet</span>
-        </a>
+        <div class="px-5 py-2 flex items-center gap-3 text-[13px] font-medium text-slate-300">
+          <i data-lucide="ship" class="w-4 h-4 text-slate-400"></i>
+          <span>Djibouti &amp; Customs</span>
+        </div>
+        <div class="sidebar-tree">
+          <a href="#dj" onclick="switchView('dj')" id="nav-dj" class="sidebar-nav-item">
+            <span class="sidebar-icon-wrap"><i data-lucide="file-spreadsheet" class="w-4 h-4"></i></span>
+            <span>Djibouti Cost Sheet</span>
+          </a>
+          <a href="#tax" onclick="switchView('tax')" id="nav-tax" class="sidebar-nav-item">
+            <span class="sidebar-icon-wrap"><i data-lucide="calculator" class="w-4 h-4"></i></span>
+            <span>Customs Tax Estimator</span>
+          </a>
+        </div>
 
-        <!-- 4. Customs Duty & Tax Estimator -->
-        <a href="#tax" onclick="switchView('tax')" id="nav-tax" class="sidebar-nav-item">
-          <span class="sidebar-icon-wrap"><i data-lucide="calculator" class="w-4 h-4 text-purple-400"></i></span>
-          <span>Customs Tax Estimator</span>
-        </a>
+        <!-- FINANCE & TREASURY -->
+        <div class="sidebar-subhead">Finance &amp; Treasury</div>
 
-        <!-- 5. Active File Cockpit -->
-        <a href="#cockpit" onclick="loadJobCockpit(activeCockpitJob ? activeCockpitJob.id : 'ABM00240-26')" id="nav-cockpit" class="sidebar-nav-item">
-          <span class="sidebar-icon-wrap"><i data-lucide="sliders-horizontal" class="w-4 h-4 text-teal-400"></i></span>
-          <span id="sidebarCockpitText">File Cockpit</span>
-        </a>
-
-        <!-- MODULE 2: FINANCE, PETTY CASH & TREASURY -->
-        <div class="sidebar-subhead">Module 2: Finance &amp; Treasury</div>
-
-        <!-- 6. Office Petty Cash (GEBI / WOCHI) -->
         <a href="#pettycash" onclick="switchView('pettycash')" id="nav-pettycash" class="sidebar-nav-item">
-          <span class="sidebar-icon-wrap"><i data-lucide="wallet" class="w-4 h-4 text-emerald-400"></i></span>
+          <span class="sidebar-icon-wrap"><i data-lucide="wallet" class="w-4 h-4"></i></span>
           <span>Petty Cash (GEBI/WOCHI)</span>
         </a>
-
-        <!-- 3. CPO Guarantees Registry -->
         <a href="#cpo" onclick="switchView('cpo')" id="nav-cpo" class="sidebar-nav-item">
-          <span class="sidebar-icon-wrap"><i data-lucide="shield-check" class="w-4 h-4 text-amber-400"></i></span>
+          <span class="sidebar-icon-wrap"><i data-lucide="shield-check" class="w-4 h-4"></i></span>
           <span>CPO Guarantees</span>
         </a>
-
-        <!-- 3b. Client Running Balances -->
         <a href="#clients" onclick="switchView('clients')" id="nav-clients" class="sidebar-nav-item">
-          <span class="sidebar-icon-wrap"><i data-lucide="users" class="w-4 h-4 text-cyan-400"></i></span>
+          <span class="sidebar-icon-wrap"><i data-lucide="users" class="w-4 h-4"></i></span>
           <span>Client Accounts</span>
         </a>
-
-        <!-- 3c. Client Invoices & Service Charge -->
         <a href="#invoices" onclick="switchView('invoices')" id="nav-invoices" class="sidebar-nav-item">
-          <span class="sidebar-icon-wrap"><i data-lucide="file-spreadsheet" class="w-4 h-4 text-emerald-400"></i></span>
-          <span>Client Invoices (S. Charge)</span>
+          <span class="sidebar-icon-wrap"><i data-lucide="receipt" class="w-4 h-4"></i></span>
+          <span>Client Invoices</span>
         </a>
 
-        <!-- Module 3: Inland Transport & Fleet -->
-        <div class="sidebar-subhead">Module 3: Inland Transport</div>
-        <a href="#transport" onclick="switchView('transport')" id="nav-transport" class="sidebar-nav-item">
-          <span class="sidebar-icon-wrap"><i data-lucide="truck" class="w-4 h-4 text-orange-400"></i></span>
-          <span>Fleet &amp; Waybills</span>
-        </a>
-        <a href="#newtransport" onclick="switchView('newtransport')" id="nav-newtransport" class="sidebar-nav-item">
-          <span class="sidebar-icon-wrap"><i data-lucide="plus-circle" class="w-4 h-4 text-orange-400"></i></span>
-          <span>New Truck Dispatch</span>
-        </a>
+        <!-- INLAND TRANSPORT -->
+        <div class="sidebar-subhead">Inland Transport</div>
+        <div class="sidebar-tree">
+          <a href="#newtransport" onclick="switchView('newtransport')" id="nav-newtransport" class="sidebar-nav-item">
+            <span class="sidebar-icon-wrap"><i data-lucide="plus-circle" class="w-4 h-4"></i></span>
+            <span>New Truck Dispatch</span>
+          </a>
+          <a href="#transport" onclick="switchView('transport')" id="nav-transport" class="sidebar-nav-item">
+            <span class="sidebar-icon-wrap"><i data-lucide="truck" class="w-4 h-4"></i></span>
+            <span>Fleet &amp; Waybills</span>
+          </a>
+        </div>
 
-        <!-- Module 5: Admin & Reports -->
-        <div class="sidebar-subhead">Module 5: Admin &amp; Reports</div>
+        <!-- ADMIN & REPORTS -->
+        <div class="sidebar-subhead">Admin &amp; Reports</div>
         <a href="#reports" onclick="switchView('reports')" id="nav-reports" class="sidebar-nav-item">
-          <span class="sidebar-icon-wrap"><i data-lucide="bar-chart-3" class="w-4 h-4 text-violet-400"></i></span>
+          <span class="sidebar-icon-wrap"><i data-lucide="bar-chart-3" class="w-4 h-4"></i></span>
           <span>Reports, Export &amp; Import</span>
         </a>
       </nav>
     </div>
 
     <!-- Sidebar Footer -->
-    <div class="p-3.5 border-t border-slate-800/80 text-[11px] text-slate-400 flex items-center justify-between bg-slate-900/50">
+    <div class="p-3.5 border-t border-slate-800/80 text-[11px] text-slate-400 flex items-center justify-between bg-black/20">
       <div>
         <div class="font-semibold text-slate-300">Mercato Ras Sosa #304</div>
         <div class="text-[10px] text-sky-400 font-bold">Nohada ERP v2.6</div>
