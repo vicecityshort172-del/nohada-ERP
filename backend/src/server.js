@@ -69,6 +69,22 @@ async function initPostgres() {
         attachment JSONB,
         created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
       );
+      CREATE TABLE IF NOT EXISTS reception (
+        id VARCHAR(100) PRIMARY KEY,
+        booking_ref VARCHAR(100),
+        full_name VARCHAR(255) NOT NULL,
+        company_name VARCHAR(255),
+        phone VARCHAR(50) NOT NULL,
+        address TEXT NOT NULL,
+        cargo_type VARCHAR(255),
+        declaration_no VARCHAR(100),
+        bl_number VARCHAR(100),
+        source VARCHAR(50) DEFAULT 'RECEPTION_DESK',
+        status VARCHAR(50) DEFAULT 'Pending',
+        status_notes TEXT,
+        documents_data JSONB,
+        created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+      );
       CREATE TABLE IF NOT EXISTS job_containers (
         id VARCHAR(100) PRIMARY KEY,
         job_id VARCHAR(100),
@@ -288,6 +304,35 @@ async function syncRelationalTables(data) {
             Number(t.totalFreightEtb) || 0, Number(t.advancePaidEtb) || 0,
             t.paidBy || null, t.status || 'IN_TRANSIT', t.remarks || null,
             t.attachment ? JSON.stringify(t.attachment) : null
+          ]
+        );
+      }
+    }
+
+    // 5. Sync Reception (Module 1)
+    if (Array.isArray(data.reception)) {
+      for (const r of data.reception) {
+        await pgPool.query(
+          `INSERT INTO reception (id, booking_ref, full_name, company_name, phone, address, cargo_type, declaration_no, bl_number, source, status, status_notes, documents_data)
+           VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13)
+           ON CONFLICT (id) DO UPDATE SET
+             booking_ref = EXCLUDED.booking_ref,
+             full_name = EXCLUDED.full_name,
+             company_name = EXCLUDED.company_name,
+             phone = EXCLUDED.phone,
+             address = EXCLUDED.address,
+             cargo_type = EXCLUDED.cargo_type,
+             declaration_no = EXCLUDED.declaration_no,
+             bl_number = EXCLUDED.bl_number,
+             source = EXCLUDED.source,
+             status = EXCLUDED.status,
+             status_notes = EXCLUDED.status_notes,
+             documents_data = EXCLUDED.documents_data`,
+          [
+            r.id, r.bookingRef || r.id, r.fullName || null, r.companyName || null,
+            r.phone || null, r.address || null, r.cargoType || null,
+            r.declarationNo || null, r.blNumber || null, r.source || 'RECEPTION_DESK',
+            r.status || 'Pending', r.statusNotes || null, JSON.stringify(r.documents || [])
           ]
         );
       }

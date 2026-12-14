@@ -3693,7 +3693,26 @@ function handleQuickSearch(e) {
 }
 
 function closeModal(modalId) {
-  document.getElementById(modalId).classList.add('hidden');
+  const el = document.getElementById(modalId);
+  if (el) el.classList.add('hidden');
+}
+
+function openModal(modalId) {
+  const el = document.getElementById(modalId);
+  if (el) {
+    el.classList.remove('hidden');
+    refreshIcons();
+  }
+}
+
+function escapeHtml(str) {
+  if (str === null || str === undefined) return '';
+  return String(str)
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
 }
 
 function openNewJobModal() {
