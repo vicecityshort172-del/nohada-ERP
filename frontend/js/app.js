@@ -1981,18 +1981,30 @@ function switchView(viewName) {
 // -----------------------------------------------------------------------------
 // MODULE 5: STAFF AUTH, EXECUTIVE REPORTS, CSV EXPORT & REAL EXCEL IMPORTER
 // -----------------------------------------------------------------------------
-let currentStaffUser = { username: 'admin', displayName: 'Imran (Director / Admin)', role: 'ADMIN' };
+let currentStaffUser = null;
 let parsedImportRows = [];
 
 function initStaffSession() {
   try {
-    const saved = localStorage.getItem('nohada_staff_user');
+    const saved = localStorage.getItem('nohada_staff_user') || sessionStorage.getItem('nohada_staff_user');
     if (saved) currentStaffUser = JSON.parse(saved);
   } catch (e) {}
+
+  const gate = document.getElementById('loginGateScreen');
+  if (!currentStaffUser) {
+    if (gate) {
+      gate.classList.remove('hidden');
+      refreshIcons();
+    }
+    return;
+  }
+
+  if (gate) gate.classList.add('hidden');
   applyStaffSessionUI();
 }
 
 function applyStaffSessionUI() {
+  if (!currentStaffUser) return;
   const av = document.getElementById('userAvatarInitial');
   const nameEl = document.getElementById('userDisplayName');
   const roleEl = document.getElementById('userRoleLabel');
@@ -2015,6 +2027,86 @@ function applyStaffSessionUI() {
       el.classList.toggle('hidden', !allowed.includes(el.id));
     }
   });
+}
+
+function fillGateLogin(u, p) {
+  document.getElementById('gateUsernameInput').value = u;
+  document.getElementById('gatePasswordInput').value = p;
+  const errEl = document.getElementById('gateLoginError');
+  if (errEl) errEl.classList.add('hidden');
+}
+
+function toggleGatePassword() {
+  const inp = document.getElementById('gatePasswordInput');
+  if (!inp) return;
+  inp.type = inp.type === 'password' ? 'text' : 'password';
+}
+
+async function submitGateLogin() {
+  const username = document.getElementById('gateUsernameInput')?.value.trim() || '';
+  const password = document.getElementById('gatePasswordInput')?.value || '';
+  const remember = Boolean(document.getElementById('gateRememberInput')?.checked);
+  const errEl = document.getElementById('gateLoginError');
+  if (errEl) errEl.classList.add('hidden');
+
+  if (!username || !password) {
+    if (errEl) {
+      errEl.textContent = 'Enter username and password';
+      errEl.classList.remove('hidden');
+    }
+    return;
+  }
+
+  try {
+    const res = await fetch('/api/auth/login', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ username, password })
+    });
+    const data = await res.json();
+    if (!res.ok) {
+      if (errEl) {
+        errEl.textContent = data.error || 'Invalid credentials';
+        errEl.classList.remove('hidden');
+      }
+      return;
+    }
+
+    currentStaffUser = data.user;
+    if (remember) {
+      localStorage.setItem('nohada_staff_user', JSON.stringify(currentStaffUser));
+      sessionStorage.removeItem('nohada_staff_user');
+    } else {
+      sessionStorage.setItem('nohada_staff_user', JSON.stringify(currentStaffUser));
+      localStorage.removeItem('nohada_staff_user');
+    }
+
+    const gate = document.getElementById('loginGateScreen');
+    if (gate) gate.classList.add('hidden');
+    applyStaffSessionUI();
+    switchView('dashboard');
+  } catch (err) {
+    console.error(err);
+    if (errEl) {
+      errEl.textContent = 'Network error';
+      errEl.classList.remove('hidden');
+    }
+  }
+}
+
+function logoutStaff() {
+  currentStaffUser = null;
+  localStorage.removeItem('nohada_staff_user');
+  sessionStorage.removeItem('nohada_staff_user');
+  const gate = document.getElementById('loginGateScreen');
+  if (gate) {
+    document.getElementById('gateUsernameInput').value = '';
+    document.getElementById('gatePasswordInput').value = '';
+    const errEl = document.getElementById('gateLoginError');
+    if (errEl) errEl.classList.add('hidden');
+    gate.classList.remove('hidden');
+    refreshIcons();
+  }
 }
 
 function openLoginModal() {

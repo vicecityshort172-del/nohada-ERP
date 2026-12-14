@@ -62,9 +62,137 @@
         border-radius: 1rem;
       }
     }
+    /* Enhanced Modern Sidebar Styling */
+    #appSidebar {
+      background: linear-gradient(180deg, #0b1628 0%, #07101e 100%);
+      border-right: 1px solid rgba(56, 189, 248, 0.12);
+    }
+    .sidebar-nav-item {
+      margin: 2px 10px;
+      border-radius: 10px;
+      transition: all 0.18s ease;
+      border-left: 3px solid transparent;
+    }
+    .sidebar-nav-item:hover {
+      background: rgba(56, 189, 248, 0.08);
+      transform: translateX(2px);
+    }
+    .sidebar-nav-item.active {
+      background: linear-gradient(90deg, rgba(2, 132, 199, 0.25) 0%, rgba(2, 132, 199, 0.06) 100%);
+      border-left: 3px solid #38bdf8;
+      color: #ffffff;
+    }
+    .sidebar-subhead {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      letter-spacing: 0.08em;
+      color: #64748b;
+      border-top: 1px solid rgba(148, 163, 184, 0.08);
+      margin-top: 10px;
+      padding-top: 10px;
+    }
   </style>
 </head>
 <body class="bg-slate-50 text-slate-800 flex h-screen overflow-hidden">
+
+  <!-- ========================================================================= -->
+  <!-- FULL-SCREEN ROLE-BASED LOGIN GATE (Nohada Palette) -->
+  <!-- ========================================================================= -->
+  <div id="loginGateScreen" class="fixed inset-0 z-[100] bg-[#08101d] text-white flex flex-col justify-between overflow-y-auto hidden">
+    <!-- Top Subtle Glow & Action -->
+    <div class="w-full flex justify-end p-5">
+      <a href="/" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-900/80 border border-slate-700/70 text-xs font-semibold text-slate-300 hover:text-white hover:border-sky-500/60 transition">
+        <i data-lucide="globe" class="w-3.5 h-3.5 text-sky-400"></i>
+        <span>Public Website</span>
+      </a>
+    </div>
+
+    <!-- Center Split Layout (Matches Reference Design with Nohada Colors) -->
+    <div class="max-w-5xl w-full mx-auto px-6 py-8 grid grid-cols-1 lg:grid-cols-2 gap-12 items-center">
+      <!-- Left Brand Spotlight -->
+      <div class="relative flex flex-col items-center lg:items-start text-center lg:text-left">
+        <div class="absolute -top-16 -left-10 w-72 h-72 rounded-full bg-sky-500/15 blur-3xl pointer-events-none"></div>
+        <div class="absolute top-10 left-20 w-56 h-56 rounded-full bg-amber-500/10 blur-3xl pointer-events-none"></div>
+        <div class="relative z-10 w-16 h-16 rounded-2xl bg-gradient-to-br from-[#0284c7] to-sky-400 shadow-lg shadow-sky-500/25 flex items-center justify-center mb-5 border border-sky-300/30">
+          <img src="/assets/logo.png" alt="Nohada" class="w-11 h-11 object-contain">
+        </div>
+        <h2 class="relative z-10 text-2xl font-extrabold tracking-tight text-white">Nohada Logistics</h2>
+        <h1 class="relative z-10 text-3xl sm:text-4xl font-black tracking-tight text-white mt-3 leading-tight">
+          Manage Your Clearing &amp; Freight Operations.
+        </h1>
+        <p class="relative z-10 text-xs text-slate-400 mt-3 max-w-md">
+          Role-based enterprise portal for Operations, Finance &amp; Treasury, Djibouti Port Costing, and Inland Fleet Dispatch.
+        </p>
+      </div>
+
+      <!-- Right Sign-In Card -->
+      <div class="bg-[#0f1b2e]/95 border border-slate-700/70 rounded-2xl p-7 shadow-2xl shadow-black/50 w-full max-w-md mx-auto">
+        <div class="flex items-center gap-3 pb-4 border-b border-slate-700/60 mb-5">
+          <div class="w-9 h-9 rounded-xl bg-sky-500/15 border border-sky-400/30 flex items-center justify-center text-sky-400">
+            <i data-lucide="shield-check" class="w-4 h-4"></i>
+          </div>
+          <div>
+            <h3 class="text-base font-bold text-white">Sign In</h3>
+            <p class="text-[11px] text-slate-400">Role-Based Staff Authentication</p>
+          </div>
+        </div>
+
+        <form onsubmit="event.preventDefault(); submitGateLogin();" class="space-y-4">
+          <div>
+            <label class="block text-xs font-semibold text-slate-300 mb-1.5">Username / Department ID</label>
+            <div class="relative">
+              <i data-lucide="mail" class="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none"></i>
+              <input type="text" id="gateUsernameInput" placeholder="admin, operations, finance, or djibouti" class="w-full bg-[#16243b] border border-slate-700 rounded-xl pl-10 pr-3 py-2.5 text-sm text-white placeholder-slate-500 focus:outline-none focus:border-sky-400 focus:ring-1 focus:ring-sky-400">
+            </div>
+          </div>
+
+          <div>
+            <label class="block text-xs font-semibold text-slate-300 mb-1.5">Password</label>
+            <div class="relative">
+              <i data-lucide="lock" class="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none"></i>
+              <input type="password" id="gatePasswordInput" placeholder="Enter your password" class="w-full bg-[#16243b] border border-slate-700 rounded-xl pl-10 pr-10 py-2.5 text-sm text-white placeholder-slate-500 focus:outline-none focus:border-sky-400 focus:ring-1 focus:ring-sky-400">
+              <button type="button" onclick="toggleGatePassword()" class="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-200 cursor-pointer" title="Show/Hide Password">
+                <i id="gateEyeIcon" data-lucide="eye" class="w-4 h-4"></i>
+              </button>
+            </div>
+          </div>
+
+          <div class="flex items-center justify-between text-xs">
+            <label class="inline-flex items-center gap-2 text-slate-300 cursor-pointer">
+              <input type="checkbox" id="gateRememberInput" checked class="w-4 h-4 rounded accent-[#0284c7]">
+              <span>Remember Me</span>
+            </label>
+            <span id="gateLoginError" class="text-rose-400 font-semibold hidden">Invalid credentials</span>
+          </div>
+
+          <button type="submit" class="w-full py-3 rounded-xl bg-[#0284c7] hover:bg-[#0369a1] text-white font-bold text-sm shadow-lg shadow-sky-600/25 transition cursor-pointer">
+            Sign In to Dashboard
+          </button>
+
+          <!-- Quick Role Switcher Presets -->
+          <div class="pt-3 border-t border-slate-700/60">
+            <div class="text-[10px] font-bold uppercase tracking-wider text-slate-400 mb-2">Quick Role Fill (Testing):</div>
+            <div class="grid grid-cols-4 gap-1.5 text-[11px]">
+              <button type="button" onclick="fillGateLogin('admin','nohada2026')" class="py-1.5 rounded-lg bg-sky-500/15 hover:bg-sky-500/25 text-sky-300 font-bold border border-sky-500/30 cursor-pointer">Admin</button>
+              <button type="button" onclick="fillGateLogin('operations','ops2026')" class="py-1.5 rounded-lg bg-indigo-500/15 hover:bg-indigo-500/25 text-indigo-300 font-bold border border-indigo-500/30 cursor-pointer">Ops</button>
+              <button type="button" onclick="fillGateLogin('finance','fin2026')" class="py-1.5 rounded-lg bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-300 font-bold border border-emerald-500/30 cursor-pointer">Finance</button>
+              <button type="button" onclick="fillGateLogin('djibouti','dj2026')" class="py-1.5 rounded-lg bg-orange-500/15 hover:bg-orange-500/25 text-orange-300 font-bold border border-orange-500/30 cursor-pointer">Djibouti</button>
+            </div>
+          </div>
+        </form>
+      </div>
+    </div>
+
+    <!-- Bottom Footer -->
+    <div class="max-w-5xl w-full mx-auto px-6 py-5 border-t border-slate-800/70 flex flex-col sm:flex-row items-center justify-between gap-2 text-[11px] text-slate-400">
+      <div class="flex items-center gap-4">
+        <span class="inline-flex items-center gap-1"><i data-lucide="map-pin" class="w-3.5 h-3.5 text-amber-400"></i> Addis Ababa • Africa/Addis_Ababa</span>
+        <span class="inline-flex items-center gap-1"><i data-lucide="shield" class="w-3.5 h-3.5 text-sky-400"></i> Enterprise Logistics Portal</span>
+      </div>
+      <div>© 2026 Nohada Trading PLC • Ethiopia</div>
+    </div>
+  </div>
 
   <!-- Mobile Sidebar Backdrop Overlay -->
   <div id="mobileSidebarBackdrop" onclick="toggleMobileSidebar(false)" class="fixed inset-0 bg-slate-900/60 backdrop-blur-xs z-40 hidden lg:hidden transition-opacity"></div>
@@ -158,7 +286,7 @@
         </a>
 
         <!-- Module 3: Inland Transport & Fleet -->
-        <div class="pt-4 pb-1 px-3 text-[10px] font-bold uppercase tracking-widest text-slate-500">Module 3: Inland Transport</div>
+        <div class="sidebar-subhead">Module 3: Inland Transport</div>
         <a href="#transport" onclick="switchView('transport')" id="nav-transport" class="sidebar-nav-item">
           <span class="sidebar-icon-wrap"><i data-lucide="truck" class="w-4 h-4 text-orange-400"></i></span>
           <span>Fleet &amp; Waybills</span>
@@ -169,7 +297,7 @@
         </a>
 
         <!-- Module 5: Admin & Reports -->
-        <div class="pt-4 pb-1 px-3 text-[10px] font-bold uppercase tracking-widest text-slate-500">Module 5: Admin &amp; Reports</div>
+        <div class="sidebar-subhead">Module 5: Admin &amp; Reports</div>
         <a href="#reports" onclick="switchView('reports')" id="nav-reports" class="sidebar-nav-item">
           <span class="sidebar-icon-wrap"><i data-lucide="bar-chart-3" class="w-4 h-4 text-violet-400"></i></span>
           <span>Reports, Export &amp; Import</span>
@@ -178,9 +306,15 @@
     </div>
 
     <!-- Sidebar Footer -->
-    <div class="p-3.5 border-t border-slate-800/80 text-[11px] text-slate-500 flex items-center justify-between bg-slate-900/40">
-      <span>Mercato Ras Sosa #304</span>
-      <span class="text-sky-400 font-bold">v2.5.0</span>
+    <div class="p-3.5 border-t border-slate-800/80 text-[11px] text-slate-400 flex items-center justify-between bg-slate-900/50">
+      <div>
+        <div class="font-semibold text-slate-300">Mercato Ras Sosa #304</div>
+        <div class="text-[10px] text-sky-400 font-bold">Nohada ERP v2.6</div>
+      </div>
+      <button onclick="logoutStaff()" class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-rose-500/15 hover:bg-rose-500/25 text-rose-300 font-bold text-[10px] border border-rose-500/20 transition cursor-pointer" title="Sign Out">
+        <i data-lucide="log-out" class="w-3 h-3"></i>
+        <span>Sign Out</span>
+      </button>
     </div>
   </aside>
 
