@@ -4536,6 +4536,280 @@
     </div>
   </div>
 
+  <!-- ========================================================================= -->
+  <!-- MODAL: 5-TAB FULL EMPLOYEE REGISTRATION & EDIT (28 ATTRIBUTES) -->
+  <!-- ========================================================================= -->
+  <div id="modalHrEmployee" class="modal-overlay hidden">
+    <div class="bg-white rounded-2xl shadow-2xl max-w-3xl w-full p-6 space-y-4 max-h-[92vh] overflow-y-auto">
+      <div class="flex items-center justify-between border-b border-slate-100 pb-3">
+        <div class="flex items-center gap-3">
+          <div class="w-9 h-9 rounded-xl bg-sky-50 text-[#0284c7] flex items-center justify-center font-bold">
+            <i data-lucide="user-cog" class="w-5 h-5"></i>
+          </div>
+          <div>
+            <h3 id="empModalTitle" class="text-base font-extrabold text-slate-900">Employee Personnel Registration File</h3>
+            <p class="text-[11px] text-slate-500">28 Personnel Attributes Across 5 Specification Categories</p>
+          </div>
+        </div>
+        <button onclick="closeModal('modalHrEmployee')" class="text-slate-400 hover:text-slate-600 cursor-pointer">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+
+      <input type="hidden" id="empFormId">
+
+      <div class="flex border-b border-slate-200 text-xs font-bold gap-1 overflow-x-auto">
+        <button type="button" onclick="switchEmpTab('identity')" id="empTabBtn_identity" class="py-2 px-3 border-b-2 border-[#0284c7] text-[#0284c7] flex items-center gap-1.5 cursor-pointer">
+          <i data-lucide="user" class="w-3.5 h-3.5"></i>
+          <span>1. Identity &amp; Contact</span>
+        </button>
+        <button type="button" onclick="switchEmpTab('job')" id="empTabBtn_job" class="py-2 px-3 border-b-2 border-transparent text-slate-500 hover:text-slate-800 flex items-center gap-1.5 cursor-pointer">
+          <i data-lucide="briefcase" class="w-3.5 h-3.5"></i>
+          <span>2. Job Structure</span>
+        </button>
+        <button type="button" onclick="switchEmpTab('contract')" id="empTabBtn_contract" class="py-2 px-3 border-b-2 border-transparent text-slate-500 hover:text-slate-800 flex items-center gap-1.5 cursor-pointer">
+          <i data-lucide="calendar" class="w-3.5 h-3.5"></i>
+          <span>3. Contract &amp; Dates</span>
+        </button>
+        <button type="button" onclick="switchEmpTab('comp')" id="empTabBtn_comp" class="py-2 px-3 border-b-2 border-transparent text-slate-500 hover:text-slate-800 flex items-center gap-1.5 cursor-pointer">
+          <i data-lucide="banknote" class="w-3.5 h-3.5"></i>
+          <span>4. Compensation</span>
+        </button>
+        <button type="button" onclick="switchEmpTab('bank')" id="empTabBtn_bank" class="py-2 px-3 border-b-2 border-transparent text-slate-500 hover:text-slate-800 flex items-center gap-1.5 cursor-pointer">
+          <i data-lucide="landmark" class="w-3.5 h-3.5"></i>
+          <span>5. Bank, Tax &amp; Pension</span>
+        </button>
+      </div>
+
+      <form onsubmit="event.preventDefault(); saveEmployeeRecord();" class="space-y-4 text-xs">
+        <div id="empTabContent_identity" class="space-y-3">
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label class="font-bold text-slate-700 block mb-1">Employee Code / ID *</label>
+              <input type="text" id="empFormCode" placeholder="Auto-generated e.g. EMP-1001" class="w-full border border-slate-300 rounded-lg px-3 py-2 font-mono font-bold text-slate-900">
+            </div>
+            <div>
+              <label class="font-bold text-slate-700 block mb-1">Full Name *</label>
+              <input type="text" id="empFormFullName" required placeholder="Full legal name e.g. Yonas Getaw" class="w-full border border-slate-300 rounded-lg px-3 py-2 font-semibold text-slate-900">
+            </div>
+            <div>
+              <label class="font-bold text-slate-700 block mb-1">Gender *</label>
+              <select id="empFormGender" class="w-full border border-slate-300 rounded-lg px-3 py-2 font-medium">
+                <option value="MALE">MALE</option>
+                <option value="FEMALE">FEMALE</option>
+              </select>
+            </div>
+            <div>
+              <label class="font-bold text-slate-700 block mb-1">Date of Birth</label>
+              <input type="date" id="empFormDob" class="w-full border border-slate-300 rounded-lg px-3 py-2">
+            </div>
+            <div>
+              <label class="font-bold text-slate-700 block mb-1">National ID / Kebele Card #</label>
+              <input type="text" id="empFormNationalId" placeholder="e.g. ID-884920" class="w-full border border-slate-300 rounded-lg px-3 py-2">
+            </div>
+            <div>
+              <label class="font-bold text-slate-700 block mb-1">Phone Number *</label>
+              <input type="text" id="empFormPhone" required placeholder="e.g. 0911223344" class="w-full border border-slate-300 rounded-lg px-3 py-2 font-semibold text-[#0284c7]">
+            </div>
+            <div class="sm:col-span-2">
+              <label class="font-bold text-slate-700 block mb-1">Residential Address (Subcity, Woreda, House No)</label>
+              <input type="text" id="empFormAddress" placeholder="e.g. Bole Subcity, Woreda 03, House 412" class="w-full border border-slate-300 rounded-lg px-3 py-2">
+            </div>
+            <div>
+              <label class="font-bold text-slate-700 block mb-1">Emergency Contact Name</label>
+              <input type="text" id="empFormEmergContact" placeholder="Name of contact person" class="w-full border border-slate-300 rounded-lg px-3 py-2">
+            </div>
+            <div>
+              <label class="font-bold text-slate-700 block mb-1">Emergency Phone Number</label>
+              <input type="text" id="empFormEmergPhone" placeholder="Emergency mobile number" class="w-full border border-slate-300 rounded-lg px-3 py-2">
+            </div>
+          </div>
+        </div>
+
+        <div id="empTabContent_job" class="space-y-3 hidden">
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label class="font-bold text-slate-700 block mb-1">Job Title / Designation *</label>
+              <input type="text" id="empFormJobTitle" required placeholder="e.g. Senior EV Electrician / Cashier" class="w-full border border-slate-300 rounded-lg px-3 py-2 font-semibold text-slate-900">
+            </div>
+            <div>
+              <label class="font-bold text-slate-700 block mb-1">Department</label>
+              <select id="empFormDepartment" class="w-full border border-slate-300 rounded-lg px-3 py-2 font-medium">
+              </select>
+            </div>
+            <div>
+              <label class="font-bold text-slate-700 block mb-1">Employee Group</label>
+              <select id="empFormGroup" class="w-full border border-slate-300 rounded-lg px-3 py-2 font-medium">
+                <option value="OFFICE">OFFICE</option>
+                <option value="WORKSHOP">WORKSHOP</option>
+              </select>
+            </div>
+            <div>
+              <label class="font-bold text-slate-700 block mb-1">Employment Type</label>
+              <select id="empFormEmpType" class="w-full border border-slate-300 rounded-lg px-3 py-2 font-medium">
+                <option value="PERMANENT">PERMANENT</option>
+                <option value="CONTRACT">CONTRACT</option>
+                <option value="DAILY_WORKER">DAILY WORKER</option>
+                <option value="INTERN">INTERN</option>
+              </select>
+            </div>
+            <div>
+              <label class="font-bold text-slate-700 block mb-1">Employment Status</label>
+              <select id="empFormStatus" class="w-full border border-slate-300 rounded-lg px-3 py-2 font-medium">
+                <option value="ACTIVE">ACTIVE</option>
+                <option value="ON_LEAVE">ON LEAVE</option>
+                <option value="SUSPENDED">SUSPENDED</option>
+                <option value="TERMINATED">TERMINATED</option>
+              </select>
+            </div>
+            <div>
+              <label class="font-bold text-slate-700 block mb-1">Job Grade &amp; Salary Level</label>
+              <input type="text" id="empFormGrade" placeholder="e.g. Grade 4 - Senior" class="w-full border border-slate-300 rounded-lg px-3 py-2">
+            </div>
+          </div>
+        </div>
+
+        <div id="empTabContent_contract" class="space-y-3 hidden">
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label class="font-bold text-slate-700 block mb-1">Hire / Joining Date *</label>
+              <input type="date" id="empFormHireDate" required class="w-full border border-slate-300 rounded-lg px-3 py-2">
+            </div>
+            <div>
+              <label class="font-bold text-slate-700 block mb-1">Probation End Date</label>
+              <input type="date" id="empFormProbationDate" class="w-full border border-slate-300 rounded-lg px-3 py-2">
+            </div>
+            <div>
+              <label class="font-bold text-slate-700 block mb-1">Contract End Date (Triggers 30-Day Alert)</label>
+              <input type="date" id="empFormContractEnd" class="w-full border border-slate-300 rounded-lg px-3 py-2">
+            </div>
+            <div>
+              <label class="font-bold text-slate-700 block mb-1">Annual Leave Entitlement (Days/Year)</label>
+              <input type="number" step="0.5" id="empFormLeaveEntitlement" value="25" class="w-full border border-slate-300 rounded-lg px-3 py-2 font-bold text-slate-900">
+            </div>
+          </div>
+        </div>
+
+        <div id="empTabContent_comp" class="space-y-3 hidden">
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label class="font-bold text-slate-700 block mb-1">Base Monthly Salary (ETB) *</label>
+              <input type="number" step="0.01" id="empFormBaseSalary" required placeholder="e.g. 15000" class="w-full border border-slate-300 rounded-lg px-3 py-2 font-bold text-emerald-700 text-sm">
+            </div>
+            <div>
+              <label class="font-bold text-slate-700 block mb-1">Taxable Transport Allowance (ETB)</label>
+              <input type="number" step="0.01" id="empFormTransportTaxable" placeholder="0" class="w-full border border-slate-300 rounded-lg px-3 py-2 font-semibold">
+            </div>
+            <div>
+              <label class="font-bold text-slate-700 block mb-1">Non-Taxable Transport Allowance (Statutory Max 600 ETB)</label>
+              <input type="number" step="0.01" id="empFormTransportNonTaxable" value="600" class="w-full border border-slate-300 rounded-lg px-3 py-2 font-semibold">
+            </div>
+            <div>
+              <label class="font-bold text-slate-700 block mb-1">Telephone Allowance (ETB)</label>
+              <input type="number" step="0.01" id="empFormTelephoneAllow" placeholder="0" class="w-full border border-slate-300 rounded-lg px-3 py-2 font-semibold">
+            </div>
+            <div>
+              <label class="font-bold text-slate-700 block mb-1">Housing Allowance (ETB)</label>
+              <input type="number" step="0.01" id="empFormHousingAllow" placeholder="0" class="w-full border border-slate-300 rounded-lg px-3 py-2 font-semibold">
+            </div>
+            <div>
+              <label class="font-bold text-slate-700 block mb-1">Other Taxable Allowances (ETB)</label>
+              <input type="number" step="0.01" id="empFormOtherAllow" placeholder="0" class="w-full border border-slate-300 rounded-lg px-3 py-2 font-semibold">
+            </div>
+            <div>
+              <label class="font-bold text-slate-700 block mb-1">Sales / Container Commission Rate (%)</label>
+              <input type="number" step="0.1" id="empFormCommRate" placeholder="e.g. 5.0" class="w-full border border-slate-300 rounded-lg px-3 py-2 font-bold text-amber-700">
+            </div>
+          </div>
+        </div>
+
+        <div id="empTabContent_bank" class="space-y-3 hidden">
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label class="font-bold text-slate-700 block mb-1">TIN Number (Tax Identification)</label>
+              <input type="text" id="empFormTin" placeholder="e.g. 009842811" class="w-full border border-slate-300 rounded-lg px-3 py-2 font-mono">
+            </div>
+            <div>
+              <label class="font-bold text-slate-700 block mb-1">Pension Account Number</label>
+              <input type="text" id="empFormPension" placeholder="e.g. PENS-9918" class="w-full border border-slate-300 rounded-lg px-3 py-2 font-mono">
+            </div>
+            <div>
+              <label class="font-bold text-slate-700 block mb-1">Bank Name</label>
+              <select id="empFormBankName" class="w-full border border-slate-300 rounded-lg px-3 py-2 font-medium">
+                <option value="Commercial Bank of Ethiopia (CBE)">Commercial Bank of Ethiopia (CBE)</option>
+                <option value="Bank of Abyssinia (BOA)">Bank of Abyssinia (BOA)</option>
+                <option value="Awash Bank">Awash Bank</option>
+                <option value="Dashen Bank">Dashen Bank</option>
+                <option value="Hibret Bank">Hibret Bank</option>
+                <option value="Nib International Bank">Nib International Bank</option>
+              </select>
+            </div>
+            <div>
+              <label class="font-bold text-slate-700 block mb-1">Bank Account Number</label>
+              <input type="text" id="empFormBankAccount" placeholder="Direct deposit account #" class="w-full border border-slate-300 rounded-lg px-3 py-2 font-mono font-bold text-slate-900">
+            </div>
+            <div class="flex items-center gap-4 pt-2">
+              <label class="inline-flex items-center gap-2 cursor-pointer">
+                <input type="checkbox" id="empFormTaxExempt" class="w-4 h-4 rounded text-[#0284c7]">
+                <span class="font-bold text-slate-700">Tax Exempt</span>
+              </label>
+              <label class="inline-flex items-center gap-2 cursor-pointer">
+                <input type="checkbox" id="empFormPensionExempt" class="w-4 h-4 rounded text-[#0284c7]">
+                <span class="font-bold text-slate-700">Pension Exempt</span>
+              </label>
+            </div>
+            <div class="sm:col-span-2">
+              <label class="font-bold text-slate-700 block mb-1">Personnel File Notes / Remarks</label>
+              <textarea id="empFormNotes" rows="2" placeholder="Special personnel notes..." class="w-full border border-slate-300 rounded-lg px-3 py-2"></textarea>
+            </div>
+          </div>
+        </div>
+
+        <div class="flex items-center justify-between pt-3 border-t border-slate-100">
+          <span class="text-[10px] text-slate-400 font-semibold">All 28 attributes stored in system database</span>
+          <div class="flex items-center gap-2">
+            <button type="button" onclick="closeModal('modalHrEmployee')" class="px-4 py-2 text-xs font-bold text-slate-600 hover:bg-slate-100 rounded-lg cursor-pointer">Cancel</button>
+            <button type="submit" class="px-5 py-2 text-xs font-bold bg-[#0284c7] hover:bg-[#0369a1] text-white rounded-lg shadow-xs cursor-pointer flex items-center gap-1.5">
+              <i data-lucide="check-circle-2" class="w-4 h-4"></i>
+              <span>Save Employee File</span>
+            </button>
+          </div>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ========================================================================= -->
+  <!-- MODAL: PRINTABLE BARCODE ID BADGE CARD & PERSONNEL RECORD -->
+  <!-- ========================================================================= -->
+  <div id="modalPrintIdBadge" class="modal-overlay hidden">
+    <div class="bg-white rounded-2xl shadow-2xl max-w-2xl w-full p-6 space-y-4 max-h-[92vh] overflow-y-auto">
+      <div class="flex items-center justify-between border-b border-slate-100 pb-3">
+        <div class="flex items-center gap-2.5">
+          <div class="w-8 h-8 rounded-lg bg-sky-50 text-[#0284c7] flex items-center justify-center font-bold">
+            <i data-lucide="qr-code" class="w-4 h-4"></i>
+          </div>
+          <div>
+            <h3 class="text-base font-bold text-slate-900">Employee ID Badge &amp; Personnel Record</h3>
+            <p class="text-[11px] text-slate-500">Printable A4 File &amp; Code 128 Barcode Scanner ID Badge</p>
+          </div>
+        </div>
+        <div class="flex items-center gap-2">
+          <button onclick="window.print()" class="px-3.5 py-1.5 bg-slate-900 hover:bg-slate-800 text-white rounded-lg text-xs font-bold flex items-center gap-1.5 shadow-xs cursor-pointer">
+            <i data-lucide="printer" class="w-3.5 h-3.5"></i>
+            <span>Print Sheet</span>
+          </button>
+          <button onclick="closeModal('modalPrintIdBadge')" class="text-slate-400 hover:text-slate-600 cursor-pointer">
+            <i data-lucide="x" class="w-5 h-5"></i>
+          </button>
+        </div>
+      </div>
+
+      <div id="printableIdBadgeContainer" class="space-y-4">
+      </div>
+    </div>
+  </div>
+
   <!-- MODAL: STAFF LOGIN & ROLE ACCESS (MODULE 5) -->
   <div id="modalStaffLogin" class="modal-overlay hidden">
     <div class="bg-white rounded-2xl shadow-2xl max-w-md w-full p-6 space-y-4">

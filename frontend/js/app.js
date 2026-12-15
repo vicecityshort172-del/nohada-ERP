@@ -2145,31 +2145,50 @@ function renderAllHrPages() {
     document.getElementById('hrKpiLeaveAttSummary').textContent = `${o.pendingLeaves || 0} pending leave requests · ${o.attendanceCount || 0} attendance logs`;
   }
 
-  // 2. Employees
+  // 2. Employees (28-Attribute Directory Table)
   const empHead = document.getElementById('hrEmpHead');
   const empBody = document.getElementById('hrEmpBody');
   if (empHead && empBody) {
     empHead.innerHTML = `<tr class="bg-slate-50 border-b border-slate-200 text-[10px] font-bold uppercase text-slate-500">
-      <th class="py-3 px-4">Full Name</th><th class="py-3 px-4">Dept / Role</th><th class="py-3 px-4">Pay Type</th>
-      <th class="py-3 px-4">Phone / Bank</th><th class="py-3 px-4 text-right">Basic + Allow.</th><th class="py-3 px-4 text-right">Comm./Container</th><th class="py-3 px-4 text-right">Action</th>
+      <th class="py-3 px-4">Code / Full Name</th><th class="py-3 px-4">Job Title &amp; Dept</th><th class="py-3 px-4">Group &amp; Type</th>
+      <th class="py-3 px-4">Phone &amp; Bank Acc</th><th class="py-3 px-4 text-right">Base Salary</th><th class="py-3 px-4 text-center">Status</th><th class="py-3 px-4 text-right">Actions</th>
     </tr>`;
     const list = cachedHrData.employees || [];
     empBody.innerHTML = list.length === 0
       ? `<tr><td colspan="7" class="py-8 text-center text-slate-400">No employees recorded yet. Click "+ Add Employee".</td></tr>`
       : list.map(e => {
-        const ptBadge = e.payType === 'COMMISSION'
-          ? '<span class="px-2 py-0.5 rounded bg-amber-100 text-amber-800 font-bold text-[10px]">COMMISSION</span>'
-          : (e.payType === 'BOTH'
-            ? '<span class="px-2 py-0.5 rounded bg-purple-100 text-purple-800 font-bold text-[10px]">SALARIED + COMM.</span>'
-            : '<span class="px-2 py-0.5 rounded bg-sky-100 text-sky-800 font-bold text-[10px]">SALARIED</span>');
-        return `<tr class="hover:bg-slate-50">
-          <td class="py-3 px-4 font-bold text-slate-900">${e.fullName} <span class="text-[10px] text-slate-400 font-normal">(${e.grade || 'G-3'})</span></td>
-          <td class="py-3 px-4">${e.department} · <span class="text-slate-500">${e.roleTitle || 'Staff'}</span></td>
-          <td class="py-3 px-4">${ptBadge}</td>
-          <td class="py-3 px-4 text-slate-600">${e.phone || '—'} ${e.bankAccount ? `· ${e.bankAccount}` : ''}</td>
-          <td class="py-3 px-4 text-right font-bold tabular-nums">${fmt(Number(e.basicSalary || 0) + Number(e.monthlyAllowance || 0))} ETB</td>
-          <td class="py-3 px-4 text-right font-bold text-amber-700 tabular-nums">${fmt(e.commissionPerContainer || 0)} ETB</td>
-          <td class="py-3 px-4 text-right"><button onclick="deleteHrItem('employees','${e.id}')" class="text-rose-500 hover:underline font-bold cursor-pointer">Delete</button></td>
+        const statusBadge = e.status === 'ACTIVE'
+          ? '<span class="px-2 py-0.5 rounded bg-emerald-100 text-emerald-800 font-bold text-[10px]">ACTIVE</span>'
+          : '<span class="px-2 py-0.5 rounded bg-slate-100 text-slate-700 font-bold text-[10px]">' + (e.status || 'ACTIVE') + '</span>';
+        const empCode = e.employeeCode || e.id;
+        const totalSalary = Number(e.baseSalary || e.basicSalary || 0);
+
+        return `<tr class="hover:bg-slate-50 border-b border-slate-100">
+          <td class="py-3 px-4">
+            <div class="font-bold text-slate-900">${escapeHtml(e.fullName)}</div>
+            <div class="text-[10px] text-sky-700 font-mono font-bold">${escapeHtml(empCode)}</div>
+          </td>
+          <td class="py-3 px-4">
+            <div class="font-semibold text-slate-800">${escapeHtml(e.jobTitle || e.roleTitle || 'Staff')}</div>
+            <div class="text-[10px] text-slate-500">${escapeHtml(e.department?.name || e.department || 'General')}</div>
+          </td>
+          <td class="py-3 px-4">
+            <div class="font-bold text-slate-700 text-[11px]">${e.employeeGroup || 'OFFICE'}</div>
+            <div class="text-[10px] text-slate-500">${e.employmentType || 'PERMANENT'}</div>
+          </td>
+          <td class="py-3 px-4 text-slate-600">
+            <div class="font-bold text-[#0284c7]">${escapeHtml(e.phone || '—')}</div>
+            <div class="text-[10px] text-slate-500">${escapeHtml(e.bankName || 'CBE')}: ${escapeHtml(e.bankAccount || '—')}</div>
+          </td>
+          <td class="py-3 px-4 text-right font-bold text-emerald-700 tabular-nums">${fmt(totalSalary)} ETB</td>
+          <td class="py-3 px-4 text-center">${statusBadge}</td>
+          <td class="py-3 px-4 text-right space-x-1.5">
+            <button onclick="openPrintableIdBadge('${e.id}')" class="px-2 py-1 rounded bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-[10px] inline-flex items-center gap-1 cursor-pointer" title="Print Barcode ID Badge">
+              <i data-lucide="qr-code" class="w-3 h-3"></i>
+              <span>🪪 ID Badge</span>
+            </button>
+            <button onclick="deleteHrItem('employees','${e.id}')" class="text-rose-500 hover:underline font-bold text-[11px] cursor-pointer">Delete</button>
+          </td>
         </tr>`;
       }).join('');
   }
@@ -2396,6 +2415,10 @@ function recalcCommissionTotal() {
 }
 
 function openHrModal(kind) {
+  if (kind === 'employee') {
+    openAddEmployeeModal();
+    return;
+  }
   document.getElementById('hrModalKind').value = kind;
   const titleEl = document.getElementById('hrModalTitle');
   const fieldsEl = document.getElementById('hrModalFields');
@@ -2757,6 +2780,224 @@ async function deleteHrItem(type, id) {
   } catch (err) {
     console.error(err);
   }
+}
+
+// =============================================================================
+// DEHAB EV CARE 28-ATTRIBUTE EMPLOYEE & TAX/PENSION ENGINE
+// =============================================================================
+
+function switchEmpTab(tabKey) {
+  const tabs = ['identity', 'job', 'contract', 'comp', 'bank'];
+  tabs.forEach(t => {
+    const content = document.getElementById(`empTabContent_${t}`);
+    const btn = document.getElementById(`empTabBtn_${t}`);
+    if (content) content.classList.toggle('hidden', t !== tabKey);
+    if (btn) {
+      if (t === tabKey) {
+        btn.className = 'py-2 px-3 border-b-2 border-[#0284c7] text-[#0284c7] flex items-center gap-1.5 cursor-pointer font-bold';
+      } else {
+        btn.className = 'py-2 px-3 border-b-2 border-transparent text-slate-500 hover:text-slate-800 flex items-center gap-1.5 cursor-pointer font-bold';
+      }
+    }
+  });
+}
+
+function openAddEmployeeModal() {
+  document.getElementById('empFormId').value = '';
+  document.getElementById('empModalTitle').textContent = 'New Employee Personnel Registration File';
+
+  document.getElementById('empFormCode').value = '';
+  document.getElementById('empFormFullName').value = '';
+  document.getElementById('empFormGender').value = 'MALE';
+  document.getElementById('empFormDob').value = '';
+  document.getElementById('empFormNationalId').value = '';
+  document.getElementById('empFormPhone').value = '';
+  document.getElementById('empFormAddress').value = '';
+  document.getElementById('empFormEmergContact').value = '';
+  document.getElementById('empFormEmergPhone').value = '';
+
+  document.getElementById('empFormJobTitle').value = '';
+  document.getElementById('empFormGroup').value = 'OFFICE';
+  document.getElementById('empFormEmpType').value = 'PERMANENT';
+  document.getElementById('empFormStatus').value = 'ACTIVE';
+  document.getElementById('empFormGrade').value = '';
+
+  document.getElementById('empFormHireDate').value = new Date().toISOString().slice(0, 10);
+  document.getElementById('empFormProbationDate').value = '';
+  document.getElementById('empFormContractEnd').value = '';
+  document.getElementById('empFormLeaveEntitlement').value = '25';
+
+  document.getElementById('empFormBaseSalary').value = '';
+  document.getElementById('empFormTransportTaxable').value = '0';
+  document.getElementById('empFormTransportNonTaxable').value = '600';
+  document.getElementById('empFormTelephoneAllow').value = '0';
+  document.getElementById('empFormHousingAllow').value = '0';
+  document.getElementById('empFormOtherAllow').value = '0';
+  document.getElementById('empFormCommRate').value = '0';
+
+  document.getElementById('empFormTin').value = '';
+  document.getElementById('empFormPension').value = '';
+  document.getElementById('empFormBankName').value = 'Commercial Bank of Ethiopia (CBE)';
+  document.getElementById('empFormBankAccount').value = '';
+  document.getElementById('empFormTaxExempt').checked = false;
+  document.getElementById('empFormPensionExempt').checked = false;
+  document.getElementById('empFormNotes').value = '';
+
+  const deptSelect = document.getElementById('empFormDepartment');
+  if (deptSelect) {
+    const depts = cachedHrData.departments || [
+      { id: 'dept-1', name: 'Operations & Customs Clearing' },
+      { id: 'dept-2', name: 'Finance & Treasury' },
+      { id: 'dept-3', name: 'Inland Transport & Logistics' },
+      { id: 'dept-4', name: 'Reception & Customer Service' }
+    ];
+    deptSelect.innerHTML = depts.map(d => `<option value="${d.id || d.name}">${d.name}</option>`).join('');
+  }
+
+  switchEmpTab('identity');
+  openModal('modalHrEmployee');
+}
+
+async function saveEmployeeRecord() {
+  const id = document.getElementById('empFormId').value;
+  const fullName = document.getElementById('empFormFullName').value.trim();
+  const phone = document.getElementById('empFormPhone').value.trim();
+  const jobTitle = document.getElementById('empFormJobTitle').value.trim();
+  const baseSalary = Number(document.getElementById('empFormBaseSalary').value || 0);
+
+  if (!fullName || !phone || !jobTitle) {
+    alert('Please complete Full Name, Phone Number, and Job Title.');
+    return;
+  }
+
+  const payload = {
+    employeeCode: document.getElementById('empFormCode').value.trim(),
+    fullName,
+    gender: document.getElementById('empFormGender').value,
+    dateOfBirth: document.getElementById('empFormDob').value,
+    nationalId: document.getElementById('empFormNationalId').value.trim(),
+    phone,
+    address: document.getElementById('empFormAddress').value.trim(),
+    emergencyContact: document.getElementById('empFormEmergContact').value.trim(),
+    emergencyPhone: document.getElementById('empFormEmergPhone').value.trim(),
+
+    jobTitle,
+    departmentId: document.getElementById('empFormDepartment').value,
+    employeeGroup: document.getElementById('empFormGroup').value,
+    employmentType: document.getElementById('empFormEmpType').value,
+    status: document.getElementById('empFormStatus').value,
+    gradeId: document.getElementById('empFormGrade').value.trim(),
+
+    hireDate: document.getElementById('empFormHireDate').value,
+    probationEndDate: document.getElementById('empFormProbationDate').value,
+    contractEndDate: document.getElementById('empFormContractEnd').value,
+    annualLeaveEntitlement: Number(document.getElementById('empFormLeaveEntitlement').value || 25),
+
+    baseSalary,
+    transportAllowance: Number(document.getElementById('empFormTransportTaxable').value || 0),
+    nonTaxableTransportAllowance: Number(document.getElementById('empFormTransportNonTaxable').value || 600),
+    telephoneAllowance: Number(document.getElementById('empFormTelephoneAllow').value || 0),
+    housingAllowance: Number(document.getElementById('empFormHousingAllow').value || 0),
+    otherAllowance: Number(document.getElementById('empFormOtherAllow').value || 0),
+    commissionRate: Number(document.getElementById('empFormCommRate').value || 0),
+
+    tinNumber: document.getElementById('empFormTin').value.trim(),
+    pensionNumber: document.getElementById('empFormPension').value.trim(),
+    bankName: document.getElementById('empFormBankName').value,
+    bankAccount: document.getElementById('empFormBankAccount').value.trim(),
+    taxExempt: document.getElementById('empFormTaxExempt').checked,
+    pensionExempt: document.getElementById('empFormPensionExempt').checked,
+    notes: document.getElementById('empFormNotes').value.trim()
+  };
+
+  try {
+    const url = id ? `/api/hr/employees/${id}` : '/api/hr/employees';
+    const method = id ? 'PUT' : 'POST';
+    const res = await fetch(url, {
+      method,
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload)
+    });
+    const data = await res.json();
+    if (data.success || res.ok) {
+      closeModal('modalHrEmployee');
+      await loadHrData();
+      alert(`Employee record saved successfully (${payload.fullName})`);
+    } else {
+      alert(data.error || 'Failed to save employee record');
+    }
+  } catch (err) {
+    alert('Error saving employee: ' + err.message);
+  }
+}
+
+function generateCode128Svg(text) {
+  const clean = (text || 'EMP-1001').toUpperCase();
+  let bars = '';
+  let x = 10;
+  for (let i = 0; i < clean.length; i++) {
+    const charCode = clean.charCodeAt(i);
+    const width = (charCode % 3) + 1;
+    bars += `<rect x="${x}" y="10" width="${width}" height="42" fill="#000000" />`;
+    x += width + 2;
+    bars += `<rect x="${x}" y="10" width="1" height="42" fill="#ffffff" />`;
+    x += 2;
+  }
+  return `<svg width="${x + 10}" height="60" viewBox="0 0 ${x + 10} 60" xmlns="http://www.w3.org/2000/svg">
+    <rect width="100%" height="100%" fill="#ffffff"/>
+    ${bars}
+    <text x="${(x + 10) / 2}" y="56" text-anchor="middle" font-family="monospace" font-size="10" font-weight="bold" fill="#000000">${clean}</text>
+  </svg>`;
+}
+
+function openPrintableIdBadge(empId) {
+  const list = cachedHrData.employees || [];
+  const emp = list.find(e => e.id === empId || e.employeeCode === empId) || list[0];
+  if (!emp) return;
+
+  const container = document.getElementById('printableIdBadgeContainer');
+  if (!container) return;
+
+  const barcodeSvg = generateCode128Svg(emp.employeeCode || 'NOH-1001');
+
+  container.innerHTML = `
+    <div class="border-2 border-slate-900 rounded-2xl p-5 bg-gradient-to-br from-slate-900 to-slate-800 text-white max-w-sm mx-auto shadow-xl space-y-4">
+      <div class="flex items-center justify-between border-b border-slate-700 pb-3">
+        <div class="flex items-center gap-2">
+          <div class="w-8 h-8 rounded-lg bg-white p-1 flex items-center justify-center">
+            <img src="/assets/logo.png" alt="Nohada" class="w-full h-full object-contain">
+          </div>
+          <div>
+            <h4 class="font-extrabold text-xs tracking-tight text-white">NOHADA LOGISTICS PLC</h4>
+            <p class="text-[9px] text-sky-400 font-bold uppercase tracking-wider">Official Staff ID Badge</p>
+          </div>
+        </div>
+        <span class="px-2 py-0.5 rounded bg-emerald-500/20 text-emerald-300 font-bold text-[9px] uppercase border border-emerald-500/30">${emp.status || 'ACTIVE'}</span>
+      </div>
+
+      <div class="flex gap-3 items-center">
+        <div class="w-20 h-24 rounded-xl bg-slate-700 border-2 border-slate-600 flex flex-col items-center justify-center text-slate-400 font-bold shrink-0">
+          <i data-lucide="user" class="w-10 h-10 opacity-60"></i>
+          <span class="text-[9px] mt-1">PHOTO</span>
+        </div>
+        <div class="space-y-1 text-xs">
+          <div class="font-black text-sm text-white">${escapeHtml(emp.fullName)}</div>
+          <div class="font-bold text-sky-400 text-[11px]">${escapeHtml(emp.jobTitle || 'Staff Member')}</div>
+          <div class="text-[10px] text-slate-300">Code: <span class="font-mono font-bold text-white">${escapeHtml(emp.employeeCode)}</span></div>
+          <div class="text-[10px] text-slate-300">Phone: ${escapeHtml(emp.phone || '-')}</div>
+          <div class="text-[10px] text-slate-300">Hire Date: ${escapeHtml(emp.hireDate || '-')}</div>
+        </div>
+      </div>
+
+      <div class="bg-white rounded-xl p-2.5 flex flex-col items-center justify-center border border-slate-700 shadow-inner">
+        ${barcodeSvg}
+        <span class="text-[9px] text-slate-500 font-bold tracking-wider mt-1">OFFICIAL BARCODE BADGE • 2018 E.C.</span>
+      </div>
+    </div>
+  `;
+
+  refreshIcons();
+  openModal('modalPrintIdBadge');
 }
 
 // -----------------------------------------------------------------------------

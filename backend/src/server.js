@@ -2392,41 +2392,139 @@ app.get('/api/hr/employees', (req, res) => {
   res.json(enhanced);
 });
 
-// POST Create Employee
+// POST Create Employee (All 28 Attributes Supported)
 app.post('/api/hr/employees', (req, res) => {
   const db = readDB();
   initHrData(db);
 
+  const body = req.body || {};
   const newEmp = {
     id: `emp-${Date.now()}`,
-    employeeCode: `NOH-${(db.hr_employees.length + 1).toString().padStart(3, '0')}`,
-    fullName: (req.body.fullName || '').trim(),
-    phone: (req.body.phone || '').trim(),
-    gender: req.body.gender || 'MALE',
-    dateOfBirth: req.body.dateOfBirth || null,
-    address: (req.body.address || '').trim(),
-    nationalId: (req.body.nationalId || '').trim(),
-    tinNumber: (req.body.tinNumber || '').trim(),
-    pensionNumber: (req.body.pensionNumber || '').trim(),
-    departmentId: req.body.departmentId || null,
-    jobTitle: (req.body.jobTitle || 'Staff Member').trim(),
-    employmentType: req.body.employmentType || 'PERMANENT',
-    status: req.body.status || 'ACTIVE',
-    hireDate: req.body.hireDate || new Date().toISOString().split('T')[0],
-    annualLeaveEntitlement: Number(req.body.annualLeaveEntitlement) || 20,
-    baseSalary: Number(req.body.baseSalary) || 0,
-    taxExempt: Boolean(req.body.taxExempt),
-    pensionExempt: Boolean(req.body.pensionExempt),
-    emergencyContact: (req.body.emergencyContact || '').trim(),
-    emergencyPhone: (req.body.emergencyPhone || '').trim(),
-    bankName: (req.body.bankName || 'Commercial Bank of Ethiopia (CBE)').trim(),
-    bankAccount: (req.body.bankAccount || '').trim()
+    employeeCode: (body.employeeCode || `NOH-${(db.hr_employees.length + 1).toString().padStart(3, '0')}`).trim(),
+    fullName: (body.fullName || '').trim(),
+    gender: body.gender || 'MALE',
+    dateOfBirth: body.dateOfBirth || null,
+    nationalId: (body.nationalId || '').trim(),
+    phone: (body.phone || '').trim(),
+    address: (body.address || '').trim(),
+    emergencyContact: (body.emergencyContact || '').trim(),
+    emergencyPhone: (body.emergencyPhone || '').trim(),
+
+    jobTitle: (body.jobTitle || 'Staff Member').trim(),
+    departmentId: body.departmentId || null,
+    shiftId: body.shiftId || null,
+    gradeId: body.gradeId || null,
+    employeeGroup: body.employeeGroup || 'OFFICE',
+    employmentType: body.employmentType || 'PERMANENT',
+    status: body.status || 'ACTIVE',
+    userId: body.userId || null,
+
+    hireDate: body.hireDate || new Date().toISOString().split('T')[0],
+    probationEndDate: body.probationEndDate || null,
+    contractEndDate: body.contractEndDate || null,
+    annualLeaveEntitlement: Number(body.annualLeaveEntitlement) || 25,
+
+    baseSalary: Number(body.baseSalary) || 0,
+    transportAllowance: Number(body.transportAllowance) || 0,
+    nonTaxableTransportAllowance: Number(body.nonTaxableTransportAllowance !== undefined ? body.nonTaxableTransportAllowance : 600),
+    telephoneAllowance: Number(body.telephoneAllowance) || 0,
+    housingAllowance: Number(body.housingAllowance) || 0,
+    otherAllowance: Number(body.otherAllowance) || 0,
+    commissionRate: Number(body.commissionRate) || 0,
+
+    tinNumber: (body.tinNumber || '').trim(),
+    pensionNumber: (body.pensionNumber || '').trim(),
+    taxExempt: Boolean(body.taxExempt),
+    pensionExempt: Boolean(body.pensionExempt),
+    bankName: (body.bankName || 'Commercial Bank of Ethiopia (CBE)').trim(),
+    bankAccount: (body.bankAccount || '').trim(),
+    notes: (body.notes || '').trim()
   };
 
   db.hr_employees.unshift(newEmp);
   writeDB(db);
 
   res.status(201).json({ success: true, employee: newEmp });
+});
+
+// PUT Update Employee (All 28 Attributes)
+app.put('/api/hr/employees/:id', (req, res) => {
+  const db = readDB();
+  initHrData(db);
+
+  const { id } = req.params;
+  const idx = db.hr_employees.findIndex(e => e.id === id || e.employeeCode === id);
+  if (idx === -1) {
+    return res.status(404).json({ error: 'Employee not found' });
+  }
+
+  const body = req.body || {};
+  const existing = db.hr_employees[idx];
+
+  const updated = {
+    ...existing,
+    employeeCode: body.employeeCode !== undefined ? String(body.employeeCode).trim() : existing.employeeCode,
+    fullName: body.fullName !== undefined ? String(body.fullName).trim() : existing.fullName,
+    gender: body.gender || existing.gender,
+    dateOfBirth: body.dateOfBirth !== undefined ? body.dateOfBirth : existing.dateOfBirth,
+    nationalId: body.nationalId !== undefined ? String(body.nationalId).trim() : existing.nationalId,
+    phone: body.phone !== undefined ? String(body.phone).trim() : existing.phone,
+    address: body.address !== undefined ? String(body.address).trim() : existing.address,
+    emergencyContact: body.emergencyContact !== undefined ? String(body.emergencyContact).trim() : existing.emergencyContact,
+    emergencyPhone: body.emergencyPhone !== undefined ? String(body.emergencyPhone).trim() : existing.emergencyPhone,
+
+    jobTitle: body.jobTitle !== undefined ? String(body.jobTitle).trim() : existing.jobTitle,
+    departmentId: body.departmentId !== undefined ? body.departmentId : existing.departmentId,
+    shiftId: body.shiftId !== undefined ? body.shiftId : existing.shiftId,
+    gradeId: body.gradeId !== undefined ? body.gradeId : existing.gradeId,
+    employeeGroup: body.employeeGroup || existing.employeeGroup,
+    employmentType: body.employmentType || existing.employmentType,
+    status: body.status || existing.status,
+    userId: body.userId !== undefined ? body.userId : existing.userId,
+
+    hireDate: body.hireDate !== undefined ? body.hireDate : existing.hireDate,
+    probationEndDate: body.probationEndDate !== undefined ? body.probationEndDate : existing.probationEndDate,
+    contractEndDate: body.contractEndDate !== undefined ? body.contractEndDate : existing.contractEndDate,
+    annualLeaveEntitlement: body.annualLeaveEntitlement !== undefined ? Number(body.annualLeaveEntitlement) : existing.annualLeaveEntitlement,
+
+    baseSalary: body.baseSalary !== undefined ? Number(body.baseSalary) : existing.baseSalary,
+    transportAllowance: body.transportAllowance !== undefined ? Number(body.transportAllowance) : existing.transportAllowance,
+    nonTaxableTransportAllowance: body.nonTaxableTransportAllowance !== undefined ? Number(body.nonTaxableTransportAllowance) : existing.nonTaxableTransportAllowance,
+    telephoneAllowance: body.telephoneAllowance !== undefined ? Number(body.telephoneAllowance) : existing.telephoneAllowance,
+    housingAllowance: body.housingAllowance !== undefined ? Number(body.housingAllowance) : existing.housingAllowance,
+    otherAllowance: body.otherAllowance !== undefined ? Number(body.otherAllowance) : existing.otherAllowance,
+    commissionRate: body.commissionRate !== undefined ? Number(body.commissionRate) : existing.commissionRate,
+
+    tinNumber: body.tinNumber !== undefined ? String(body.tinNumber).trim() : existing.tinNumber,
+    pensionNumber: body.pensionNumber !== undefined ? String(body.pensionNumber).trim() : existing.pensionNumber,
+    taxExempt: body.taxExempt !== undefined ? Boolean(body.taxExempt) : existing.taxExempt,
+    pensionExempt: body.pensionExempt !== undefined ? Boolean(body.pensionExempt) : existing.pensionExempt,
+    bankName: body.bankName !== undefined ? String(body.bankName).trim() : existing.bankName,
+    bankAccount: body.bankAccount !== undefined ? String(body.bankAccount).trim() : existing.bankAccount,
+    notes: body.notes !== undefined ? String(body.notes).trim() : existing.notes
+  };
+
+  db.hr_employees[idx] = updated;
+  writeDB(db);
+
+  res.json({ success: true, employee: updated });
+});
+
+// DELETE Employee
+app.delete('/api/hr/employees/:id', (req, res) => {
+  const db = readDB();
+  initHrData(db);
+
+  const { id } = req.params;
+  const beforeLen = (db.hr_employees || []).length;
+  db.hr_employees = (db.hr_employees || []).filter(e => e.id !== id && e.employeeCode !== id);
+
+  if (db.hr_employees.length === beforeLen) {
+    return res.status(404).json({ error: 'Employee not found' });
+  }
+
+  writeDB(db);
+  res.json({ success: true });
 });
 
 // GET Departments
