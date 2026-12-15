@@ -2207,6 +2207,327 @@ app.post('/api/reception/:id/convert-to-job', (req, res) => {
   res.json({ success: true, message: `Reception entry converted to Job File ${fileRef}`, job: newJob });
 });
 
+// =============================================================================
+// HR & FINANCE DEHAB EV CARE API ENDPOINTS
+// =============================================================================
+
+function initHrData(db) {
+  if (!db.hr_departments || !Array.isArray(db.hr_departments)) {
+    db.hr_departments = [
+      { id: "dept-1", code: "OPS", name: "Operations & Customs Clearing", headName: "Imran Abdu" },
+      { id: "dept-2", code: "FIN", name: "Finance & Treasury", headName: "Semira Kemal" },
+      { id: "dept-3", code: "LOG", name: "Inland Transport & Logistics", headName: "Tofik Seid" },
+      { id: "dept-4", code: "REC", name: "Reception & Customer Service", headName: "Sofia Ahmed" }
+    ];
+  }
+
+  if (!db.hr_employees || !Array.isArray(db.hr_employees)) {
+    db.hr_employees = [
+      {
+        id: "emp-001",
+        employeeCode: "NOH-001",
+        fullName: "Imran Abdu",
+        phone: "0911525317",
+        gender: "MALE",
+        dateOfBirth: "1988-05-12",
+        address: "Addis Ababa / Bole",
+        nationalId: "109848392",
+        tinNumber: "009842811",
+        pensionNumber: "PENS-9918",
+        departmentId: "dept-1",
+        jobTitle: "Operations Director",
+        employmentType: "PERMANENT",
+        status: "ACTIVE",
+        hireDate: "2020-01-15",
+        annualLeaveEntitlement: 25,
+        baseSalary: 45000,
+        taxExempt: false,
+        pensionExempt: false,
+        emergencyContact: "Fatima Abdu",
+        emergencyPhone: "0911002233",
+        bankName: "Commercial Bank of Ethiopia (CBE)",
+        bankAccount: "1000183948123"
+      },
+      {
+        id: "emp-002",
+        employeeCode: "NOH-002",
+        fullName: "Sofia Ahmed",
+        phone: "0912334455",
+        gender: "FEMALE",
+        dateOfBirth: "1994-08-22",
+        address: "Addis Ababa / Kirkos",
+        nationalId: "108849201",
+        tinNumber: "008839201",
+        pensionNumber: "PENS-9919",
+        departmentId: "dept-4",
+        jobTitle: "Reception & Document Specialist",
+        employmentType: "PERMANENT",
+        status: "ACTIVE",
+        hireDate: "2022-03-01",
+        annualLeaveEntitlement: 20,
+        baseSalary: 22000,
+        taxExempt: false,
+        pensionExempt: false,
+        emergencyContact: "Ahmed Seid",
+        emergencyPhone: "0911445566",
+        bankName: "Bank of Abyssinia (BOA)",
+        bankAccount: "88492019"
+      },
+      {
+        id: "emp-003",
+        employeeCode: "NOH-003",
+        fullName: "Semira Kemal",
+        phone: "0913874617",
+        gender: "FEMALE",
+        dateOfBirth: "1991-11-04",
+        address: "Addis Ababa / Arada",
+        nationalId: "107749201",
+        tinNumber: "007738291",
+        pensionNumber: "PENS-9920",
+        departmentId: "dept-2",
+        jobTitle: "Finance & Accounts Officer",
+        employmentType: "PERMANENT",
+        status: "ACTIVE",
+        hireDate: "2021-06-10",
+        annualLeaveEntitlement: 22,
+        baseSalary: 32000,
+        taxExempt: false,
+        pensionExempt: false,
+        emergencyContact: "Kemal Hassan",
+        emergencyPhone: "0911778899",
+        bankName: "Awash Bank",
+        bankAccount: "01320492812"
+      }
+    ];
+  }
+
+  if (!db.hr_attendance || !Array.isArray(db.hr_attendance)) {
+    const today = new Date().toISOString().split('T')[0];
+    db.hr_attendance = [
+      { id: "att-1", employeeId: "emp-001", date: today, status: "PRESENT", checkIn: "08:00", checkOut: "17:00", lateMinutes: 0, overtimeHours: 2 },
+      { id: "att-2", employeeId: "emp-002", date: today, status: "PRESENT", checkIn: "08:05", checkOut: "17:00", lateMinutes: 5, overtimeHours: 0 },
+      { id: "att-3", employeeId: "emp-003", date: today, status: "PRESENT", checkIn: "08:00", checkOut: "17:00", lateMinutes: 0, overtimeHours: 1 }
+    ];
+  }
+
+  if (!db.hr_leave || !Array.isArray(db.hr_leave)) {
+    db.hr_leave = [
+      {
+        id: "leave-001",
+        employeeId: "emp-002",
+        employeeName: "Sofia Ahmed",
+        leaveType: "ANNUAL",
+        startDate: "2026-04-10",
+        endDate: "2026-04-15",
+        daysCount: 5,
+        reason: "Annual vacation",
+        status: "PENDING",
+        requestedDate: "2026-03-30"
+      }
+    ];
+  }
+
+  if (!db.finance_expenses || !Array.isArray(db.finance_expenses)) {
+    db.finance_expenses = [
+      { id: "exp-001", expenseNumber: "EXP-2026-001", expenseDate: "2026-03-28", category: "Office Supplies & Paperwork", description: "Printing Blue File Jackets & Stationeries", amount: 4500, paymentMethod: "Petty Cash", vendor: "Mercato Printers" },
+      { id: "exp-002", expenseNumber: "EXP-2026-002", expenseDate: "2026-03-29", category: "Customs Inspection Escort", description: "Mojo Customs Agent Support Charges", amount: 8500, paymentMethod: "Bank Transfer", vendor: "Mojo Clearing Reps" }
+    ];
+  }
+}
+
+// GET HR Summary
+app.get('/api/hr/summary', (req, res) => {
+  const db = readDB();
+  initHrData(db);
+
+  const emps = db.hr_employees || [];
+  const depts = db.hr_departments || [];
+  const leaves = db.hr_leave || [];
+  const today = new Date().toISOString().split('T')[0];
+  const todayAtt = (db.hr_attendance || []).filter(a => a.date === today);
+
+  const totalEmployees = emps.length;
+  const activeCount = emps.filter(e => e.status === 'ACTIVE').length;
+  const onLeaveCount = leaves.filter(l => l.status === 'APPROVED' && l.startDate <= today && l.endDate >= today).length;
+  const pendingLeaveCount = leaves.filter(l => l.status === 'PENDING').length;
+  const monthlyBasePayrollEstimate = emps.reduce((sum, e) => sum + Number(e.baseSalary || 0), 0);
+
+  const presentToday = todayAtt.filter(a => a.status === 'PRESENT').length;
+  const lateToday = todayAtt.filter(a => a.lateMinutes > 0).length;
+  const absentToday = todayAtt.filter(a => a.status === 'ABSENT').length;
+
+  const departmentBreakdown = depts.map(d => {
+    const count = emps.filter(e => e.departmentId === d.id).length;
+    return { id: d.id, name: d.name, headName: d.headName, employeeCount: count };
+  });
+
+  res.json({
+    totalEmployees,
+    activeCount,
+    onLeaveCount,
+    pendingLeaveCount,
+    monthlyBasePayrollEstimate,
+    presentToday,
+    lateToday,
+    absentToday,
+    departmentCount: depts.length,
+    expiringContractsCount: 0,
+    expiringContracts: [],
+    departmentBreakdown
+  });
+});
+
+// GET Employees List
+app.get('/api/hr/employees', (req, res) => {
+  const db = readDB();
+  initHrData(db);
+  const emps = db.hr_employees || [];
+  const depts = db.hr_departments || [];
+
+  const enhanced = emps.map(e => {
+    const dept = depts.find(d => d.id === e.departmentId);
+    return { ...e, department: dept ? { id: dept.id, name: dept.name } : null };
+  });
+
+  res.json(enhanced);
+});
+
+// POST Create Employee
+app.post('/api/hr/employees', (req, res) => {
+  const db = readDB();
+  initHrData(db);
+
+  const newEmp = {
+    id: `emp-${Date.now()}`,
+    employeeCode: `NOH-${(db.hr_employees.length + 1).toString().padStart(3, '0')}`,
+    fullName: (req.body.fullName || '').trim(),
+    phone: (req.body.phone || '').trim(),
+    gender: req.body.gender || 'MALE',
+    dateOfBirth: req.body.dateOfBirth || null,
+    address: (req.body.address || '').trim(),
+    nationalId: (req.body.nationalId || '').trim(),
+    tinNumber: (req.body.tinNumber || '').trim(),
+    pensionNumber: (req.body.pensionNumber || '').trim(),
+    departmentId: req.body.departmentId || null,
+    jobTitle: (req.body.jobTitle || 'Staff Member').trim(),
+    employmentType: req.body.employmentType || 'PERMANENT',
+    status: req.body.status || 'ACTIVE',
+    hireDate: req.body.hireDate || new Date().toISOString().split('T')[0],
+    annualLeaveEntitlement: Number(req.body.annualLeaveEntitlement) || 20,
+    baseSalary: Number(req.body.baseSalary) || 0,
+    taxExempt: Boolean(req.body.taxExempt),
+    pensionExempt: Boolean(req.body.pensionExempt),
+    emergencyContact: (req.body.emergencyContact || '').trim(),
+    emergencyPhone: (req.body.emergencyPhone || '').trim(),
+    bankName: (req.body.bankName || 'Commercial Bank of Ethiopia (CBE)').trim(),
+    bankAccount: (req.body.bankAccount || '').trim()
+  };
+
+  db.hr_employees.unshift(newEmp);
+  writeDB(db);
+
+  res.status(201).json({ success: true, employee: newEmp });
+});
+
+// GET Departments
+app.get('/api/hr/departments', (req, res) => {
+  const db = readDB();
+  initHrData(db);
+  res.json(db.hr_departments || []);
+});
+
+// GET Attendance
+app.get('/api/hr/attendance', (req, res) => {
+  const db = readDB();
+  initHrData(db);
+  const today = req.query.date || new Date().toISOString().split('T')[0];
+  const emps = db.hr_employees || [];
+  const atts = (db.hr_attendance || []).filter(a => a.date === today);
+
+  const rows = emps.map(emp => {
+    const existing = atts.find(a => a.employeeId === emp.id) || {};
+    return {
+      employeeId: emp.id,
+      employeeCode: emp.employeeCode,
+      fullName: emp.fullName,
+      jobTitle: emp.jobTitle,
+      departmentName: emp.departmentId ? (db.hr_departments.find(d => d.id === emp.departmentId)?.name || 'General') : 'General',
+      status: existing.status || 'PRESENT',
+      checkIn: existing.checkIn || '08:00',
+      checkOut: existing.checkOut || '17:00',
+      lateMinutes: existing.lateMinutes || 0,
+      overtimeHours: existing.overtimeHours || 0,
+      saved: Boolean(existing.id)
+    };
+  });
+
+  res.json({ date: today, rows });
+});
+
+// GET Finance Summary
+app.get('/api/finance/summary', (req, res) => {
+  const db = readDB();
+  initHrData(db);
+
+  const month = req.query.month || new Date().toISOString().slice(0, 7);
+  const expenses = db.finance_expenses || [];
+  const emps = db.hr_employees || [];
+
+  const totalOperatingExpenses = expenses.reduce((sum, e) => sum + Number(e.amount || 0), 0);
+  const payrollGrossCost = emps.reduce((sum, e) => sum + Number(e.baseSalary || 0), 0);
+  const payrollEmployerPension = payrollGrossCost * 0.11;
+  const payrollNetCost = payrollGrossCost * 0.85;
+
+  const invoiceRevenue = 850000;
+  const collectedRevenue = 720000;
+  const outstandingCustomerCredits = 130000;
+  const netProfit = collectedRevenue - totalOperatingExpenses - payrollGrossCost;
+
+  res.json({
+    month,
+    invoiceCount: 12,
+    invoiceRevenue,
+    collectedRevenue,
+    outstandingCustomerCredits,
+    totalOperatingExpenses,
+    expenseCount: expenses.length,
+    recentExpenses: expenses.slice(0, 5),
+    payrollGrossCost,
+    payrollNetCost,
+    payrollEmployerPension,
+    netProfit
+  });
+});
+
+// GET Expenses List
+app.get('/api/finance/expenses', (req, res) => {
+  const db = readDB();
+  initHrData(db);
+  res.json(db.finance_expenses || []);
+});
+
+// POST Create Expense
+app.post('/api/finance/expenses', (req, res) => {
+  const db = readDB();
+  initHrData(db);
+
+  const newExp = {
+    id: `exp-${Date.now()}`,
+    expenseNumber: `EXP-2026-${(db.finance_expenses.length + 1).toString().padStart(3, '0')}`,
+    expenseDate: req.body.expenseDate || new Date().toISOString().split('T')[0],
+    category: (req.body.category || 'Office Expenses').trim(),
+    description: (req.body.description || '').trim(),
+    amount: Number(req.body.amount) || 0,
+    paymentMethod: req.body.paymentMethod || 'Petty Cash',
+    vendor: (req.body.vendor || '').trim()
+  };
+
+  db.finance_expenses.unshift(newExp);
+  writeDB(db);
+
+  res.status(201).json({ success: true, expense: newExp });
+});
+
 // =========================================================================
 // MODULE 5: STAFF AUTH, EXECUTIVE REPORTS & REAL EXCEL/CSV IMPORTER
 // =========================================================================
@@ -2532,6 +2853,15 @@ function ensureHrCollections(db) {
   if (!Array.isArray(db.hr.absences)) db.hr.absences = [];
   if (!Array.isArray(db.hr.leaveRequests)) db.hr.leaveRequests = [];
   if (!Array.isArray(db.hr.advances)) db.hr.advances = [];
+  if (!Array.isArray(db.hr.bonuses)) db.hr.bonuses = [];
+  if (!Array.isArray(db.hr.commissions)) db.hr.commissions = [];
+  if (!Array.isArray(db.hr.loans)) db.hr.loans = [];
+  if (!Array.isArray(db.hr.promotions)) db.hr.promotions = [];
+  if (!Array.isArray(db.hr.disciplinary)) db.hr.disciplinary = [];
+  if (!Array.isArray(db.hr.resignations)) db.hr.resignations = [];
+  if (!Array.isArray(db.hr.severance)) db.hr.severance = [];
+  if (!Array.isArray(db.hr.manpower)) db.hr.manpower = [];
+  if (!Array.isArray(db.hr.recruitment)) db.hr.recruitment = [];
   if (!Array.isArray(db.hr.payrollRuns)) db.hr.payrollRuns = [];
   if (!Array.isArray(db.hr.individualPayouts)) db.hr.individualPayouts = [];
 }
@@ -2610,6 +2940,15 @@ app.get('/api/hr/data', (req, res) => {
     absences: db.hr.absences,
     leaveRequests: db.hr.leaveRequests,
     advances: db.hr.advances,
+    bonuses: db.hr.bonuses,
+    commissions: db.hr.commissions,
+    loans: db.hr.loans,
+    promotions: db.hr.promotions,
+    disciplinary: db.hr.disciplinary,
+    resignations: db.hr.resignations,
+    severance: db.hr.severance,
+    manpower: db.hr.manpower,
+    recruitment: db.hr.recruitment,
     payrollRuns: db.hr.payrollRuns,
     individualPayouts: db.hr.individualPayouts
   });
@@ -2618,27 +2957,79 @@ app.get('/api/hr/data', (req, res) => {
 app.post('/api/hr/employees', (req, res) => {
   const db = readDB();
   ensureHrCollections(db);
-  const { fullName, department, roleTitle, grade, payType, phone, bankAccount, hireDate, basicSalary, monthlyAllowance, commissionPerContainer, status } = req.body || {};
-  if (!fullName) return res.status(400).json({ error: 'Employee full name is required' });
+  const b = req.body || {};
+  if (!b.fullName) return res.status(400).json({ error: 'Employee full name is required' });
 
+  const codeNum = (db.hr.employees.length + 1).toString().padStart(3, '0');
   const emp = {
     id: `emp-${Date.now()}`,
-    fullName: String(fullName).trim(),
-    department: String(department || 'Operations').trim(),
-    roleTitle: String(roleTitle || 'Clearing Officer').trim(),
-    grade: String(grade || 'G-3').trim(),
-    payType: String(payType || 'SALARIED').toUpperCase(),
-    phone: String(phone || '').trim(),
-    bankAccount: String(bankAccount || '').trim(),
-    hireDate: hireDate || new Date().toISOString().split('T')[0],
-    basicSalary: Number(basicSalary || 0),
-    monthlyAllowance: Number(monthlyAllowance || 0),
-    commissionPerContainer: Number(commissionPerContainer || 0),
-    status: String(status || 'ACTIVE').toUpperCase()
+    employeeCode: String(b.employeeCode || `EMP-${codeNum}`).trim(),
+    fullName: String(b.fullName).trim(),
+    department: String(b.department || 'Operations & Customs').trim(),
+    roleTitle: String(b.roleTitle || b.jobTitle || 'Clearing Officer').trim(),
+    grade: String(b.grade || 'G-3').trim(),
+    employmentType: String(b.employmentType || 'PERMANENT').toUpperCase(),
+    payType: String(b.payType || 'SALARIED').toUpperCase(),
+    phone: String(b.phone || '').trim(),
+    gender: String(b.gender || '').trim(),
+    dateOfBirth: String(b.dateOfBirth || '').trim(),
+    address: String(b.address || '').trim(),
+    nationalId: String(b.nationalId || '').trim(),
+    tinNumber: String(b.tinNumber || '').trim(),
+    pensionNumber: String(b.pensionNumber || '').trim(),
+    annualLeaveEntitlement: Number(b.annualLeaveEntitlement ?? 25),
+    taxExempt: Boolean(b.taxExempt),
+    pensionExempt: Boolean(b.pensionExempt),
+    bankName: String(b.bankName || '').trim(),
+    bankAccount: String(b.bankAccount || '').trim(),
+    emergencyContact: String(b.emergencyContact || '').trim(),
+    emergencyPhone: String(b.emergencyPhone || '').trim(),
+    hireDate: b.hireDate || new Date().toISOString().split('T')[0],
+    basicSalary: Number(b.basicSalary || 0),
+    monthlyAllowance: Number(b.monthlyAllowance || 0),
+    commissionPerContainer: Number(b.commissionPerContainer || 0),
+    status: String(b.status || 'ACTIVE').toUpperCase()
   };
   db.hr.employees.unshift(emp);
   writeDB(db);
   res.status(201).json({ success: true, employee: emp });
+});
+
+app.put('/api/hr/employees/:id', (req, res) => {
+  const db = readDB();
+  ensureHrCollections(db);
+  const emp = db.hr.employees.find(e => e.id === req.params.id);
+  if (!emp) return res.status(404).json({ error: 'Employee not found' });
+  const b = req.body || {};
+  Object.assign(emp, {
+    fullName: b.fullName !== undefined ? String(b.fullName).trim() : emp.fullName,
+    department: b.department !== undefined ? String(b.department).trim() : emp.department,
+    roleTitle: (b.roleTitle ?? b.jobTitle) !== undefined ? String(b.roleTitle ?? b.jobTitle).trim() : emp.roleTitle,
+    grade: b.grade !== undefined ? String(b.grade).trim() : emp.grade,
+    employmentType: b.employmentType !== undefined ? String(b.employmentType).toUpperCase() : emp.employmentType,
+    payType: b.payType !== undefined ? String(b.payType).toUpperCase() : emp.payType,
+    phone: b.phone !== undefined ? String(b.phone).trim() : emp.phone,
+    gender: b.gender !== undefined ? String(b.gender).trim() : emp.gender,
+    dateOfBirth: b.dateOfBirth !== undefined ? String(b.dateOfBirth).trim() : emp.dateOfBirth,
+    address: b.address !== undefined ? String(b.address).trim() : emp.address,
+    nationalId: b.nationalId !== undefined ? String(b.nationalId).trim() : emp.nationalId,
+    tinNumber: b.tinNumber !== undefined ? String(b.tinNumber).trim() : emp.tinNumber,
+    pensionNumber: b.pensionNumber !== undefined ? String(b.pensionNumber).trim() : emp.pensionNumber,
+    annualLeaveEntitlement: b.annualLeaveEntitlement !== undefined ? Number(b.annualLeaveEntitlement) : emp.annualLeaveEntitlement,
+    taxExempt: b.taxExempt !== undefined ? Boolean(b.taxExempt) : emp.taxExempt,
+    pensionExempt: b.pensionExempt !== undefined ? Boolean(b.pensionExempt) : emp.pensionExempt,
+    bankName: b.bankName !== undefined ? String(b.bankName).trim() : emp.bankName,
+    bankAccount: b.bankAccount !== undefined ? String(b.bankAccount).trim() : emp.bankAccount,
+    emergencyContact: b.emergencyContact !== undefined ? String(b.emergencyContact).trim() : emp.emergencyContact,
+    emergencyPhone: b.emergencyPhone !== undefined ? String(b.emergencyPhone).trim() : emp.emergencyPhone,
+    hireDate: b.hireDate !== undefined ? b.hireDate : emp.hireDate,
+    basicSalary: b.basicSalary !== undefined ? Number(b.basicSalary) : emp.basicSalary,
+    monthlyAllowance: b.monthlyAllowance !== undefined ? Number(b.monthlyAllowance) : emp.monthlyAllowance,
+    commissionPerContainer: b.commissionPerContainer !== undefined ? Number(b.commissionPerContainer) : emp.commissionPerContainer,
+    status: b.status !== undefined ? String(b.status).toUpperCase() : emp.status
+  });
+  writeDB(db);
+  res.json({ success: true, employee: emp });
 });
 
 app.delete('/api/hr/employees/:id', (req, res) => {
@@ -2944,7 +3335,371 @@ app.delete('/api/hr/advances/:id', (req, res) => {
   res.json({ success: true });
 });
 
-// Batch Payroll (Monthly Salaried Staff with Ethiopian Income Tax + 7%/11% Pension + OT + Advances)
+// Bonuses CRUD
+app.post('/api/hr/bonuses', (req, res) => {
+  const db = readDB();
+  ensureHrCollections(db);
+  const b = req.body || {};
+  if (!b.employeeName) return res.status(400).json({ error: 'Employee is required' });
+  const item = {
+    id: `bon-${Date.now()}`,
+    employeeId: b.employeeId || '',
+    employeeName: String(b.employeeName).trim(),
+    bonusType: String(b.bonusType || 'PERFORMANCE').toUpperCase(),
+    amount: Number(b.amount || 0),
+    payrollMonth: b.payrollMonth || new Date().toISOString().slice(0, 7),
+    reason: String(b.reason || '').trim(),
+    status: 'PENDING'
+  };
+  db.hr.bonuses.unshift(item);
+  writeDB(db);
+  res.status(201).json({ success: true, bonus: item });
+});
+app.put('/api/hr/bonuses/:id', (req, res) => {
+  const db = readDB();
+  ensureHrCollections(db);
+  const item = db.hr.bonuses.find(x => x.id === req.params.id);
+  if (!item) return res.status(404).json({ error: 'Not found' });
+  item.status = String(req.body?.status || 'APPROVED').toUpperCase();
+  writeDB(db);
+  res.json({ success: true, bonus: item });
+});
+app.delete('/api/hr/bonuses/:id', (req, res) => {
+  const db = readDB();
+  ensureHrCollections(db);
+  db.hr.bonuses = db.hr.bonuses.filter(x => x.id !== req.params.id);
+  writeDB(db);
+  res.json({ success: true });
+});
+
+// Collection & Container Commissions CRUD
+app.post('/api/hr/commissions', (req, res) => {
+  const db = readDB();
+  ensureHrCollections(db);
+  const b = req.body || {};
+  if (!b.employeeName) return res.status(400).json({ error: 'Employee is required' });
+  const collected = Number(b.collectedAmount || 0);
+  const rate = Number(b.commissionRate || 0);
+  const commissionAmount = b.commissionAmount !== undefined ? Number(b.commissionAmount) : Math.round((collected * (rate / 100)) * 100) / 100;
+  const item = {
+    id: `com-${Date.now()}`,
+    employeeId: b.employeeId || '',
+    employeeName: String(b.employeeName).trim(),
+    date: b.date || new Date().toISOString().split('T')[0],
+    reference: String(b.reference || '').trim(),
+    collectedAmount: collected,
+    commissionRate: rate,
+    commissionAmount,
+    payrollMonth: b.payrollMonth || new Date().toISOString().slice(0, 7),
+    notes: String(b.notes || '').trim(),
+    status: 'PENDING'
+  };
+  db.hr.commissions.unshift(item);
+  writeDB(db);
+  res.status(201).json({ success: true, commission: item });
+});
+app.put('/api/hr/commissions/:id', (req, res) => {
+  const db = readDB();
+  ensureHrCollections(db);
+  const item = db.hr.commissions.find(x => x.id === req.params.id);
+  if (!item) return res.status(404).json({ error: 'Not found' });
+  item.status = String(req.body?.status || 'APPROVED').toUpperCase();
+  writeDB(db);
+  res.json({ success: true, commission: item });
+});
+app.delete('/api/hr/commissions/:id', (req, res) => {
+  const db = readDB();
+  ensureHrCollections(db);
+  db.hr.commissions = db.hr.commissions.filter(x => x.id !== req.params.id);
+  writeDB(db);
+  res.json({ success: true });
+});
+
+// Staff Loans CRUD
+app.post('/api/hr/loans', (req, res) => {
+  const db = readDB();
+  ensureHrCollections(db);
+  const b = req.body || {};
+  if (!b.employeeName) return res.status(400).json({ error: 'Employee is required' });
+  const principal = Number(b.principalAmount || 0);
+  const item = {
+    id: `loan-${Date.now()}`,
+    loanNumber: `LN-${String(db.hr.loans.length + 1).padStart(4, '0')}`,
+    employeeId: b.employeeId || '',
+    employeeName: String(b.employeeName).trim(),
+    principalAmount: principal,
+    monthlyDeduction: Number(b.monthlyDeduction || principal),
+    remainingBalance: principal,
+    startMonth: b.startMonth || new Date().toISOString().slice(0, 7),
+    reason: String(b.reason || '').trim(),
+    status: 'PENDING'
+  };
+  db.hr.loans.unshift(item);
+  writeDB(db);
+  res.status(201).json({ success: true, loan: item });
+});
+app.put('/api/hr/loans/:id', (req, res) => {
+  const db = readDB();
+  ensureHrCollections(db);
+  const item = db.hr.loans.find(x => x.id === req.params.id);
+  if (!item) return res.status(404).json({ error: 'Not found' });
+  if (req.body?.paymentAmount) {
+    const pay = Number(req.body.paymentAmount);
+    item.remainingBalance = Math.max(0, Number(item.remainingBalance || 0) - pay);
+    if (item.remainingBalance <= 0) item.status = 'PAID';
+  }
+  if (req.body?.status) item.status = String(req.body.status).toUpperCase();
+  writeDB(db);
+  res.json({ success: true, loan: item });
+});
+app.delete('/api/hr/loans/:id', (req, res) => {
+  const db = readDB();
+  ensureHrCollections(db);
+  db.hr.loans = db.hr.loans.filter(x => x.id !== req.params.id);
+  writeDB(db);
+  res.json({ success: true });
+});
+
+// Promotions & Demotions (auto-updates employee profile!)
+app.post('/api/hr/promotions', (req, res) => {
+  const db = readDB();
+  ensureHrCollections(db);
+  const b = req.body || {};
+  if (!b.employeeName) return res.status(400).json({ error: 'Employee is required' });
+  const emp = db.hr.employees.find(e => e.id === b.employeeId || e.fullName === b.employeeName);
+  const item = {
+    id: `pro-${Date.now()}`,
+    employeeId: b.employeeId || emp?.id || '',
+    employeeName: String(b.employeeName).trim(),
+    changeType: String(b.changeType || 'PROMOTION').toUpperCase(),
+    oldTitle: emp?.roleTitle || '',
+    newTitle: String(b.newTitle || '').trim(),
+    oldSalary: Number(emp?.basicSalary || 0),
+    newSalary: Number(b.newSalary || 0),
+    effectiveDate: b.effectiveDate || new Date().toISOString().split('T')[0],
+    reason: String(b.reason || '').trim()
+  };
+  if (emp) {
+    if (item.newTitle) emp.roleTitle = item.newTitle;
+    if (item.newSalary > 0) emp.basicSalary = item.newSalary;
+  }
+  db.hr.promotions.unshift(item);
+  writeDB(db);
+  res.status(201).json({ success: true, promotion: item });
+});
+app.delete('/api/hr/promotions/:id', (req, res) => {
+  const db = readDB();
+  ensureHrCollections(db);
+  db.hr.promotions = db.hr.promotions.filter(x => x.id !== req.params.id);
+  writeDB(db);
+  res.json({ success: true });
+});
+
+// Disciplinary & Employee Documents
+app.post('/api/hr/disciplinary', (req, res) => {
+  const db = readDB();
+  ensureHrCollections(db);
+  const b = req.body || {};
+  if (!b.employeeName || !b.title) return res.status(400).json({ error: 'Employee and title are required' });
+  const item = {
+    id: `disc-${Date.now()}`,
+    kind: String(b.kind || 'DISCIPLINARY').toUpperCase(),
+    employeeId: b.employeeId || '',
+    employeeName: String(b.employeeName).trim(),
+    recordType: String(b.recordType || 'WARNING').toUpperCase(),
+    severity: String(b.severity || 'VERBAL').toUpperCase(),
+    incidentDate: b.incidentDate || new Date().toISOString().split('T')[0],
+    title: String(b.title).trim(),
+    referenceNumber: String(b.referenceNumber || '').trim(),
+    expiryDate: b.expiryDate || '',
+    actionTaken: String(b.actionTaken || '').trim(),
+    description: String(b.description || '').trim()
+  };
+  db.hr.disciplinary.unshift(item);
+  writeDB(db);
+  res.status(201).json({ success: true, record: item });
+});
+app.delete('/api/hr/disciplinary/:id', (req, res) => {
+  const db = readDB();
+  ensureHrCollections(db);
+  db.hr.disciplinary = db.hr.disciplinary.filter(x => x.id !== req.params.id);
+  writeDB(db);
+  res.json({ success: true });
+});
+
+// Resignations CRUD
+app.post('/api/hr/resignations', (req, res) => {
+  const db = readDB();
+  ensureHrCollections(db);
+  const b = req.body || {};
+  if (!b.employeeName) return res.status(400).json({ error: 'Employee is required' });
+  const item = {
+    id: `res-${Date.now()}`,
+    employeeId: b.employeeId || '',
+    employeeName: String(b.employeeName).trim(),
+    submittedDate: b.submittedDate || new Date().toISOString().split('T')[0],
+    lastWorkingDay: b.lastWorkingDay || '',
+    noticeDays: Number(b.noticeDays || 30),
+    reason: String(b.reason || '').trim(),
+    handoverNotes: String(b.handoverNotes || '').trim(),
+    status: 'PENDING'
+  };
+  db.hr.resignations.unshift(item);
+  writeDB(db);
+  res.status(201).json({ success: true, resignation: item });
+});
+app.put('/api/hr/resignations/:id', (req, res) => {
+  const db = readDB();
+  ensureHrCollections(db);
+  const item = db.hr.resignations.find(x => x.id === req.params.id);
+  if (!item) return res.status(404).json({ error: 'Not found' });
+  item.status = String(req.body?.status || 'ACCEPTED').toUpperCase();
+  if (item.status === 'ACCEPTED' || item.status === 'COMPLETED') {
+    const emp = db.hr.employees.find(e => e.id === item.employeeId || e.fullName === item.employeeName);
+    if (emp && item.status === 'COMPLETED') emp.status = 'TERMINATED';
+  }
+  writeDB(db);
+  res.json({ success: true, resignation: item });
+});
+app.delete('/api/hr/resignations/:id', (req, res) => {
+  const db = readDB();
+  ensureHrCollections(db);
+  db.hr.resignations = db.hr.resignations.filter(x => x.id !== req.params.id);
+  writeDB(db);
+  res.json({ success: true });
+});
+
+// Severance CRUD
+app.post('/api/hr/severance', (req, res) => {
+  const db = readDB();
+  ensureHrCollections(db);
+  const b = req.body || {};
+  if (!b.employeeName) return res.status(400).json({ error: 'Employee is required' });
+  const item = {
+    id: `sev-${Date.now()}`,
+    employeeId: b.employeeId || '',
+    employeeName: String(b.employeeName).trim(),
+    exitDate: b.exitDate || new Date().toISOString().split('T')[0],
+    amount: Number(b.amount || 0),
+    notes: String(b.notes || '').trim(),
+    status: 'PENDING'
+  };
+  db.hr.severance.unshift(item);
+  writeDB(db);
+  res.status(201).json({ success: true, severance: item });
+});
+app.put('/api/hr/severance/:id', (req, res) => {
+  const db = readDB();
+  ensureHrCollections(db);
+  const item = db.hr.severance.find(x => x.id === req.params.id);
+  if (!item) return res.status(404).json({ error: 'Not found' });
+  item.status = String(req.body?.status || 'PAID').toUpperCase();
+  writeDB(db);
+  res.json({ success: true, severance: item });
+});
+app.delete('/api/hr/severance/:id', (req, res) => {
+  const db = readDB();
+  ensureHrCollections(db);
+  db.hr.severance = db.hr.severance.filter(x => x.id !== req.params.id);
+  writeDB(db);
+  res.json({ success: true });
+});
+
+// Manpower Requisitions CRUD
+app.post('/api/hr/manpower', (req, res) => {
+  const db = readDB();
+  ensureHrCollections(db);
+  const b = req.body || {};
+  if (!b.jobTitle) return res.status(400).json({ error: 'Job title is required' });
+  const item = {
+    id: `mpr-${Date.now()}`,
+    departmentName: String(b.departmentName || '').trim(),
+    jobTitle: String(b.jobTitle).trim(),
+    requestedCount: Number(b.requestedCount || 1),
+    targetDate: b.targetDate || '',
+    priority: String(b.priority || 'NORMAL').toUpperCase(),
+    justification: String(b.justification || '').trim(),
+    status: 'PENDING'
+  };
+  db.hr.manpower.unshift(item);
+  writeDB(db);
+  res.status(201).json({ success: true, requisition: item });
+});
+app.put('/api/hr/manpower/:id', (req, res) => {
+  const db = readDB();
+  ensureHrCollections(db);
+  const item = db.hr.manpower.find(x => x.id === req.params.id);
+  if (!item) return res.status(404).json({ error: 'Not found' });
+  item.status = String(req.body?.status || 'APPROVED').toUpperCase();
+  writeDB(db);
+  res.json({ success: true, requisition: item });
+});
+app.delete('/api/hr/manpower/:id', (req, res) => {
+  const db = readDB();
+  ensureHrCollections(db);
+  db.hr.manpower = db.hr.manpower.filter(x => x.id !== req.params.id);
+  writeDB(db);
+  res.json({ success: true });
+});
+
+// Recruitment (Postings & Applicants + Convert to Employee)
+app.post('/api/hr/recruitment', (req, res) => {
+  const db = readDB();
+  ensureHrCollections(db);
+  const b = req.body || {};
+  const item = {
+    id: `rec-${Date.now()}`,
+    recType: String(b.recType || 'POSTING').toUpperCase(),
+    title: String(b.title || b.fullName || '').trim(),
+    department: String(b.department || b.jobTitle || '').trim(),
+    positions: Number(b.positions || 1),
+    deadline: b.deadline || '',
+    phone: String(b.phone || '').trim(),
+    email: String(b.email || '').trim(),
+    experience: String(b.experience || '').trim(),
+    stage: String(b.stage || (b.recType === 'APPLICANT' ? 'APPLIED' : 'OPEN')).toUpperCase()
+  };
+  db.hr.recruitment.unshift(item);
+  writeDB(db);
+  res.status(201).json({ success: true, item });
+});
+app.put('/api/hr/recruitment/:id', (req, res) => {
+  const db = readDB();
+  ensureHrCollections(db);
+  const item = db.hr.recruitment.find(x => x.id === req.params.id);
+  if (!item) return res.status(404).json({ error: 'Not found' });
+  item.stage = String(req.body?.stage || 'HIRED').toUpperCase();
+  if (req.body?.convertToEmployee && item.recType === 'APPLICANT') {
+    const codeNum = (db.hr.employees.length + 1).toString().padStart(3, '0');
+    db.hr.employees.unshift({
+      id: `emp-${Date.now()}`,
+      employeeCode: `EMP-${codeNum}`,
+      fullName: item.title,
+      department: 'Operations & Customs',
+      roleTitle: item.department || 'New Hire',
+      grade: 'G-3',
+      employmentType: 'PERMANENT',
+      payType: 'SALARIED',
+      phone: item.phone || '',
+      hireDate: new Date().toISOString().split('T')[0],
+      basicSalary: 0,
+      monthlyAllowance: 0,
+      commissionPerContainer: 0,
+      status: 'ACTIVE'
+    });
+  }
+  writeDB(db);
+  res.json({ success: true, item });
+});
+app.delete('/api/hr/recruitment/:id', (req, res) => {
+  const db = readDB();
+  ensureHrCollections(db);
+  db.hr.recruitment = db.hr.recruitment.filter(x => x.id !== req.params.id);
+  writeDB(db);
+  res.json({ success: true });
+});
+
+// Batch Payroll (Monthly Salaried Staff with Ethiopian Income Tax + 7%/11% Pension + OT + Bonuses + Loans + Advances + Payslip Items)
 app.post('/api/hr/payroll', (req, res) => {
   const db = readDB();
   ensureHrCollections(db);
@@ -2961,10 +3716,12 @@ app.post('/api/hr/payroll', (req, res) => {
   let totalBasic = 0;
   let totalAllowances = 0;
   let totalOt = 0;
+  let totalBonuses = 0;
   let totalIncomeTax = 0;
   let totalEmpPension = 0;
   let totalEmployerPension = 0;
   let totalAdvanceDed = 0;
+  const items = [];
 
   salariedActive.forEach(emp => {
     const basic = Number(emp.basicSalary || 0);
@@ -2972,15 +3729,18 @@ app.post('/api/hr/payroll', (req, res) => {
     const empOt = db.hr.overtime
       .filter(o => (o.employeeId === emp.id || o.employeeName === emp.fullName) && String(o.date || '').startsWith(runMonth))
       .reduce((s, o) => s + Number(o.otPayEtb || 0), 0);
+    const empBonus = db.hr.bonuses
+      .filter(b => b.status === 'APPROVED' && (b.employeeId === emp.id || b.employeeName === emp.fullName) && b.payrollMonth === runMonth)
+      .reduce((s, b) => s + Number(b.amount || 0), 0);
     const empAbsDays = db.hr.absences
       .filter(a => (a.employeeId === emp.id || a.employeeName === emp.fullName) && a.deductible !== false && String(a.date || '').startsWith(runMonth))
       .reduce((s, a) => s + Number(a.days || 0), 0);
     const absDed = Math.round(((basic / 30) * empAbsDays) * 100) / 100;
 
-    const taxable = Math.max(0, basic + empOt - absDed);
-    const tax = Math.round(calcEthiopianIncomeTax(taxable) * 100) / 100;
-    const pen7 = Math.round(basic * 0.07 * 100) / 100;
-    const pen11 = Math.round(basic * 0.11 * 100) / 100;
+    const taxable = Math.max(0, basic + empOt + empBonus - absDed);
+    const tax = emp.taxExempt ? 0 : Math.round(calcEthiopianIncomeTax(taxable) * 100) / 100;
+    const pen7 = emp.pensionExempt ? 0 : Math.round(basic * 0.07 * 100) / 100;
+    const pen11 = emp.pensionExempt ? 0 : Math.round(basic * 0.11 * 100) / 100;
 
     let advDed = 0;
     db.hr.advances.filter(a => a.status === 'ACTIVE' && (a.employeeId === emp.id || a.employeeName === emp.fullName)).forEach(adv => {
@@ -2989,29 +3749,63 @@ app.post('/api/hr/payroll', (req, res) => {
       adv.remainingBalanceEtb = Math.max(0, Number(adv.remainingBalanceEtb || 0) - take);
       if (adv.remainingBalanceEtb <= 0) adv.status = 'SETTLED';
     });
+    let loanDed = 0;
+    db.hr.loans.filter(l => l.status === 'ACTIVE' && (l.employeeId === emp.id || l.employeeName === emp.fullName)).forEach(ln => {
+      const take = Math.min(Number(ln.remainingBalance || 0), Number(ln.monthlyDeduction || 0));
+      loanDed += take;
+      ln.remainingBalance = Math.max(0, Number(ln.remainingBalance || 0) - take);
+      if (ln.remainingBalance <= 0) ln.status = 'PAID';
+    });
+
+    const empGross = basic + allow + empOt + empBonus;
+    const empDed = Math.round((tax + pen7 + advDed + loanDed + absDed) * 100) / 100;
+    const empNet = Math.max(0, Math.round((empGross - empDed) * 100) / 100);
+
+    items.push({
+      employeeId: emp.id,
+      employeeCode: emp.employeeCode || '',
+      fullName: emp.fullName,
+      department: emp.department,
+      basicSalary: basic,
+      allowance: allow,
+      overtimePay: empOt,
+      bonusPay: empBonus,
+      grossPay: empGross,
+      incomeTax: tax,
+      empPension7: pen7,
+      employerPension11: pen11,
+      advanceAndLoanDed: advDed + loanDed,
+      absenceDed: absDed,
+      totalDeductions: empDed,
+      netPay: empNet,
+      bankAccount: emp.bankAccount || ''
+    });
 
     totalBasic += basic;
     totalAllowances += allow;
     totalOt += empOt;
+    totalBonuses += empBonus;
     totalIncomeTax += tax;
     totalEmpPension += pen7;
     totalEmployerPension += pen11;
-    totalAdvanceDed += (advDed + absDed);
+    totalAdvanceDed += (advDed + loanDed + absDed);
   });
 
-  const totalGross = totalBasic + totalAllowances + totalOt;
+  const totalGross = totalBasic + totalAllowances + totalOt + totalBonuses;
   const extraDed = Number(deductionsEtb || 0);
   const totalDeductions = Math.round((totalIncomeTax + totalEmpPension + totalAdvanceDed + extraDed) * 100) / 100;
   const totalNetPay = Math.max(0, Math.round((totalGross - totalDeductions) * 100) / 100);
 
   const run = {
     id: `pay-${Date.now()}`,
+    payrollNumber: `PAY-${runMonth}-${String(db.hr.payrollRuns.length + 1).padStart(2, '0')}`,
     month: runMonth,
     runDate: new Date().toISOString().split('T')[0],
     employeeCount: salariedActive.length,
     totalBasic,
     totalAllowances,
     totalOt,
+    totalBonuses,
     totalGross,
     totalIncomeTax,
     totalEmpPension,
@@ -3020,7 +3814,8 @@ app.post('/api/hr/payroll', (req, res) => {
     totalNetPay,
     accountSource: accountSource || 'Company Bank / Telebirr',
     syncedToFinance: Boolean(syncToFinance),
-    notes: String(notes || '').trim()
+    notes: String(notes || '').trim(),
+    items
   };
 
   db.hr.payrollRuns.unshift(run);

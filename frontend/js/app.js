@@ -1925,6 +1925,7 @@ function switchView(viewName) {
     'finance-overview', 'pettycash', 'cpo', 'clients', 'invoices', 'transport', 'newtransport',
     'hr-overview', 'hr-employees', 'hr-contracts', 'hr-grades', 'hr-allowances', 'hr-departments',
     'hr-attendance', 'hr-overtime', 'hr-absences', 'hr-leave', 'hr-payroll-batch', 'hr-payroll-individual', 'hr-advances',
+    'hr-bonuses', 'hr-commissions', 'hr-loans', 'hr-promotions', 'hr-disciplinary', 'hr-resignations', 'hr-severance', 'hr-manpower', 'hr-recruitment',
     'reports', 'tax', 'cockpit', 'newjob'
   ];
   views.forEach(v => {
@@ -1994,7 +1995,16 @@ function switchView(viewName) {
       'hr-leave': 'HR — Leave Management',
       'hr-payroll-batch': 'HR — Payroll (Monthly Batch)',
       'hr-payroll-individual': 'HR — Payroll (Individual & Container Commissions)',
-      'hr-advances': 'HR — Staff Salary Advances'
+      'hr-advances': 'HR — Staff Salary Advances',
+      'hr-bonuses': 'HR — Bonuses',
+      'hr-commissions': 'HR — Collection Commissions',
+      'hr-loans': 'HR — Staff Loans',
+      'hr-promotions': 'HR — Promotions & Demotions',
+      'hr-disciplinary': 'HR — Disciplinary & Documents',
+      'hr-resignations': 'HR — Resignations & Offboarding',
+      'hr-severance': 'HR — Severance Pay',
+      'hr-manpower': 'HR — Manpower Requisitions',
+      'hr-recruitment': 'HR — Recruitment & Applicants'
     };
     breadcrumb.textContent = hrTitles[viewName] || 'Human Resources';
     loadHrData();
