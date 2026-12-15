@@ -1923,9 +1923,6 @@ function switchView(viewName) {
   const views = [
     'dashboard', 'rec-overview', 'rec-new', 'rec-files', 'reception', 'jobs', 'dj',
     'finance-overview', 'pettycash', 'cpo', 'clients', 'invoices', 'transport', 'newtransport',
-    'hr-overview', 'hr-employees', 'hr-contracts', 'hr-grades', 'hr-allowances', 'hr-departments',
-    'hr-attendance', 'hr-overtime', 'hr-absences', 'hr-leave', 'hr-payroll-batch', 'hr-payroll-individual', 'hr-advances',
-    'hr-bonuses', 'hr-commissions', 'hr-loans', 'hr-promotions', 'hr-disciplinary', 'hr-resignations', 'hr-severance', 'hr-manpower', 'hr-recruitment',
     'reports', 'tax', 'cockpit', 'newjob'
   ];
   views.forEach(v => {
