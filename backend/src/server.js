@@ -684,7 +684,7 @@ app.post('/api/jobs', (req, res) => {
     return res.status(400).json({ error: 'Consignee Name and Bill of Lading Number are required.' });
   }
 
-  const generatedRef = fileRefNumber || `ABM${String(db.jobs.length + 241).padStart(3, '0')}/26`;
+  const generatedRef = fileRefNumber || `ABM${String(db.jobs.length + 246).padStart(5, '0')}/26`;
   const jobId = generatedRef.replace(/\//g, '-');
 
   const initialDeposits = [];
@@ -1956,8 +1956,8 @@ function initReceptionData(db) {
   if (!db.reception || !Array.isArray(db.reception)) {
     db.reception = [
       {
-        id: "REC-2026-001",
-        bookingRef: "REC-2026-001",
+        id: "ABM00246/26",
+        bookingRef: "ABM00246/26",
         fullName: "Abebe Bikila",
         companyName: "Ethiopian Coffee Export PLC",
         phone: "0911223344",
@@ -1984,18 +1984,18 @@ function initReceptionData(db) {
         ]
       },
       {
-        id: "REC-2026-002",
-        bookingRef: "REC-2026-002",
+        id: "ABM00247/26",
+        bookingRef: "ABM00247/26",
         fullName: "Selamawit Kebede",
         companyName: "Kebede General Trading",
         phone: "0912445566",
         address: "Addis Ababa / Bole / Woreda 02",
-        cargoType: "Spare Parts Customs Clearance",
+        cargoType: "Import Customs Clearing (40ft HQ Container)",
         declarationNo: "DEC-904112",
         blNumber: "EGL-4488219",
         source: "RECEPTION_DESK",
         status: "Approved",
-        statusNotes: "All 10 documents verified. Ready for Blue File creation.",
+        statusNotes: "All 10 documents verified.",
         createdAt: "2026-03-31T08:30:00Z",
         updatedAt: "2026-03-31T09:00:00Z",
         documents: [
@@ -2063,8 +2063,10 @@ app.post('/api/reception', (req, res) => {
     return res.status(400).json({ error: 'Full Name, Phone Number, and Address are required.' });
   }
 
-  const nextNum = (db.reception.length + 1).toString().padStart(3, '0');
-  const newId = `REC-2026-${nextNum}`;
+  const yr = new Date().getFullYear().toString().slice(-2);
+  const num = String(db.reception.length + 246).padStart(5, '0');
+  const generatedRef = `ABM${num}/${yr}`;
+  const newId = generatedRef;
 
   const defaultDocs = defaultChecklistDocuments();
   if (Array.isArray(uploadedDocs)) {

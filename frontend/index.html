@@ -4792,7 +4792,7 @@
             <input type="text" id="recInputAddress" required placeholder="e.g. Addis Ababa / Kirkos / Woreda 03" class="w-full border border-slate-300 rounded-lg px-3 py-2 text-slate-900 font-semibold focus:border-[#0284c7]">
           </div>
           <div>
-            <label class="font-bold text-slate-700 block mb-1">Service / Cargo Type</label>
+            <label class="font-bold text-slate-700 block mb-1">Cargo / Service Request *</label>
             <select id="recInputCargoType" class="w-full border border-slate-300 rounded-lg px-3 py-2 text-slate-900 font-medium">
               <option value="Import Customs Clearing (40ft HQ Container)">Import Customs Clearing (40ft HQ Container)</option>
               <option value="Import Customs Clearing (20ft Container)">Import Customs Clearing (20ft Container)</option>
@@ -4846,7 +4846,7 @@
           </div>
           <div>
             <div class="flex items-center gap-2">
-              <h3 id="recDetailRef" class="text-base font-extrabold text-slate-900">REC-2026-001</h3>
+              <h3 id="recDetailRef" class="text-base font-extrabold text-slate-900">ABM00246/26</h3>
               <span id="recDetailStatusPill" class="px-2.5 py-0.5 rounded-md font-bold text-[10px] uppercase">Pending</span>
             </div>
             <p id="recDetailClientHeader" class="text-xs text-slate-500 mt-0.5">Abebe Bikila • Ethiopian Coffee Export PLC</p>
@@ -4909,15 +4909,6 @@
               <button onclick="saveReceptionStatusNotes()" class="w-full mt-1.5 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-lg font-bold text-[11px] transition cursor-pointer">Save Notes</button>
             </div>
           </div>
-
-          <!-- Convert to Blue Job File Button -->
-          <div class="bg-gradient-to-br from-sky-50 to-blue-50 border border-sky-200 rounded-xl p-3 text-center space-y-2">
-            <p class="text-[11px] text-sky-900 font-semibold">Ready to convert client booking into active Blue Job File?</p>
-            <button onclick="convertReceptionToJobFile()" class="w-full py-2.5 bg-[#0284c7] hover:bg-[#0369a1] text-white font-bold text-xs rounded-lg shadow-sm flex items-center justify-center gap-1.5 transition cursor-pointer">
-              <i data-lucide="folder-plus" class="w-4 h-4"></i>
-              <span>Convert to Blue Job File</span>
-            </button>
-          </div>
         </div>
 
         <!-- Right Column (2 spans): 10-Point Checklist Documents List -->
@@ -4935,6 +4926,26 @@
             <!-- Dynamic 10 doc cards injected via JS -->
           </div>
         </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ========================================================================= -->
+  <!-- MODAL: IMAGE DOCUMENT PREVIEW -->
+  <!-- ========================================================================= -->
+  <div id="modalImagePreview" class="modal-overlay hidden">
+    <div class="bg-white rounded-2xl shadow-2xl max-w-4xl w-full p-5 space-y-4 max-h-[90vh] overflow-y-auto">
+      <div class="flex items-center justify-between border-b border-slate-100 pb-3">
+        <div class="flex items-center gap-2">
+          <i data-lucide="image" class="w-5 h-5 text-[#0284c7]"></i>
+          <h3 id="imagePreviewTitle" class="text-base font-bold text-slate-900">Document Image Preview</h3>
+        </div>
+        <button onclick="closeModal('modalImagePreview')" class="text-slate-400 hover:text-slate-600 cursor-pointer">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+      <div class="flex justify-center bg-slate-900 rounded-xl p-3 overflow-hidden min-h-[300px]">
+        <img id="imagePreviewImg" src="" alt="Document Preview" class="max-h-[70vh] object-contain rounded-lg shadow-lg">
       </div>
     </div>
   </div>

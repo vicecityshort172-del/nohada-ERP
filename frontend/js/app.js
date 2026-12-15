@@ -5080,18 +5080,25 @@ async function submitFullPageReceptionEntry() {
     return;
   }
 
-  const uploadedDocs = [];
+  const readPromises = [];
   CHECKLIST_DOC_NAMES.forEach(doc => {
     const fileInp = document.getElementById(`fullDocFile_${doc.code}`);
     if (fileInp && fileInp.files && fileInp.files[0]) {
       const file = fileInp.files[0];
-      uploadedDocs.push({
-        code: doc.code,
-        fileName: file.name,
-        fileUrl: `/uploads/${file.name}`
+      const p = new Promise(resolve => {
+        const reader = new FileReader();
+        reader.onload = e => resolve({
+          code: doc.code,
+          fileName: file.name,
+          fileUrl: e.target.result
+        });
+        reader.readAsDataURL(file);
       });
+      readPromises.push(p);
     }
   });
+
+  const uploadedDocs = await Promise.all(readPromises);
 
   try {
     const res = await fetch('/api/reception', {
@@ -5201,16 +5208,10 @@ function renderReceptionTable(entries) {
         </td>
         <td class="py-3 px-4 text-right">
           <div class="flex items-center justify-end gap-1.5">
-            <button onclick="openReceptionDetails('${entry.id}')" class="px-2.5 py-1 rounded bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-[11px] flex items-center gap-1 transition" title="View 10-Point Checklist">
+            <button onclick="openReceptionDetails('${entry.id}')" class="px-3 py-1.5 rounded-lg bg-sky-50 hover:bg-sky-100 text-[#0284c7] font-bold text-xs flex items-center gap-1.5 transition cursor-pointer border border-sky-200 shadow-2xs" title="View 10-Point Checklist">
               <i data-lucide="eye" class="w-3.5 h-3.5"></i>
               <span>10 Docs</span>
             </button>
-            ${(entry.status || '').toLowerCase() === 'approved' ? `
-              <button onclick="convertReceptionToJobFile('${entry.id}')" class="px-2.5 py-1 rounded bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-[11px] flex items-center gap-1 shadow-2xs transition" title="Create Blue Job File">
-                <i data-lucide="folder-plus" class="w-3.5 h-3.5"></i>
-                <span>+ Blue File</span>
-              </button>
-            ` : ''}
           </div>
         </td>
       </tr>
@@ -5276,18 +5277,25 @@ async function submitNewReceptionEntry() {
     return;
   }
 
-  const uploadedDocs = [];
+  const readPromises = [];
   CHECKLIST_DOC_NAMES.forEach(doc => {
     const fileInp = document.getElementById(`newDocFile_${doc.code}`);
     if (fileInp && fileInp.files && fileInp.files[0]) {
       const file = fileInp.files[0];
-      uploadedDocs.push({
-        code: doc.code,
-        fileName: file.name,
-        fileUrl: `/uploads/${file.name}`
+      const p = new Promise(resolve => {
+        const reader = new FileReader();
+        reader.onload = e => resolve({
+          code: doc.code,
+          fileName: file.name,
+          fileUrl: e.target.result
+        });
+        reader.readAsDataURL(file);
       });
+      readPromises.push(p);
     }
   });
+
+  const uploadedDocs = await Promise.all(readPromises);
 
   try {
     const res = await fetch('/api/reception', {
@@ -5351,6 +5359,14 @@ function openReceptionDetails(id) {
   openModal('modalReceptionDetails');
 }
 
+function previewImageDoc(url, title) {
+  const imgEl = document.getElementById('imagePreviewImg');
+  const titleEl = document.getElementById('imagePreviewTitle');
+  if (imgEl) imgEl.src = url;
+  if (titleEl) titleEl.textContent = title || 'Document Image Preview';
+  openModal('modalImagePreview');
+}
+
 function renderReceptionDocsList(entry) {
   const docs = entry.documents || [];
   const uploadedCount = docs.filter(d => d.status === 'UPLOADED' || d.fileUrl).length;
@@ -5365,11 +5381,16 @@ function renderReceptionDocsList(entry) {
     const doc = docs.find(d => d.code === dMeta.code) || { ...dMeta, status: 'PENDING', fileUrl: '' };
     const isUploaded = doc.status === 'UPLOADED' || (doc.fileUrl && doc.fileUrl.length > 0);
 
+    const isImage = isUploaded && (
+      (doc.fileUrl && doc.fileUrl.startsWith('data:image/')) ||
+      /\.(jpg|jpeg|png|gif|webp|bmp)$/i.test(doc.fileName || doc.fileUrl || '')
+    );
+
     return `
       <div class="border ${isUploaded ? 'border-emerald-200 bg-emerald-50/20' : 'border-slate-200 bg-white'} rounded-xl p-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-2xs">
         <div class="flex items-start gap-2.5">
           <div class="w-8 h-8 rounded-lg ${isUploaded ? 'bg-emerald-100 text-emerald-700' : 'bg-slate-100 text-slate-400'} flex items-center justify-center font-bold flex-shrink-0 mt-0.5">
-            <i data-lucide="${isUploaded ? 'check-circle-2' : 'file-text'}" class="w-4 h-4"></i>
+            <i data-lucide="${isUploaded ? (isImage ? 'image' : 'file-text') : 'file-text'}" class="w-4 h-4"></i>
           </div>
           <div>
             <div class="flex items-center gap-2">
@@ -5391,16 +5412,23 @@ function renderReceptionDocsList(entry) {
         </div>
 
         <div class="flex items-center gap-2 self-end sm:self-center">
-          ${isUploaded ? `
-            <a href="${doc.fileUrl || '#'}" target="_blank" class="px-2.5 py-1.5 rounded-lg bg-sky-50 hover:bg-sky-100 text-[#0284c7] font-bold text-[11px] flex items-center gap-1 transition">
-              <i data-lucide="eye" class="w-3.5 h-3.5"></i>
-              <span>View File</span>
-            </a>
-          ` : ''}
+          ${isUploaded ? (
+            isImage ? `
+              <button onclick="previewImageDoc('${escapeHtml(doc.fileUrl)}', '${escapeHtml(doc.fileName || doc.name)}')" class="px-2.5 py-1.5 rounded-lg bg-[#0284c7] hover:bg-[#0369a1] text-white font-bold text-[11px] flex items-center gap-1 transition shadow-xs cursor-pointer">
+                <i data-lucide="eye" class="w-3.5 h-3.5"></i>
+                <span>View Image</span>
+              </button>
+            ` : `
+              <a href="${doc.fileUrl || '#'}" download="${escapeHtml(doc.fileName || 'document.pdf')}" target="_blank" class="px-2.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-[11px] flex items-center gap-1 transition shadow-xs cursor-pointer">
+                <i data-lucide="download" class="w-3.5 h-3.5"></i>
+                <span>Download File</span>
+              </a>
+            `
+          ) : ''}
           <label class="px-2.5 py-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 font-bold text-[11px] flex items-center gap-1 cursor-pointer transition">
             <i data-lucide="upload" class="w-3.5 h-3.5 text-slate-500"></i>
             <span>${isUploaded ? 'Replace' : 'Upload'}</span>
-            <input type="file" accept=".pdf,.jpg,.jpeg,.png" onchange="uploadSingleReceptionDoc('${entry.id}', '${doc.code}', event)" class="hidden">
+            <input type="file" accept=".pdf,.jpg,.jpeg,.png,.webp,.gif" onchange="uploadSingleReceptionDoc('${entry.id}', '${doc.code}', event)" class="hidden">
           </label>
         </div>
       </div>
@@ -5464,27 +5492,32 @@ async function uploadSingleReceptionDoc(entryId, docCode, event) {
   const file = event.target.files && event.target.files[0];
   if (!file) return;
 
-  try {
-    const res = await fetch(`/api/reception/${entryId}/document`, {
-      method: 'PUT',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        docCode,
-        fileName: file.name,
-        fileUrl: `/uploads/${file.name}`,
-        status: 'UPLOADED'
-      })
-    });
-    const data = await res.json();
-    if (data.success) {
-      activeReceptionEntry = data.entry;
-      renderReceptionDocsList(data.entry);
-      loadReceptionView();
-      alert(`Document uploaded successfully: ${file.name}`);
+  const reader = new FileReader();
+  reader.onload = async function(e) {
+    const dataUrl = e.target.result;
+    try {
+      const res = await fetch(`/api/reception/${entryId}/document`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          docCode,
+          fileName: file.name,
+          fileUrl: dataUrl,
+          status: 'UPLOADED'
+        })
+      });
+      const data = await res.json();
+      if (data.success) {
+        activeReceptionEntry = data.entry;
+        renderReceptionDocsList(data.entry);
+        loadReceptionView();
+        alert(`Document uploaded successfully: ${file.name}`);
+      }
+    } catch (err) {
+      alert('Failed to upload document: ' + err.message);
     }
-  } catch (err) {
-    alert('Failed to upload document: ' + err.message);
-  }
+  };
+  reader.readAsDataURL(file);
 }
 
 async function convertReceptionToJobFile(targetId) {
