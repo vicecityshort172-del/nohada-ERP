@@ -5359,12 +5359,46 @@ function openReceptionDetails(id) {
   openModal('modalReceptionDetails');
 }
 
-function previewImageDoc(url, title) {
+function previewImageDocByCode(entryId, docCode) {
+  const entry = (receptionEntries || []).find(e => e.id === entryId) || activeReceptionEntry;
+  if (!entry) return;
+  const doc = (entry.documents || []).find(d => d.code === docCode);
+  if (!doc || !doc.fileUrl) {
+    alert('No document file uploaded yet.');
+    return;
+  }
+
+  const isPdf = (doc.fileUrl && doc.fileUrl.startsWith('data:application/pdf')) || /\.pdf$/i.test(doc.fileName || doc.fileUrl || '');
+
+  if (isPdf) {
+    const pdfWindow = window.open("");
+    if (pdfWindow) {
+      pdfWindow.document.write(`<iframe width='100%' height='100%' style='border:none;' src='${doc.fileUrl}'></iframe>`);
+    } else {
+      alert("Please allow popups to view the PDF file.");
+    }
+    return;
+  }
+
   const imgEl = document.getElementById('imagePreviewImg');
   const titleEl = document.getElementById('imagePreviewTitle');
-  if (imgEl) imgEl.src = url;
-  if (titleEl) titleEl.textContent = title || 'Document Image Preview';
+  if (imgEl) imgEl.src = doc.fileUrl;
+  if (titleEl) titleEl.textContent = `${entry.bookingRef || entry.id} — ${doc.name}`;
   openModal('modalImagePreview');
+}
+
+function downloadDocByCode(entryId, docCode) {
+  const entry = (receptionEntries || []).find(e => e.id === entryId) || activeReceptionEntry;
+  if (!entry) return;
+  const doc = (entry.documents || []).find(d => d.code === docCode);
+  if (!doc || !doc.fileUrl) return;
+
+  const a = document.createElement('a');
+  a.href = doc.fileUrl;
+  a.download = doc.fileName || `${doc.name}.pdf`;
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
 }
 
 function renderReceptionDocsList(entry) {
@@ -5414,15 +5448,15 @@ function renderReceptionDocsList(entry) {
         <div class="flex items-center gap-2 self-end sm:self-center">
           ${isUploaded ? (
             isImage ? `
-              <button onclick="previewImageDoc('${escapeHtml(doc.fileUrl)}', '${escapeHtml(doc.fileName || doc.name)}')" class="px-2.5 py-1.5 rounded-lg bg-[#0284c7] hover:bg-[#0369a1] text-white font-bold text-[11px] flex items-center gap-1 transition shadow-xs cursor-pointer">
+              <button onclick="previewImageDocByCode('${entry.id}', '${doc.code}')" class="px-2.5 py-1.5 rounded-lg bg-[#0284c7] hover:bg-[#0369a1] text-white font-bold text-[11px] flex items-center gap-1 transition shadow-xs cursor-pointer">
                 <i data-lucide="eye" class="w-3.5 h-3.5"></i>
                 <span>View Image</span>
               </button>
             ` : `
-              <a href="${doc.fileUrl || '#'}" download="${escapeHtml(doc.fileName || 'document.pdf')}" target="_blank" class="px-2.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-[11px] flex items-center gap-1 transition shadow-xs cursor-pointer">
+              <button onclick="downloadDocByCode('${entry.id}', '${doc.code}')" class="px-2.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-[11px] flex items-center gap-1 transition shadow-xs cursor-pointer">
                 <i data-lucide="download" class="w-3.5 h-3.5"></i>
                 <span>Download File</span>
-              </a>
+              </button>
             `
           ) : ''}
           <label class="px-2.5 py-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 font-bold text-[11px] flex items-center gap-1 cursor-pointer transition">
