@@ -1922,7 +1922,8 @@ function switchView(viewName) {
   // Hide all views
   const views = [
     'dashboard', 'rec-overview', 'rec-new', 'rec-files', 'reception', 'jobs', 'dj',
-    'finance-overview', 'pettycash', 'cpo', 'clients', 'invoices', 'transport', 'newtransport',
+    'finance-overview', 'fin-expenses', 'pettycash', 'cpo', 'clients', 'invoices', 'transport', 'newtransport',
+    'hr-overview', 'hr-employees', 'hr-attendance', 'hr-leave', 'hr-contracts', 'hr-departments',
     'reports', 'tax', 'cockpit', 'newjob'
   ];
   views.forEach(v => {
@@ -1951,6 +1952,12 @@ function switchView(viewName) {
   } else if (viewName === 'rec-files') {
     breadcrumb.textContent = 'Reception Entry Files Registry & 10 Docs';
     loadReceptionView();
+  } else if (viewName === 'fin-expenses') {
+    breadcrumb.textContent = 'Operating Expenses Vouchers';
+    loadFinanceExpenses();
+  } else if (viewName === 'hr-overview' || viewName === 'hr-employees' || viewName === 'hr-attendance' || viewName === 'hr-leave' || viewName === 'hr-contracts' || viewName === 'hr-departments') {
+    breadcrumb.textContent = 'HR & Workforce Module';
+    loadHrData();
   } else if (viewName === 'jobs') {
     breadcrumb.textContent = 'Job Files Registry (Blue Jackets)';
     loadJobsTable();
@@ -2104,8 +2111,34 @@ async function loadFinanceOverview() {
   }
 }
 
-// Preload daily FX rates on boot
-loadFxRates(false);
+async function loadFinanceExpenses() {
+  try {
+    const res = await fetch('/api/finance/expenses');
+    const expenses = await res.json();
+    const tbody = document.getElementById('finExpensesTableBody');
+    if (!tbody) return;
+
+    if (!Array.isArray(expenses) || expenses.length === 0) {
+      tbody.innerHTML = `<tr><td colspan="6" class="py-8 text-center text-slate-400">No operating expense vouchers recorded yet.</td></tr>`;
+      return;
+    }
+
+    const fmt = (v) => `${Number(v || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} ETB`;
+
+    tbody.innerHTML = expenses.map(e => `
+      <tr class="hover:bg-slate-50 transition border-b border-slate-100">
+        <td class="py-3 px-4 font-bold text-slate-900 font-mono">${e.expenseNumber || e.id} <div class="text-[10px] text-slate-400 font-normal">${e.expenseDate || '-'}</div></td>
+        <td class="py-3 px-4 font-bold text-[#0284c7]">${escapeHtml(e.category)}</td>
+        <td class="py-3 px-4 text-slate-700">${escapeHtml(e.description || '-')}</td>
+        <td class="py-3 px-4 font-medium text-slate-800">${escapeHtml(e.vendor || '—')}</td>
+        <td class="py-3 px-4"><span class="px-2 py-0.5 rounded bg-slate-100 font-bold text-slate-700 text-[10px]">${escapeHtml(e.paymentMethod || 'Petty Cash')}</span></td>
+        <td class="py-3 px-4 text-right font-bold text-rose-700 tabular-nums">${fmt(e.amount)}</td>
+      </tr>
+    `).join('');
+  } catch (err) {
+    console.error('Error loading expenses:', err);
+  }
+}
 
 // -----------------------------------------------------------------------------
 // MODULE 6: HR — 9 DEDICATED PAGES (SALARIED + PER-CONTAINER COMMISSION)
