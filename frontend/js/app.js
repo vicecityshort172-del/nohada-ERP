@@ -5248,6 +5248,79 @@ function filterReceptionTable() {
   renderReceptionTable(filtered);
 }
 
+function openClientReservationModal() {
+  const container = document.getElementById('resDocsContainer');
+  if (container) {
+    container.innerHTML = CHECKLIST_DOC_NAMES.map(doc => `
+      <div class="bg-white border border-slate-200 rounded-lg p-2 flex items-center justify-between gap-2">
+        <div class="truncate">
+          <span class="font-bold text-slate-800 block truncate">${doc.name} ${doc.required ? '<span class="text-rose-500">*</span>' : ''}</span>
+          <span class="text-[10px] text-slate-400">PDF, JPG, PNG</span>
+        </div>
+        <input type="file" id="resDocFile_${doc.code}" accept=".pdf,.jpg,.jpeg,.png" class="w-36 text-[10px] text-slate-500 file:mr-1 file:py-0.5 file:px-1.5 file:rounded file:border-0 file:text-[10px] file:font-bold file:bg-sky-50 file:text-sky-700">
+      </div>
+    `).join('');
+  }
+  openModal('modalClientReservation');
+}
+
+async function submitClientReservation() {
+  const fullName = document.getElementById('resInputFullName')?.value || '';
+  const companyName = document.getElementById('resInputCompany')?.value || '';
+  const phone = document.getElementById('resInputPhone')?.value || '';
+  const address = document.getElementById('resInputAddress')?.value || '';
+
+  if (!fullName || !phone || !address) {
+    alert('Please fill in your Full Name, Phone Number, and Address.');
+    return;
+  }
+
+  const readPromises = [];
+  CHECKLIST_DOC_NAMES.forEach(doc => {
+    const fileInp = document.getElementById(`resDocFile_${doc.code}`);
+    if (fileInp && fileInp.files && fileInp.files[0]) {
+      const file = fileInp.files[0];
+      const p = new Promise(resolve => {
+        const reader = new FileReader();
+        reader.onload = e => resolve({
+          code: doc.code,
+          fileName: file.name,
+          fileUrl: e.target.result
+        });
+        reader.readAsDataURL(file);
+      });
+      readPromises.push(p);
+    }
+  });
+
+  const uploadedDocs = await Promise.all(readPromises);
+
+  try {
+    const res = await fetch('/api/reception', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        fullName,
+        companyName,
+        phone,
+        address,
+        source: 'CLIENT_PORTAL',
+        uploadedDocs
+      })
+    });
+    const data = await res.json();
+    if (data.success) {
+      closeModal('modalClientReservation');
+      loadReceptionView();
+      alert(`🎉 Online Reservation Submitted Successfully!\nBooking Reference: ${data.entry.bookingRef}\nStatus: Pending Approval`);
+    } else {
+      alert(data.error || 'Failed to submit reservation');
+    }
+  } catch (err) {
+    alert('Error submitting reservation: ' + err.message);
+  }
+}
+
 function openNewReceptionModal() {
   const container = document.getElementById('recNewDocsContainer');
   if (container) {
