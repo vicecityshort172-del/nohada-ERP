@@ -3786,6 +3786,11 @@ app.get(['/Login', '/login', '/erp', '/erp/*'], (req, res) => {
   res.sendFile(path.join(frontendPath, 'index.html'));
 });
 
+// Health Check endpoint for Render/Railway/Docker deployment monitoring
+app.get('/health', (req, res) => {
+  res.status(200).json({ status: 'OK', message: 'Nohada ERP API is healthy and running', timestamp: new Date().toISOString() });
+});
+
 // Fallback to public website index.html for / and public SPA navigation
 app.use((req, res) => {
   if (req.path.startsWith('/api')) {
@@ -3794,12 +3799,19 @@ app.use((req, res) => {
   res.sendFile(path.join(publicSitePath, 'index.html'));
 });
 
+// Bind HTTP server immediately to 0.0.0.0:PORT to pass deployment health checks
+const HOST = '0.0.0.0';
+const server = app.listen(PORT, HOST, () => {
+  console.log(`======================================================`);
+  console.log(`🚀 NOHADA TRADING ERP - BACKEND API RUNNING ON ${HOST}:${PORT}`);
+  console.log(`🌐 System URL: http://${HOST}:${PORT}`);
+  console.log(`📂 Database: Initializing in background...`);
+  console.log(`======================================================`);
+});
+
+// Run Postgres initialization asynchronously in background without blocking server startup
 initPostgres().then(() => {
-  app.listen(PORT, () => {
-    console.log(`======================================================`);
-    console.log(`🚀 NOHADA TRADING ERP - BACKEND API RUNNING ON PORT ${PORT}`);
-    console.log(`🌐 System URL: http://localhost:${PORT}`);
-    console.log(`📂 Database: ${pgConnected ? 'PostgreSQL (Railway)' : DB_PATH}`);
-    console.log(`======================================================`);
-  });
+  console.log(`📂 Database Status: ${pgConnected ? 'PostgreSQL Connected (Railway)' : 'Local File Storage Active (' + DB_PATH + ')'}`);
+}).catch(err => {
+  console.error('PostgreSQL background init warning:', err.message);
 });
