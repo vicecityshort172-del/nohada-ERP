@@ -3935,13 +3935,56 @@ function renderRolesTable() {
           ${pagesDesc}
         </td>
         <td class="py-3 px-3 text-right">
-          <span class="px-2 py-0.5 rounded bg-emerald-50 text-emerald-700 font-bold text-[10px] border border-emerald-200">Active Account</span>
+          <button onclick="openResetPasswordModal('${u.username}')" class="px-2.5 py-1 rounded bg-amber-50 hover:bg-amber-100 text-amber-800 font-bold text-[11px] border border-amber-300 transition cursor-pointer flex items-center gap-1 ml-auto">
+            <i data-lucide="key-round" class="w-3.5 h-3.5"></i>
+            <span>Reset Password</span>
+          </button>
         </td>
       </tr>
     `;
   }).join('');
 
   refreshIcons();
+}
+
+function openResetPasswordModal(username) {
+  const user = systemUsersData.find(u => u.username.toLowerCase() === username.toLowerCase());
+  if (!user) return;
+
+  document.getElementById('resetUserUsername').value = user.username;
+  document.getElementById('resetUserDisplayName').textContent = user.displayName || user.username;
+  document.getElementById('resetUserUsernameLabel').textContent = user.username;
+  document.getElementById('resetUserRoleBadge').textContent = user.role || 'ADMIN';
+  document.getElementById('resetNewPasswordInput').value = '';
+
+  openModal('modalResetPassword');
+}
+
+async function submitAdminResetPassword() {
+  const username = document.getElementById('resetUserUsername')?.value;
+  const newPassword = document.getElementById('resetNewPasswordInput')?.value.trim();
+
+  if (!username || !newPassword) {
+    showToast('Please enter a valid new password', 'warning');
+    return;
+  }
+
+  try {
+    const res = await fetch(`/api/admin/users/${encodeURIComponent(username)}/password`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ newPassword })
+    });
+    const data = await res.json();
+    if (data.success) {
+      closeModal('modalResetPassword');
+      showToast(`Password updated for user "${username}"!`, 'success');
+    } else {
+      showToast(data.error || 'Failed to reset password', 'error');
+    }
+  } catch (err) {
+    showToast('Error resetting password: ' + err.message, 'error');
+  }
 }
 
 function openCreateRoleModal() {

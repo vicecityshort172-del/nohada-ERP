@@ -2732,6 +2732,31 @@ app.post('/api/admin/users', (req, res) => {
   res.json({ success: true, message: `Staff user ${newUser.displayName} created successfully`, user: { username: newUser.username, displayName: newUser.displayName, role: newUser.role } });
 });
 
+// Admin Reset Staff User Password
+app.put('/api/admin/users/:username/password', jwtMiddleware, (req, res) => {
+  const db = readDB();
+  if (!Array.isArray(db.users) || db.users.length === 0) {
+    db.users = [...DEFAULT_STAFF_USERS];
+  }
+
+  const usernameParam = (req.params.username || '').toLowerCase().trim();
+  const { newPassword } = req.body || {};
+
+  if (!newPassword || String(newPassword).trim().length === 0) {
+    return res.status(400).json({ error: 'New password is required.' });
+  }
+
+  const user = db.users.find(u => u.username.toLowerCase() === usernameParam);
+  if (!user) {
+    return res.status(404).json({ error: 'Staff user not found.' });
+  }
+
+  user.password = String(newPassword).trim();
+  writeDB(db);
+
+  res.json({ success: true, message: `Password for ${user.displayName || user.username} updated successfully.` });
+});
+
 // =========================================================================
 // INTER-OFFICE STAFF MESSENGER & DIRECT CHAT API
 // =========================================================================
