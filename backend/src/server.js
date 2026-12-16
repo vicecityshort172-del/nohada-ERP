@@ -701,9 +701,10 @@ app.post('/api/jobs', (req, res) => {
     initialDepositCategory
   } = req.body;
 
-  if (!consigneeName || !blNumber) {
-    return res.status(400).json({ error: 'Consignee Name and Bill of Lading Number are required.' });
+  if (!consigneeName) {
+    return res.status(400).json({ error: 'Consignee Name is required.' });
   }
+  const safeBlNumber = (blNumber && String(blNumber).trim()) ? String(blNumber).trim() : 'PENDING';
 
   const generatedRef = fileRefNumber || `ABM${String(db.jobs.length + 246).padStart(5, '0')}/26`;
   const jobId = generatedRef.replace(/\//g, '-');
@@ -792,7 +793,7 @@ app.post('/api/jobs', (req, res) => {
     status: 'In Transit',
     statusStep: 2,
     operationPort: resolvedPort,
-    blNumber: blNumber,
+    blNumber: safeBlNumber,
     permitNo: permitNo || '',
     containerOpeningNo: containerOpeningNo || '',
     mark: mark || 'CY/TO CY',
@@ -874,6 +875,8 @@ app.put('/api/jobs/:id', (req, res) => {
     'permitNo', 'containerOpeningNo', 'mark', 'openingDate', 'arrivalDate', 'tillDate',
     'assessmentDate', 'djInvDate', 'finalisedYear', 'exchangeRate', 'transportDoct',
     'remarks', 'operationPort', 'assignedStaff', 'blNumber', 'shippingLine',
+    'vesselName', 'voyageNumber', 'originPort', 'packageQty', 'grossWeightKg', 'cbm',
+    'freeDaysRemaining', 'containerNumber', 'containerType', 'sealNumber',
     'cargoDescription', 'deliveryTerms', 'containers', 'items', 'djCosts'
   ];
 
@@ -2360,6 +2363,86 @@ const DEFAULT_STAFF_USERS = [
   { username: 'djibouti', password: process.env.DJ_PASSWORD || 'dj2026', displayName: 'Djibouti Port Team', role: 'DJIBOUTI' }
 ];
 
+const crypto = require('crypto');
+const JWT_SECRET = process.env.JWT_SECRET || 'nohada_erp_jwt_secret_key_2026';
+
+function base64urlEncode(str) {
+  return Buffer.from(str)
+    .toString('base64')
+    .replace(/=/g, '')
+    .replace(/\+/g, '-')
+    .replace(/\//g, '_');
+}
+
+function base64urlDecode(str) {
+  str = str.replace(/-/g, '+').replace(/_/g, '/');
+  while (str.length % 4) str += '=';
+  return Buffer.from(str, 'base64').toString('utf8');
+}
+
+function signJwt(payload, expiresInSeconds = 86400) {
+  const header = { alg: 'HS256', typ: 'JWT' };
+  const now = Math.floor(Date.now() / 1000);
+  const fullPayload = { ...payload, iat: now, exp: now + expiresInSeconds };
+
+  const encodedHeader = base64urlEncode(JSON.stringify(header));
+  const encodedPayload = base64urlEncode(JSON.stringify(fullPayload));
+
+  const signature = crypto
+    .createHmac('sha256', JWT_SECRET)
+    .update(`${encodedHeader}.${encodedPayload}`)
+    .digest('base64url');
+
+  return `${encodedHeader}.${encodedPayload}.${signature}`;
+}
+
+function verifyJwtToken(token) {
+  if (!token || typeof token !== 'string') return null;
+  const parts = token.split('.');
+  if (parts.length !== 3) return null;
+
+  const [encodedHeader, encodedPayload, signature] = parts;
+  const expectedSignature = crypto
+    .createHmac('sha256', JWT_SECRET)
+    .update(`${encodedHeader}.${encodedPayload}`)
+    .digest('base64url');
+
+  if (signature !== expectedSignature) return null;
+
+  try {
+    const payload = JSON.parse(base64urlDecode(encodedPayload));
+    const now = Math.floor(Date.now() / 1000);
+    if (payload.exp && payload.exp < now) return null;
+    return payload;
+  } catch (e) {
+    return null;
+  }
+}
+
+function jwtMiddleware(req, res, next) {
+  const authHeader = req.headers['authorization'] || req.headers['x-access-token'];
+  let token = '';
+  if (authHeader && authHeader.startsWith('Bearer ')) {
+    token = authHeader.split(' ')[1];
+  } else if (typeof authHeader === 'string') {
+    token = authHeader;
+  }
+
+  if (!token) {
+    req.user = null;
+    return next();
+  }
+
+  const decoded = verifyJwtToken(token);
+  if (!decoded) {
+    req.user = null;
+    return next();
+  }
+
+  req.user = decoded;
+  next();
+}
+
 app.post('/api/auth/login', (req, res) => {
   const { username, password } = req.body || {};
   const db = readDB();
@@ -2373,14 +2456,25 @@ app.post('/api/auth/login', (req, res) => {
     return res.status(401).json({ error: 'Invalid username or password' });
   }
 
+  const tokenPayload = {
+    username: found.username,
+    displayName: found.displayName,
+    role: found.role
+  };
+  const token = signJwt(tokenPayload);
+
   res.json({
     success: true,
-    user: {
-      username: found.username,
-      displayName: found.displayName,
-      role: found.role
-    }
+    token,
+    user: tokenPayload
   });
+});
+
+app.get('/api/auth/me', jwtMiddleware, (req, res) => {
+  if (!req.user) {
+    return res.status(401).json({ error: 'Not authenticated or token expired' });
+  }
+  res.json({ success: true, user: req.user });
 });
 
 app.get('/api/admin/reports', (req, res) => {

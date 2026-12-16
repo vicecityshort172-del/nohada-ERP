@@ -3126,6 +3126,16 @@ async function submitGateLogin() {
     }
 
     currentStaffUser = data.user;
+    if (data.token) {
+      if (remember) {
+        localStorage.setItem('nohada_jwt_token', data.token);
+        sessionStorage.removeItem('nohada_jwt_token');
+      } else {
+        sessionStorage.setItem('nohada_jwt_token', data.token);
+        localStorage.removeItem('nohada_jwt_token');
+      }
+    }
+
     if (remember) {
       localStorage.setItem('nohada_staff_user', JSON.stringify(currentStaffUser));
       sessionStorage.removeItem('nohada_staff_user');
@@ -3151,6 +3161,9 @@ function logoutStaff() {
   currentStaffUser = null;
   localStorage.removeItem('nohada_staff_user');
   sessionStorage.removeItem('nohada_staff_user');
+  localStorage.removeItem('nohada_jwt_token');
+  sessionStorage.removeItem('nohada_jwt_token');
+
   const gate = document.getElementById('loginGateScreen');
   if (gate) {
     document.getElementById('gateUsernameInput').value = '';
