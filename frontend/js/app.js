@@ -3230,62 +3230,54 @@ function renderRolesTable() {
   if (customEl) customEl.textContent = systemRolesData.filter(r => !r.isSystem).length;
   if (userEl) userEl.textContent = systemUsersData.length;
 
-  const userRoleSel = document.getElementById('userFormRoleSelect');
-  if (userRoleSel) {
-    userRoleSel.innerHTML = systemRolesData.map(r => `
-      <option value="${r.code}">${r.code} — ${r.name} ${r.isSystem ? '(Built-in)' : '(Custom)'}</option>
-    `).join('');
-  }
-
-  if (systemRolesData.length === 0) {
-    tbody.innerHTML = `<tr><td colspan="5" class="text-center py-6 text-slate-400">No roles configured.</td></tr>`;
+  if (systemUsersData.length === 0) {
+    tbody.innerHTML = `<tr><td colspan="5" class="text-center py-6 text-slate-400">No staff user accounts registered yet.</td></tr>`;
     return;
   }
 
-  tbody.innerHTML = systemRolesData.map(r => {
-    const assignedUsers = systemUsersData.filter(u => (u.role || '').toUpperCase() === r.code.toUpperCase());
-    const userBadges = assignedUsers.length > 0
-      ? assignedUsers.map(u => `<span class="px-2 py-0.5 rounded bg-slate-100 font-bold text-[10px] text-slate-700">${escapeHtml(u.displayName || u.username)}</span>`).join(' ')
-      : '<span class="text-slate-400 italic">None</span>';
+  const rolePillStyles = {
+    ADMIN: 'bg-emerald-100 text-emerald-800 border-emerald-200',
+    RECEPTION: 'bg-sky-100 text-sky-800 border-sky-200',
+    OPERATIONS: 'bg-indigo-100 text-indigo-800 border-indigo-200',
+    HR: 'bg-amber-100 text-amber-800 border-amber-200',
+    FINANCE: 'bg-teal-100 text-teal-800 border-teal-200',
+    TRANSPORT: 'bg-rose-100 text-rose-800 border-rose-200',
+    DJIBOUTI: 'bg-sky-100 text-sky-800 border-sky-200'
+  };
 
-    let permBadges = '';
-    if (r.permissions === null) {
-      permBadges = `<span class="px-2.5 py-0.5 rounded-md bg-emerald-100 text-emerald-800 font-black text-[10px] uppercase">⚡ Full System Access (All Modules)</span>`;
-    } else if (Array.isArray(r.permissions) && r.permissions.length > 0) {
-      permBadges = r.permissions.map(p => {
-        const name = p.replace('nav-', '').replace('rec-', 'reception-').toUpperCase();
-        return `<span class="px-2 py-0.5 rounded bg-sky-50 text-sky-700 border border-sky-200 font-bold text-[10px]">${name}</span>`;
-      }).join(' ');
-    } else {
-      permBadges = `<span class="text-slate-400 italic">No modules allowed</span>`;
-    }
+  const roleDescMap = {
+    ADMIN: 'Full Access (Director / Admin)',
+    RECEPTION: 'Reception Desk & 10 Docs Only',
+    OPERATIONS: 'Blue Job Files & Clearing Only',
+    HR: 'Workforce, Employees & Payroll Only',
+    FINANCE: 'Petty Cash, CPO & Invoices Only',
+    TRANSPORT: 'Inland Fleet & Truck Dispatches Only',
+    DJIBOUTI: 'Djibouti Port & Inland Fleet Only'
+  };
+
+  tbody.innerHTML = systemUsersData.map(u => {
+    const roleCode = (u.role || 'ADMIN').toUpperCase();
+    const style = rolePillStyles[roleCode] || 'bg-slate-100 text-slate-800 border-slate-200';
+    const pagesDesc = roleDescMap[roleCode] || 'Custom Permission Access';
 
     return `
       <tr class="hover:bg-slate-50 transition border-b border-slate-100">
-        <td class="py-3 px-3">
-          <div class="font-bold text-slate-900 text-xs">${escapeHtml(r.name)}</div>
-          <div class="font-mono font-bold text-[#0284c7] text-[11px]">${r.code}</div>
+        <td class="py-3 px-3 font-bold text-slate-900 text-xs">
+          ${escapeHtml(u.displayName || u.username)}
+        </td>
+        <td class="py-3 px-3 font-mono font-bold text-sky-700 text-xs">
+          ${escapeHtml(u.username)}
         </td>
         <td class="py-3 px-3">
-          <span class="px-2 py-0.5 rounded font-bold text-[10px] ${r.isSystem ? 'bg-amber-100 text-amber-800 border border-amber-200' : 'bg-indigo-100 text-indigo-800 border border-indigo-200'}">
-            ${r.isSystem ? 'System Built-In' : 'Custom Admin'}
+          <span class="px-2.5 py-0.5 rounded-md font-bold text-[10px] border ${style}">
+            ${roleCode}
           </span>
         </td>
-        <td class="py-3 px-3 max-w-md">
-          <div class="flex flex-wrap gap-1">${permBadges}</div>
-        </td>
-        <td class="py-3 px-3 text-center">
-          <div class="flex flex-wrap justify-center gap-1">${userBadges}</div>
+        <td class="py-3 px-3 text-center text-xs font-medium text-slate-600">
+          ${pagesDesc}
         </td>
         <td class="py-3 px-3 text-right">
-          ${r.isSystem ? `
-            <span class="text-[10px] font-bold text-slate-400 uppercase">Protected</span>
-          ` : `
-            <div class="flex items-center justify-end gap-1.5">
-              <button onclick="editCustomRole('${r.code}')" class="px-2.5 py-1 rounded bg-sky-50 hover:bg-sky-100 text-sky-700 font-bold text-[11px] border border-sky-200 cursor-pointer">Edit</button>
-              <button onclick="deleteCustomRole('${r.code}')" class="px-2 py-1 rounded bg-rose-50 hover:bg-rose-100 text-rose-700 font-bold text-[11px] border border-rose-200 cursor-pointer">Delete</button>
-            </div>
-          `}
+          <span class="px-2 py-0.5 rounded bg-emerald-50 text-emerald-700 font-bold text-[10px] border border-emerald-200">Active Account</span>
         </td>
       </tr>
     `;

@@ -525,6 +525,10 @@
           <i data-lucide="bar-chart-3"></i>
           <span>Reports, Export &amp; Import</span>
         </a>
+        <a href="#roles" onclick="switchView('roles')" id="nav-roles" class="sidebar-nav-item">
+          <i data-lucide="users-round"></i>
+          <span>Staff Accounts &amp; Roles</span>
+        </a>
       </nav>
     </div>
 
@@ -2281,6 +2285,121 @@
                 </tr>
               </thead>
               <tbody id="djSheetTableBody">
+                <!-- Injected via JS -->
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+      <!-- ===================================================================== -->
+      <!-- VIEW: STAFF ACCOUNTS & DEPARTMENT ROLES (#view-roles) -->
+      <!-- ===================================================================== -->
+      <div id="view-roles" class="space-y-6 hidden">
+        <!-- Header -->
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div>
+            <h1 class="text-2xl font-bold text-slate-900 tracking-tight">Staff Accounts &amp; Department Roles</h1>
+            <p class="text-xs text-slate-500 mt-1">Manage staff user logins and assign access permissions for the 6 department roles.</p>
+          </div>
+          <div class="flex items-center gap-2">
+            <button onclick="openCreateUserModal()" class="bg-[#0284c7] hover:bg-[#0369a1] text-white px-4 py-2 rounded-lg text-xs font-semibold flex items-center gap-1.5 shadow-sm transition cursor-pointer">
+              <i data-lucide="user-plus" class="w-4 h-4"></i>
+              <span>+ Add New Staff User</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- 6 Department Role Cards Summary Grid -->
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+          <!-- ADMIN -->
+          <div class="bg-white border border-slate-200 rounded-xl p-4 shadow-2xs space-y-2">
+            <div class="flex items-center justify-between">
+              <span class="font-bold text-slate-900 text-xs flex items-center gap-1.5">
+                <i data-lucide="shield" class="w-4 h-4 text-emerald-600"></i> ADMIN
+              </span>
+              <span class="px-2 py-0.5 rounded bg-emerald-100 text-emerald-800 font-extrabold text-[10px] uppercase">Full Access</span>
+            </div>
+            <p class="text-[11px] text-slate-500">Director &amp; System Administrator (Access to all modules &amp; reports)</p>
+          </div>
+
+          <!-- RECEPTION -->
+          <div class="bg-white border border-slate-200 rounded-xl p-4 shadow-2xs space-y-2">
+            <div class="flex items-center justify-between">
+              <span class="font-bold text-slate-900 text-xs flex items-center gap-1.5">
+                <i data-lucide="inbox" class="w-4 h-4 text-sky-600"></i> RECEPTION
+              </span>
+              <span class="px-2 py-0.5 rounded bg-sky-100 text-sky-800 font-bold text-[10px] uppercase">Reception Only</span>
+            </div>
+            <p class="text-[11px] text-slate-500">Client Order Booking, Entry Files Registry &amp; 10 Docs Verification</p>
+          </div>
+
+          <!-- OPERATIONS -->
+          <div class="bg-white border border-slate-200 rounded-xl p-4 shadow-2xs space-y-2">
+            <div class="flex items-center justify-between">
+              <span class="font-bold text-slate-900 text-xs flex items-center gap-1.5">
+                <i data-lucide="folder-kanban" class="w-4 h-4 text-indigo-600"></i> OPERATIONS
+              </span>
+              <span class="px-2 py-0.5 rounded bg-indigo-100 text-indigo-800 font-bold text-[10px] uppercase">Clearing Only</span>
+            </div>
+            <p class="text-[11px] text-slate-500">Blue Job Files Registry, Job Cockpit, Djibouti Cost Sheet &amp; Tax Estimator</p>
+          </div>
+
+          <!-- HR -->
+          <div class="bg-white border border-slate-200 rounded-xl p-4 shadow-2xs space-y-2">
+            <div class="flex items-center justify-between">
+              <span class="font-bold text-slate-900 text-xs flex items-center gap-1.5">
+                <i data-lucide="users" class="w-4 h-4 text-amber-600"></i> HR
+              </span>
+              <span class="px-2 py-0.5 rounded bg-amber-100 text-amber-800 font-bold text-[10px] uppercase">Workforce Only</span>
+            </div>
+            <p class="text-[11px] text-slate-500">Employee Directory, Attendance, Leave, Contracts &amp; Payroll Batch</p>
+          </div>
+
+          <!-- FINANCE -->
+          <div class="bg-white border border-slate-200 rounded-xl p-4 shadow-2xs space-y-2">
+            <div class="flex items-center justify-between">
+              <span class="font-bold text-slate-900 text-xs flex items-center gap-1.5">
+                <i data-lucide="wallet" class="w-4 h-4 text-teal-600"></i> FINANCE
+              </span>
+              <span class="px-2 py-0.5 rounded bg-teal-100 text-teal-800 font-bold text-[10px] uppercase">Treasury Only</span>
+            </div>
+            <p class="text-[11px] text-slate-500">Petty Cash (GEBI/WOCHI), CPO Guarantees, Client Invoices &amp; Ledgers</p>
+          </div>
+
+          <!-- TRANSPORT -->
+          <div class="bg-white border border-slate-200 rounded-xl p-4 shadow-2xs space-y-2">
+            <div class="flex items-center justify-between">
+              <span class="font-bold text-slate-900 text-xs flex items-center gap-1.5">
+                <i data-lucide="truck" class="w-4 h-4 text-rose-600"></i> TRANSPORT
+              </span>
+              <span class="px-2 py-0.5 rounded bg-rose-100 text-rose-800 font-bold text-[10px] uppercase">Fleet Only</span>
+            </div>
+            <p class="text-[11px] text-slate-500">Inland Truck Dispatches, Fleet Waybills &amp; Drivers Log</p>
+          </div>
+        </div>
+
+        <!-- Registered Staff Users Table -->
+        <div class="bg-white border border-slate-200 rounded-xl shadow-xs overflow-hidden p-4 space-y-3">
+          <div class="flex items-center justify-between">
+            <h3 class="font-bold text-slate-900 text-xs uppercase tracking-wider flex items-center gap-1.5">
+              <i data-lucide="users" class="w-4 h-4 text-[#0284c7]"></i>
+              <span>Registered Staff Accounts</span>
+            </h3>
+            <span class="text-xs text-slate-500 font-medium">Click "+ Add New Staff User" to register a team member</span>
+          </div>
+
+          <div class="overflow-x-auto">
+            <table class="custom-table w-full text-left border-collapse text-xs">
+              <thead>
+                <tr class="bg-slate-50 text-slate-600 text-[11px] font-bold uppercase border-b border-slate-200">
+                  <th class="py-2.5 px-3">Staff Display Name</th>
+                  <th class="py-2.5 px-3">Username</th>
+                  <th class="py-2.5 px-3">Assigned Department Role</th>
+                  <th class="py-2.5 px-3 text-center">Accessible Pages</th>
+                  <th class="py-2.5 px-3 text-right">Actions</th>
+                </tr>
+              </thead>
+              <tbody id="rolesTableBody" class="divide-y divide-slate-100">
                 <!-- Injected via JS -->
               </tbody>
             </table>
@@ -4819,6 +4938,65 @@
 
       <div id="printableIdBadgeContainer" class="space-y-4">
       </div>
+    </div>
+  </div>
+
+  <!-- ========================================================================= -->
+  <!-- MODAL: ADD / REGISTER NEW STAFF USER & ASSIGN DEPARTMENT ROLE -->
+  <!-- ========================================================================= -->
+  <div id="modalCreateUser" class="modal-overlay hidden">
+    <div class="bg-white rounded-2xl shadow-2xl max-w-md w-full p-6 space-y-4 max-h-[92vh] overflow-y-auto">
+      <div class="flex items-center justify-between border-b border-slate-100 pb-3">
+        <div class="flex items-center gap-2.5">
+          <div class="w-9 h-9 rounded-xl bg-sky-50 text-[#0284c7] flex items-center justify-center font-bold">
+            <i data-lucide="user-plus" class="w-5 h-5"></i>
+          </div>
+          <div>
+            <h3 class="text-base font-bold text-slate-900">Add Staff Account &amp; Assign Role</h3>
+            <p class="text-[11px] text-slate-500">Create login credentials and select department role</p>
+          </div>
+        </div>
+        <button onclick="closeModal('modalCreateUser')" class="text-slate-400 hover:text-slate-600 cursor-pointer">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+
+      <form onsubmit="event.preventDefault(); saveStaffUser();" class="space-y-3.5 text-xs">
+        <div>
+          <label class="font-bold text-slate-700 block mb-1">Full Display Name *</label>
+          <input type="text" id="userFormDisplayName" required placeholder="e.g. Kassahun (Transport Manager)" class="w-full border border-slate-300 rounded-lg px-3 py-2 font-bold text-slate-900 focus:border-[#0284c7]">
+        </div>
+
+        <div>
+          <label class="font-bold text-slate-700 block mb-1">Login Username *</label>
+          <input type="text" id="userFormUsername" required placeholder="e.g. kassahun" class="w-full border border-slate-300 rounded-lg px-3 py-2 font-mono font-bold text-slate-900 focus:border-[#0284c7]">
+        </div>
+
+        <div>
+          <label class="font-bold text-slate-700 block mb-1">Login Password *</label>
+          <input type="password" id="userFormPassword" required placeholder="Enter staff password..." class="w-full border border-slate-300 rounded-lg px-3 py-2 font-bold text-slate-900 focus:border-[#0284c7]">
+        </div>
+
+        <div>
+          <label class="font-bold text-slate-700 block mb-1">Assigned Department Role *</label>
+          <select id="userFormRoleSelect" class="w-full border border-slate-300 rounded-lg px-3 py-2 font-bold text-slate-900 bg-white focus:border-[#0284c7]">
+            <option value="ADMIN">ADMIN — Full Access (Director / Admin)</option>
+            <option value="RECEPTION">RECEPTION — Reception Desk &amp; 10 Docs Only</option>
+            <option value="OPERATIONS">OPERATIONS — Blue Job Files &amp; Clearing Only</option>
+            <option value="HR">HR — Workforce, Employees &amp; Payroll Only</option>
+            <option value="FINANCE">FINANCE — Petty Cash, CPO &amp; Invoices Only</option>
+            <option value="TRANSPORT">INLAND TRANSPORT — Fleet &amp; Truck Dispatches Only</option>
+          </select>
+        </div>
+
+        <div class="flex items-center justify-end gap-2 pt-2 border-t border-slate-100">
+          <button type="button" onclick="closeModal('modalCreateUser')" class="px-4 py-2 text-xs font-bold text-slate-600 hover:bg-slate-100 rounded-lg cursor-pointer">Cancel</button>
+          <button type="submit" class="px-5 py-2 text-xs font-bold bg-[#0284c7] hover:bg-[#0369a1] text-white rounded-lg shadow-xs cursor-pointer flex items-center gap-1.5">
+            <i data-lucide="user-check" class="w-4 h-4"></i>
+            <span>Create Staff Account</span>
+          </button>
+        </div>
+      </form>
     </div>
   </div>
 
