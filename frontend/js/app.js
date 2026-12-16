@@ -2042,6 +2042,9 @@ function switchView(viewName) {
   } else if (viewName === 'finance-overview') {
     breadcrumb.textContent = 'Finance & Treasury Overview';
     loadFinanceOverview();
+  } else if (viewName === 'finance-desk') {
+    breadcrumb.textContent = 'File Ref No. Finance Desk';
+    loadFinDeskJobs();
   } else if (viewName === 'pettycash') {
     breadcrumb.textContent = 'Module 2: Office Petty Cash (GEBI / WOCHI)';
     loadPettyCash();
@@ -3401,7 +3404,7 @@ function applyStaffSessionUI() {
     RECEPTION: ['nav-dashboard', 'nav-chat', 'nav-rec-overview', 'nav-rec-new', 'nav-rec-files'],
     OPERATIONS: ['nav-dashboard', 'nav-chat', 'nav-jobs', 'nav-newjob', 'nav-shipment', 'nav-cockpit', 'nav-dj', 'nav-tax'],
     HR: ['nav-dashboard', 'nav-chat', 'nav-hr-overview', 'nav-hr-employees', 'nav-hr-contracts', 'nav-hr-grades', 'nav-hr-allowances', 'nav-hr-departments', 'nav-hr-attendance', 'nav-hr-overtime', 'nav-hr-absences', 'nav-hr-leave', 'nav-hr-payroll-batch'],
-    FINANCE: ['nav-dashboard', 'nav-chat', 'nav-finance-overview', 'nav-hr-payroll-batch', 'nav-[#nav-chat]', 'nav-pettycash', 'nav-cpo', 'nav-clients', 'nav-invoices'],
+    FINANCE: ['nav-dashboard', 'nav-chat', 'nav-finance-overview', 'nav-finance-desk', 'nav-hr-payroll-batch', 'nav-pettycash', 'nav-cpo', 'nav-clients', 'nav-invoices'],
     TRANSPORT: ['nav-dashboard', 'nav-chat', 'nav-transport', 'nav-newtransport'],
     DJIBOUTI: ['nav-dashboard', 'nav-chat', 'nav-dj', 'nav-shipment', 'nav-transport', 'nav-newtransport']
   };
