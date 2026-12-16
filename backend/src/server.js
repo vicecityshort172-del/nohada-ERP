@@ -2463,9 +2463,11 @@ app.post('/api/finance/expenses', (req, res) => {
 
 const DEFAULT_STAFF_USERS = [
   { username: 'admin', password: process.env.ADMIN_PASSWORD || 'nohada2026', displayName: 'Imran (Director / Admin)', role: 'ADMIN' },
+  { username: 'reception', password: process.env.REC_PASSWORD || 'rec2026', displayName: 'Reception Desk Team', role: 'RECEPTION' },
   { username: 'operations', password: process.env.OPS_PASSWORD || 'ops2026', displayName: 'Sofia (Operations & Clearing)', role: 'OPERATIONS' },
+  { username: 'hr', password: process.env.HR_PASSWORD || 'hr2026', displayName: 'HR & Workforce Manager', role: 'HR' },
   { username: 'finance', password: process.env.FIN_PASSWORD || 'fin2026', displayName: 'Semira / Hayat (Finance)', role: 'FINANCE' },
-  { username: 'djibouti', password: process.env.DJ_PASSWORD || 'dj2026', displayName: 'Djibouti Port Team', role: 'DJIBOUTI' }
+  { username: 'transport', password: process.env.TRANS_PASSWORD || 'trans2026', displayName: 'Inland Transport Fleet Team', role: 'TRANSPORT' }
 ];
 
 const crypto = require('crypto');
@@ -2594,22 +2596,34 @@ const DEFAULT_SYSTEM_ROLES = [
     permissions: null // null means full access to all modules
   },
   {
+    code: 'RECEPTION',
+    name: 'Reception Desk Team',
+    isSystem: true,
+    permissions: ['nav-dashboard', 'nav-rec-overview', 'nav-rec-new', 'nav-rec-files']
+  },
+  {
     code: 'OPERATIONS',
     name: 'Operations & Clearing Specialist',
     isSystem: true,
-    permissions: ['nav-dashboard', 'nav-rec-overview', 'nav-rec-new', 'nav-rec-files', 'nav-jobs', 'nav-newjob', 'nav-dj', 'nav-tax', 'nav-cockpit', 'nav-transport', 'nav-newtransport']
+    permissions: ['nav-dashboard', 'nav-jobs', 'nav-newjob', 'nav-cockpit', 'nav-dj', 'nav-tax']
+  },
+  {
+    code: 'HR',
+    name: 'HR & Workforce Manager',
+    isSystem: true,
+    permissions: ['nav-dashboard', 'nav-hr-overview', 'nav-hr-employees', 'nav-hr-contracts', 'nav-hr-grades', 'nav-hr-allowances', 'nav-hr-departments', 'nav-hr-attendance', 'nav-hr-overtime', 'nav-hr-absences', 'nav-hr-leave', 'nav-hr-payroll-batch']
   },
   {
     code: 'FINANCE',
     name: 'Finance & Treasury Officer',
     isSystem: true,
-    permissions: ['nav-dashboard', 'nav-rec-overview', 'nav-rec-new', 'nav-rec-files', 'nav-jobs', 'nav-cockpit', 'nav-finance-overview', 'nav-pettycash', 'nav-cpo', 'nav-clients', 'nav-invoices', 'nav-hr-overview', 'nav-hr-employees', 'nav-hr-contracts', 'nav-hr-grades', 'nav-hr-allowances', 'nav-hr-departments', 'nav-hr-attendance', 'nav-hr-overtime', 'nav-hr-absences', 'nav-hr-leave', 'nav-hr-payroll-batch', 'nav-hr-payroll-individual', 'nav-hr-advances', 'nav-reports']
+    permissions: ['nav-dashboard', 'nav-finance-overview', 'nav-hr-payroll-batch', 'nav-pettycash', 'nav-cpo', 'nav-clients', 'nav-invoices']
   },
   {
-    code: 'DJIBOUTI',
-    name: 'Djibouti Port Operations Team',
+    code: 'TRANSPORT',
+    name: 'Inland Transport & Fleet Team',
     isSystem: true,
-    permissions: ['nav-dashboard', 'nav-rec-overview', 'nav-rec-new', 'nav-rec-files', 'nav-dj', 'nav-transport', 'nav-newtransport']
+    permissions: ['nav-dashboard', 'nav-transport', 'nav-newtransport']
   }
 ];
 

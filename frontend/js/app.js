@@ -3176,25 +3176,19 @@ function applyStaffSessionUI() {
   if (roleEl) roleEl.textContent = `${currentStaffUser.role || 'ADMIN'} · Switch User`;
 
   const roleCode = (currentStaffUser.role || 'ADMIN').toUpperCase();
-  let allowed = null;
 
+  // 5 Strict Department Roles (RECEPTION, OPERATIONS, HR, FINANCE, TRANSPORT) + ADMIN
   const roleAllowedNavs = {
-    ADMIN: null, // all
-    OPERATIONS: ['nav-dashboard', 'nav-rec-overview', 'nav-rec-new', 'nav-rec-files', 'nav-jobs', 'nav-newjob', 'nav-dj', 'nav-tax', 'nav-cockpit', 'nav-transport', 'nav-newtransport'],
-    FINANCE: ['nav-dashboard', 'nav-rec-overview', 'nav-rec-new', 'nav-rec-files', 'nav-jobs', 'nav-cockpit', 'nav-finance-overview', 'nav-pettycash', 'nav-cpo', 'nav-clients', 'nav-invoices', 'nav-hr-overview', 'nav-hr-employees', 'nav-hr-contracts', 'nav-hr-grades', 'nav-hr-allowances', 'nav-hr-departments', 'nav-hr-attendance', 'nav-hr-overtime', 'nav-hr-absences', 'nav-hr-leave', 'nav-hr-payroll-batch', 'nav-hr-payroll-individual', 'nav-hr-advances', 'nav-reports'],
-    DJIBOUTI: ['nav-dashboard', 'nav-rec-overview', 'nav-rec-new', 'nav-rec-files', 'nav-dj', 'nav-transport', 'nav-newtransport']
+    ADMIN: null, // Full access
+    RECEPTION: ['nav-dashboard', 'nav-rec-overview', 'nav-rec-new', 'nav-rec-files'],
+    OPERATIONS: ['nav-dashboard', 'nav-jobs', 'nav-newjob', 'nav-cockpit', 'nav-dj', 'nav-tax'],
+    HR: ['nav-dashboard', 'nav-hr-overview', 'nav-hr-employees', 'nav-hr-contracts', 'nav-hr-grades', 'nav-hr-allowances', 'nav-hr-departments', 'nav-hr-attendance', 'nav-hr-overtime', 'nav-hr-absences', 'nav-hr-leave', 'nav-hr-payroll-batch'],
+    FINANCE: ['nav-dashboard', 'nav-finance-overview', 'nav-hr-payroll-batch', 'nav-pettycash', 'nav-cpo', 'nav-clients', 'nav-invoices'],
+    TRANSPORT: ['nav-dashboard', 'nav-transport', 'nav-newtransport'],
+    DJIBOUTI: ['nav-dashboard', 'nav-dj', 'nav-transport', 'nav-newtransport']
   };
 
-  if (roleCode === 'ADMIN') {
-    allowed = null;
-  } else if (roleAllowedNavs[roleCode] !== undefined) {
-    allowed = roleAllowedNavs[roleCode];
-  } else {
-    const customRole = (systemRolesList || []).find(r => r.code === roleCode);
-    if (customRole && Array.isArray(customRole.permissions)) {
-      allowed = ['nav-dashboard', ...customRole.permissions];
-    }
-  }
+  const allowed = roleAllowedNavs[roleCode] !== undefined ? roleAllowedNavs[roleCode] : null;
 
   document.querySelectorAll('.sidebar-nav-item').forEach(el => {
     if (!allowed) {

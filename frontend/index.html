@@ -525,10 +525,6 @@
           <i data-lucide="bar-chart-3"></i>
           <span>Reports, Export &amp; Import</span>
         </a>
-        <a href="#roles" onclick="switchView('roles')" id="nav-roles" class="sidebar-nav-item">
-          <i data-lucide="shield-cog"></i>
-          <span>Roles &amp; Permissions</span>
-        </a>
       </nav>
     </div>
 
@@ -566,16 +562,16 @@
         </div>
       </div>
 
-      <!-- User Profile & Role Switcher -->
-      <button onclick="openLoginModal()" class="flex items-center gap-2.5 hover:bg-slate-50 px-2.5 py-1 rounded-xl border border-transparent hover:border-slate-200 transition cursor-pointer" title="Switch Staff Account / Login">
+      <!-- User Profile Badge (Role-Based Display) -->
+      <div class="flex items-center gap-2.5 px-2.5 py-1 rounded-xl border border-slate-200/80 bg-slate-50/70">
         <div id="userAvatarInitial" class="w-8 h-8 rounded-full bg-[#0284c7] text-white font-bold text-xs flex items-center justify-center flex-shrink-0">
           I
         </div>
         <div class="flex flex-col text-left leading-tight hidden sm:flex">
           <span id="userDisplayName" class="text-xs font-bold text-slate-800">Imran (Director / Admin)</span>
-          <span id="userRoleLabel" class="text-[10px] font-bold text-slate-400 uppercase tracking-wider">ADMIN · Switch User</span>
+          <span id="userRoleLabel" class="text-[10px] font-bold text-slate-400 uppercase tracking-wider">ADMIN</span>
         </div>
-      </button>
+      </div>
     </header>
 
     <!-- CONTENT WRAPPER -->
@@ -2292,98 +2288,6 @@
         </div>
       </div>
 
-      <!-- ===================================================================== -->
-      <!-- VIEW: CUSTOM ROLES & PERMISSIONS MANAGEMENT (#view-roles) -->
-      <!-- ===================================================================== -->
-      <div id="view-roles" class="space-y-6 hidden">
-        <!-- Header -->
-        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-          <div>
-            <h1 class="text-2xl font-bold text-slate-900 tracking-tight">Custom Roles &amp; Permissions Management</h1>
-            <p class="text-xs text-slate-500 mt-1">Configure role-based access control (RBAC), set module permissions, and manage staff user accounts.</p>
-          </div>
-          <div class="flex items-center gap-2">
-            <button onclick="openCreateUserModal()" class="bg-slate-800 hover:bg-slate-900 text-white px-3.5 py-2 rounded-lg text-xs font-semibold flex items-center gap-1.5 shadow-sm transition cursor-pointer">
-              <i data-lucide="user-plus" class="w-3.5 h-3.5"></i>
-              <span>+ New Staff User</span>
-            </button>
-            <button onclick="openCreateRoleModal()" class="bg-[#0284c7] hover:bg-[#0369a1] text-white px-4 py-2 rounded-lg text-xs font-semibold flex items-center gap-1.5 shadow-sm transition cursor-pointer">
-              <i data-lucide="shield-plus" class="w-3.5 h-3.5"></i>
-              <span>+ Create New Role</span>
-            </button>
-          </div>
-        </div>
-
-        <!-- 4 Stat Summary Cards -->
-        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-          <div class="bg-white border border-slate-200 rounded-xl p-4 shadow-2xs flex items-center justify-between">
-            <div>
-              <span class="text-xs font-medium text-slate-500 block">Total Active Roles</span>
-              <span id="roleStatTotalCount" class="text-2xl font-bold text-slate-900 mt-0.5 block">4</span>
-            </div>
-            <div class="w-9 h-9 rounded-lg bg-sky-50 text-[#0284c7] flex items-center justify-center font-bold">
-              <i data-lucide="shield" class="w-4 h-4"></i>
-            </div>
-          </div>
-          <div class="bg-white border border-slate-200 rounded-xl p-4 shadow-2xs flex items-center justify-between">
-            <div>
-              <span class="text-xs font-medium text-slate-500 block">Custom Admin Roles</span>
-              <span id="roleStatCustomCount" class="text-2xl font-bold text-slate-900 mt-0.5 block">0</span>
-            </div>
-            <div class="w-9 h-9 rounded-lg bg-amber-50 text-amber-600 flex items-center justify-center font-bold">
-              <i data-lucide="user-cog" class="w-4 h-4"></i>
-            </div>
-          </div>
-          <div class="bg-white border border-slate-200 rounded-xl p-4 shadow-2xs flex items-center justify-between">
-            <div>
-              <span class="text-xs font-medium text-slate-500 block">Active Staff Accounts</span>
-              <span id="roleStatUserCount" class="text-2xl font-bold text-slate-900 mt-0.5 block">4</span>
-            </div>
-            <div class="w-9 h-9 rounded-lg bg-emerald-50 text-emerald-600 flex items-center justify-center font-bold">
-              <i data-lucide="users" class="w-4 h-4"></i>
-            </div>
-          </div>
-          <div class="bg-white border border-slate-200 rounded-xl p-4 shadow-2xs flex items-center justify-between">
-            <div>
-              <span class="text-xs font-medium text-slate-500 block">RBAC Engine Status</span>
-              <span class="text-xs font-extrabold text-emerald-600 mt-1 block flex items-center gap-1">
-                <i data-lucide="check-circle" class="w-3.5 h-3.5"></i> JWT Active
-              </span>
-            </div>
-            <div class="w-9 h-9 rounded-lg bg-indigo-50 text-indigo-600 flex items-center justify-center font-bold">
-              <i data-lucide="lock" class="w-4 h-4"></i>
-            </div>
-          </div>
-        </div>
-
-        <!-- System Roles & Permissions Table -->
-        <div class="bg-white border border-slate-200 rounded-xl shadow-xs overflow-hidden p-4 space-y-3">
-          <div class="flex items-center justify-between">
-            <h3 class="font-bold text-slate-900 text-xs uppercase tracking-wider flex items-center gap-1.5">
-              <i data-lucide="shield-check" class="w-4 h-4 text-[#0284c7]"></i>
-              <span>Role Permissions Matrix</span>
-            </h3>
-            <span class="text-xs text-slate-500 font-medium">Click "Edit Role" to customize module permissions</span>
-          </div>
-
-          <div class="overflow-x-auto">
-            <table class="custom-table w-full text-left border-collapse text-xs">
-              <thead>
-                <tr class="bg-slate-50 text-slate-600 text-[11px] font-bold uppercase border-b border-slate-200">
-                  <th class="py-2.5 px-3">Role Code &amp; Name</th>
-                  <th class="py-2.5 px-3">Type</th>
-                  <th class="py-2.5 px-3">Allowed System Modules</th>
-                  <th class="py-2.5 px-3 text-center">Assigned Staff</th>
-                  <th class="py-2.5 px-3 text-right">Actions</th>
-                </tr>
-              </thead>
-              <tbody id="rolesTableBody" class="divide-y divide-slate-100">
-                <!-- Injected via JS -->
-              </tbody>
-            </table>
-          </div>
-        </div>
-      </div>
       <!-- MODULE 2 VIEW: OFFICE PETTY CASH (GEBI / WOCHI - TELEBIRR & CASH BOX) -->
       <!-- ===================================================================== -->
       <div id="view-pettycash" class="space-y-6 hidden">
@@ -4915,159 +4819,6 @@
 
       <div id="printableIdBadgeContainer" class="space-y-4">
       </div>
-    </div>
-  </div>
-
-  <!-- ========================================================================= -->
-  <!-- MODAL: CREATE / EDIT CUSTOM ROLE & PERMISSIONS -->
-  <!-- ========================================================================= -->
-  <div id="modalCreateRole" class="modal-overlay hidden">
-    <div class="bg-white rounded-2xl shadow-2xl max-w-2xl w-full p-6 space-y-4 max-h-[92vh] overflow-y-auto">
-      <div class="flex items-center justify-between border-b border-slate-100 pb-3">
-        <div class="flex items-center gap-2.5">
-          <div class="w-9 h-9 rounded-xl bg-sky-50 text-[#0284c7] flex items-center justify-center font-bold">
-            <i data-lucide="shield-plus" class="w-5 h-5"></i>
-          </div>
-          <div>
-            <h3 id="roleModalTitle" class="text-base font-bold text-slate-900">Create Custom Role &amp; Permissions</h3>
-            <p class="text-[11px] text-slate-500">Configure role name and select allowed system modules for staff users</p>
-          </div>
-        </div>
-        <button onclick="closeModal('modalCreateRole')" class="text-slate-400 hover:text-slate-600 cursor-pointer">
-          <i data-lucide="x" class="w-5 h-5"></i>
-        </button>
-      </div>
-
-      <form onsubmit="event.preventDefault(); saveCustomRole();" class="space-y-4 text-xs">
-        <input type="hidden" id="roleEditingCode" value="">
-
-        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-          <div>
-            <label class="font-bold text-slate-700 block mb-1">Role Display Name *</label>
-            <input type="text" id="roleFormName" required placeholder="e.g. Senior Customs Officer" class="w-full border border-slate-300 rounded-lg px-3 py-2 font-bold text-slate-900 focus:border-[#0284c7]">
-          </div>
-          <div>
-            <label class="font-bold text-slate-700 block mb-1">Role Unique Code *</label>
-            <input type="text" id="roleFormCode" required placeholder="e.g. CUSTOMS_OFFICER" class="w-full border border-slate-300 rounded-lg px-3 py-2 font-mono font-bold text-slate-900 focus:border-[#0284c7]">
-          </div>
-        </div>
-
-        <div class="border border-slate-200 rounded-xl p-4 bg-slate-50/50 space-y-3">
-          <span class="font-bold text-slate-900 text-xs uppercase tracking-wider block border-b border-slate-200 pb-2">Allowed Module Permissions (Checkboxes)</span>
-
-          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-xs" id="rolePermissionsGrid">
-            <label class="flex items-center gap-2.5 p-2 bg-white rounded-lg border border-slate-200 cursor-pointer hover:border-sky-400">
-              <input type="checkbox" value="nav-rec-overview" class="role-perm-cb w-4 h-4 rounded text-[#0284c7]">
-              <span class="font-bold text-slate-800">📥 Reception &amp; 10 Docs</span>
-            </label>
-            <label class="flex items-center gap-2.5 p-2 bg-white rounded-lg border border-slate-200 cursor-pointer hover:border-sky-400">
-              <input type="checkbox" value="nav-jobs" class="role-perm-cb w-4 h-4 rounded text-[#0284c7]">
-              <span class="font-bold text-slate-800">📁 Blue Job Files &amp; Cockpit</span>
-            </label>
-            <label class="flex items-center gap-2.5 p-2 bg-white rounded-lg border border-slate-200 cursor-pointer hover:border-sky-400">
-              <input type="checkbox" value="nav-dj" class="role-perm-cb w-4 h-4 rounded text-[#0284c7]">
-              <span class="font-bold text-slate-800">🚢 Djibouti Port Cost Sheet</span>
-            </label>
-            <label class="flex items-center gap-2.5 p-2 bg-white rounded-lg border border-slate-200 cursor-pointer hover:border-sky-400">
-              <input type="checkbox" value="nav-transport" class="role-perm-cb w-4 h-4 rounded text-[#0284c7]">
-              <span class="font-bold text-slate-800">🚚 Inland Freight &amp; Trucking</span>
-            </label>
-            <label class="flex items-center gap-2.5 p-2 bg-white rounded-lg border border-slate-200 cursor-pointer hover:border-sky-400">
-              <input type="checkbox" value="nav-pettycash" class="role-perm-cb w-4 h-4 rounded text-[#0284c7]">
-              <span class="font-bold text-slate-800">💵 Office Petty Cash (GEBI/WOCHI)</span>
-            </label>
-            <label class="flex items-center gap-2.5 p-2 bg-white rounded-lg border border-slate-200 cursor-pointer hover:border-sky-400">
-              <input type="checkbox" value="nav-cpo" class="role-perm-cb w-4 h-4 rounded text-[#0284c7]">
-              <span class="font-bold text-slate-800">🏛️ Multi-Bank CPO Guarantees</span>
-            </label>
-            <label class="flex items-center gap-2.5 p-2 bg-white rounded-lg border border-slate-200 cursor-pointer hover:border-sky-400">
-              <input type="checkbox" value="nav-clients" class="role-perm-cb w-4 h-4 rounded text-[#0284c7]">
-              <span class="font-bold text-slate-800">👤 Client Accounts &amp; Running Ledgers</span>
-            </label>
-            <label class="flex items-center gap-2.5 p-2 bg-white rounded-lg border border-slate-200 cursor-pointer hover:border-sky-400">
-              <input type="checkbox" value="nav-invoices" class="role-perm-cb w-4 h-4 rounded text-[#0284c7]">
-              <span class="font-bold text-slate-800">🧾 Client Invoices &amp; Billing</span>
-            </label>
-            <label class="flex items-center gap-2.5 p-2 bg-white rounded-lg border border-slate-200 cursor-pointer hover:border-sky-400">
-              <input type="checkbox" value="nav-hr-overview" class="role-perm-cb w-4 h-4 rounded text-[#0284c7]">
-              <span class="font-bold text-slate-800">👥 HR Workforce &amp; Employees</span>
-            </label>
-            <label class="flex items-center gap-2.5 p-2 bg-white rounded-lg border border-slate-200 cursor-pointer hover:border-sky-400">
-              <input type="checkbox" value="nav-hr-payroll-batch" class="role-perm-cb w-4 h-4 rounded text-[#0284c7]">
-              <span class="font-bold text-slate-800">💰 Payroll Batch &amp; Commissions</span>
-            </label>
-            <label class="flex items-center gap-2.5 p-2 bg-white rounded-lg border border-slate-200 cursor-pointer hover:border-sky-400">
-              <input type="checkbox" value="nav-reports" class="role-perm-cb w-4 h-4 rounded text-[#0284c7]">
-              <span class="font-bold text-slate-800">📊 Executive Reports &amp; Export</span>
-            </label>
-          </div>
-        </div>
-
-        <div class="flex items-center justify-end gap-2 pt-2 border-t border-slate-100">
-          <button type="button" onclick="closeModal('modalCreateRole')" class="px-4 py-2 text-xs font-bold text-slate-600 hover:bg-slate-100 rounded-lg cursor-pointer">Cancel</button>
-          <button type="submit" class="px-5 py-2 text-xs font-bold bg-[#0284c7] hover:bg-[#0369a1] text-white rounded-lg shadow-xs cursor-pointer flex items-center gap-1.5">
-            <i data-lucide="check-circle-2" class="w-4 h-4"></i>
-            <span>Save Custom Role</span>
-          </button>
-        </div>
-      </form>
-    </div>
-  </div>
-
-  <!-- ========================================================================= -->
-  <!-- MODAL: ADD / REGISTER NEW STAFF USER & ASSIGN ROLE -->
-  <!-- ========================================================================= -->
-  <div id="modalCreateUser" class="modal-overlay hidden">
-    <div class="bg-white rounded-2xl shadow-2xl max-w-md w-full p-6 space-y-4 max-h-[92vh] overflow-y-auto">
-      <div class="flex items-center justify-between border-b border-slate-100 pb-3">
-        <div class="flex items-center gap-2.5">
-          <div class="w-9 h-9 rounded-xl bg-sky-50 text-[#0284c7] flex items-center justify-center font-bold">
-            <i data-lucide="user-plus" class="w-5 h-5"></i>
-          </div>
-          <div>
-            <h3 class="text-base font-bold text-slate-900">Add Staff Account &amp; Assign Role</h3>
-            <p class="text-[11px] text-slate-500">Create login credentials and select system access role</p>
-          </div>
-        </div>
-        <button onclick="closeModal('modalCreateUser')" class="text-slate-400 hover:text-slate-600 cursor-pointer">
-          <i data-lucide="x" class="w-5 h-5"></i>
-        </button>
-      </div>
-
-      <form onsubmit="event.preventDefault(); saveStaffUser();" class="space-y-3.5 text-xs">
-        <div>
-          <label class="font-bold text-slate-700 block mb-1">Full Display Name *</label>
-          <input type="text" id="userFormDisplayName" required placeholder="e.g. Hamid (Senior Clearing Agent)" class="w-full border border-slate-300 rounded-lg px-3 py-2 font-bold text-slate-900 focus:border-[#0284c7]">
-        </div>
-
-        <div>
-          <label class="font-bold text-slate-700 block mb-1">Login Username *</label>
-          <input type="text" id="userFormUsername" required placeholder="e.g. hamid_clearing" class="w-full border border-slate-300 rounded-lg px-3 py-2 font-mono font-bold text-slate-900 focus:border-[#0284c7]">
-        </div>
-
-        <div>
-          <label class="font-bold text-slate-700 block mb-1">Login Password *</label>
-          <input type="password" id="userFormPassword" required placeholder="Enter password..." class="w-full border border-slate-300 rounded-lg px-3 py-2 font-bold text-slate-900 focus:border-[#0284c7]">
-        </div>
-
-        <div>
-          <label class="font-bold text-slate-700 block mb-1">Assigned Role *</label>
-          <select id="userFormRoleSelect" class="w-full border border-slate-300 rounded-lg px-3 py-2 font-bold text-slate-900 bg-white focus:border-[#0284c7]">
-            <option value="ADMIN">ADMIN (Full Access)</option>
-            <option value="OPERATIONS">OPERATIONS (Clearing &amp; Logistics)</option>
-            <option value="FINANCE">FINANCE (Petty Cash, Payroll, Invoices)</option>
-            <option value="DJIBOUTI">DJIBOUTI (Djibouti Port Team)</option>
-          </select>
-        </div>
-
-        <div class="flex items-center justify-end gap-2 pt-2 border-t border-slate-100">
-          <button type="button" onclick="closeModal('modalCreateUser')" class="px-4 py-2 text-xs font-bold text-slate-600 hover:bg-slate-100 rounded-lg cursor-pointer">Cancel</button>
-          <button type="submit" class="px-5 py-2 text-xs font-bold bg-[#0284c7] hover:bg-[#0369a1] text-white rounded-lg shadow-xs cursor-pointer flex items-center gap-1.5">
-            <i data-lucide="user-check" class="w-4 h-4"></i>
-            <span>Create Staff Account</span>
-          </button>
-        </div>
-      </form>
     </div>
   </div>
 
