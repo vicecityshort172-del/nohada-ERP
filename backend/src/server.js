@@ -2037,6 +2037,53 @@ function initReceptionData(db) {
   }
 }
 
+function findDocTarget(defaultDocs, uDoc, index) {
+  if (!uDoc) return null;
+  const code = String(uDoc.code || uDoc.id || '').toUpperCase().trim();
+  const name = String(uDoc.fileName || uDoc.name || uDoc.title || '').toLowerCase().trim();
+
+  // 1. Direct code match
+  let matched = defaultDocs.find(d => d.code === code || (d.code || '').toUpperCase() === code);
+  if (matched) return matched;
+
+  // 2. Numeric or prefix match (e.g., "1", "DOC_1", "DOC1")
+  if (code) {
+    const num = code.replace(/[^0-9]/g, '');
+    if (num) {
+      const numIdx = parseInt(num, 10) - 1;
+      if (numIdx >= 0 && numIdx < defaultDocs.length) return defaultDocs[numIdx];
+    }
+  }
+
+  // 3. Name keyword matching
+  if (name.includes('invoice') || name.includes('inv')) return defaultDocs[0];
+  if (name.includes('packing') || name.includes('pkg')) return defaultDocs[1];
+  if (name.includes('lading') || name.includes('bol') || name.includes('awb')) return defaultDocs[2];
+  if (name.includes('bank') || name.includes('permit') || name.includes('fx')) return defaultDocs[3];
+  if (name.includes('origin') || name.includes('coo')) return defaultDocs[4];
+  if (name.includes('tax') || name.includes('dec') || name.includes('duty')) return defaultDocs[5];
+  if (name.includes('tin') || name.includes('license')) return defaultDocs[6];
+  if (name.includes('insurance') || name.includes('ins')) return defaultDocs[7];
+  if (name.includes('quality') || name.includes('soncap') || name.includes('eca')) return defaultDocs[8];
+  if (name.includes('auth') || name.includes('letter') || name.includes('support')) return defaultDocs[9];
+
+  // 4. Fallback to array index
+  if (typeof index === 'number' && index >= 0 && index < defaultDocs.length) {
+    return defaultDocs[index];
+  }
+
+  return null;
+}
+
+function countUploadedDocs(docs) {
+  if (!Array.isArray(docs)) return 0;
+  return docs.filter(d =>
+    (d.status || '').toUpperCase() === 'UPLOADED' ||
+    (d.fileUrl && String(d.fileUrl).trim().length > 0) ||
+    (d.fileName && String(d.fileName).trim().length > 0)
+  ).length;
+}
+
 // Get all reception entries
 app.get('/api/reception', (req, res) => {
   const db = readDB();
@@ -2061,7 +2108,7 @@ app.get('/api/reception', (req, res) => {
 
   const enhancedList = list.map(item => {
     const docs = item.documents || [];
-    const uploadedCount = docs.filter(d => d.status === 'UPLOADED' || (d.fileUrl && d.fileUrl.length > 0)).length;
+    const uploadedCount = countUploadedDocs(docs);
     return {
       ...item,
       uploadedDocCount: uploadedCount,
@@ -2091,13 +2138,13 @@ app.post('/api/reception', (req, res) => {
 
   const defaultDocs = defaultChecklistDocuments();
   if (Array.isArray(uploadedDocs)) {
-    uploadedDocs.forEach(uDoc => {
-      const target = defaultDocs.find(d => d.code === uDoc.code || (d.code || '').toUpperCase() === (uDoc.code || '').toUpperCase());
-      if (target && (uDoc.fileUrl || uDoc.fileName)) {
+    uploadedDocs.forEach((uDoc, idx) => {
+      const target = findDocTarget(defaultDocs, uDoc, idx);
+      if (target) {
         target.status = 'UPLOADED';
-        target.fileUrl = uDoc.fileUrl || `/uploads/${uDoc.fileName || 'document.pdf'}`;
-        target.fileName = uDoc.fileName || target.name;
-        target.uploadDate = new Date().toISOString().split('T')[0];
+        target.fileUrl = uDoc.fileUrl || uDoc.url || uDoc.dataUrl || `/uploads/${uDoc.fileName || target.name.replace(/[^a-zA-Z0-9]/g, '_') + '.pdf'}`;
+        target.fileName = uDoc.fileName || uDoc.name || `${target.name}.pdf`;
+        target.uploadDate = uDoc.uploadDate || new Date().toISOString().split('T')[0];
       }
     });
   }
