@@ -3560,6 +3560,9 @@ function applyStaffSessionUI() {
     }
     sh.classList.toggle('hidden', !hasVisibleNav);
   });
+
+  checkChatUnreadBadge();
+  startChatPolling();
 }
 
 function toggleProfileMenu() {
@@ -3786,8 +3789,9 @@ function renderStaffDirectory() {
 
 async function checkChatUnreadBadge() {
   const currentUser = currentStaffUser?.username || 'admin';
+  const currentRole = currentStaffUser?.role || '';
   try {
-    const res = await fetch(`/api/chat/unread?user=${encodeURIComponent(currentUser)}`);
+    const res = await fetch(`/api/chat/unread?user=${encodeURIComponent(currentUser)}&role=${encodeURIComponent(currentRole)}`);
     const data = await res.json();
     if (data.success) {
       chatUnreadBySenderMap = data.unreadBySender || {};
@@ -3798,7 +3802,7 @@ async function checkChatUnreadBadge() {
       [sideBadge, navBadge].forEach(b => {
         if (b) {
           if (count > 0) {
-            b.textContent = count > 99 ? '99+' : count;
+            b.textContent = count > 99 ? '99+' : String(count);
             b.classList.remove('hidden');
             b.classList.add('flex');
           } else {
@@ -3807,6 +3811,11 @@ async function checkChatUnreadBadge() {
           }
         }
       });
+
+      const chatView = document.getElementById('view-chat');
+      if (chatView && !chatView.classList.contains('hidden')) {
+        renderStaffDirectory();
+      }
     }
   } catch (err) {}
 }
@@ -3849,6 +3858,7 @@ async function loadChatMessages() {
     const data = await res.json();
     if (data.success) {
       renderChatMessages(data.messages || []);
+      await checkChatUnreadBadge();
     }
   } catch (err) {
     console.error('Failed to load chat messages:', err);
@@ -3974,6 +3984,7 @@ function clearChatAttachment() {
 function startChatPolling() {
   if (chatPollingTimer) clearInterval(chatPollingTimer);
   chatPollingTimer = setInterval(async () => {
+    await checkChatUnreadBadge();
     const chatView = document.getElementById('view-chat');
     if (chatView && !chatView.classList.contains('hidden')) {
       await loadChatMessages();

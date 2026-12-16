@@ -2843,8 +2843,8 @@ app.get('/api/chat/messages', jwtMiddleware, (req, res) => {
 
   let messages = db.chatMessages || [];
 
-  if (recipient === 'all') {
-    messages = messages.filter(m => m.recipient === 'all');
+  if (recipient === 'all' || recipient.startsWith('channel-')) {
+    messages = messages.filter(m => (m.recipient || '').toLowerCase() === recipient);
   } else {
     messages = messages.filter(m =>
       (m.sender.toLowerCase() === currentUser && m.recipient.toLowerCase() === recipient) ||
@@ -2903,18 +2903,23 @@ app.get('/api/chat/unread', jwtMiddleware, (req, res) => {
   initChatData(db);
 
   const currentUser = String(req.query.user || req.user?.username || 'admin').toLowerCase();
+  const userList = Array.isArray(db.users) && db.users.length ? db.users : DEFAULT_STAFF_USERS;
+  const activeUserObj = userList.find(u => (u.username || '').toLowerCase() === currentUser);
+  const activeRole = String(req.query.role || req.user?.role || activeUserObj?.role || '').toUpperCase();
   const messages = db.chatMessages || [];
 
   const unreadBySender = {};
   let totalUnread = 0;
 
   messages.forEach(m => {
-    const isTarget = (m.recipient === 'all' || m.recipient.toLowerCase() === currentUser) && m.sender.toLowerCase() !== currentUser;
-    const isUnread = !Array.isArray(m.readBy) || !m.readBy.includes(currentUser);
+    const rec = (m.recipient || 'all').toLowerCase();
+    const isChannelTarget = rec.startsWith('channel-') && (activeRole === 'ADMIN' || rec === `channel-${activeRole.toLowerCase()}`);
+    const isTarget = (rec === 'all' || rec === currentUser || isChannelTarget) && (m.sender || '').toLowerCase() !== currentUser;
+    const isUnread = !Array.isArray(m.readBy) || !m.readBy.map(x => String(x).toLowerCase()).includes(currentUser);
 
     if (isTarget && isUnread) {
       totalUnread++;
-      const senderKey = m.recipient === 'all' ? 'all' : m.sender.toLowerCase();
+      const senderKey = (rec === 'all' || rec.startsWith('channel-')) ? rec : (m.sender || '').toLowerCase();
       unreadBySender[senderKey] = (unreadBySender[senderKey] || 0) + 1;
     }
   });
