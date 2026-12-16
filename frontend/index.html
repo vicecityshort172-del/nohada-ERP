@@ -399,9 +399,13 @@
           <span>Djibouti &amp; Customs</span>
         </div>
         <div class="sidebar-tree">
+          <a href="#shipment" onclick="switchView('shipment')" id="nav-shipment" class="sidebar-nav-item">
+            <i data-lucide="package-search"></i>
+            <span>Shipment &amp; Cargo Details</span>
+          </a>
           <a href="#dj" onclick="switchView('dj')" id="nav-dj" class="sidebar-nav-item">
             <i data-lucide="file-spreadsheet"></i>
-            <span>Djibouti &amp; Shipment Details</span>
+            <span>Djibouti Cost Sheet (ONLY DJ)</span>
           </a>
           <a href="#tax" onclick="switchView('tax')" id="nav-tax" class="sidebar-nav-item">
             <i data-lucide="calculator"></i>
@@ -1973,47 +1977,60 @@
       </div>
 
       <!-- ===================================================================== -->
-      <!-- VIEW 5c: DJIBOUTI PORT & LOADING COST SHEET (ONLY DJ / HALAL PAYMENT) -->
+      <!-- VIEW 5b: SHIPMENT, CARGO & CONTAINER DETAILS (LINKED BY FILE REF NO.) -->
       <!-- ===================================================================== -->
-      <div id="view-dj" class="space-y-6 hidden">
+      <div id="view-shipment" class="space-y-5 hidden">
         <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-200 pb-4">
           <div>
-            <h1 class="text-2xl font-extrabold text-slate-900 tracking-tight">Djibouti Port &amp; Loading Cost Sheet (ONLY DJ / HALAL)</h1>
-            <p class="text-xs text-slate-500 mt-1">Container-level Djibouti USD disbursements, Demurrage Till Date countdown, Service/Agent Fees &amp; Total ETB conversion</p>
+            <h1 class="text-2xl font-extrabold text-slate-900 tracking-tight">Shipment, Cargo &amp; Container Details</h1>
+            <p class="text-xs text-slate-500 mt-1">Select a File Ref No. opened in New Job File, then enter Bill of Lading, Cargo &amp; Container details</p>
           </div>
-          <div class="flex items-center gap-2">
-            <select id="djSheetDivisionFilter" onchange="renderDjSheetTable()" class="border border-slate-300 rounded-lg px-3 py-2 text-xs font-bold bg-white">
-              <option value="ALL">All Divisions (ABM &amp; HALAL)</option>
-              <option value="ABM">ABM Operations</option>
-              <option value="HALAL">HALAL Follow-up</option>
-            </select>
-            <input type="text" id="djSheetSearch" onkeyup="renderDjSheetTable()" placeholder="Search Ref, Consignee, Container..." class="border border-slate-300 rounded-lg px-3 py-2 text-xs w-52 focus:outline-none focus:ring-1 focus:ring-sky-500">
-            <button onclick="loadDjSheet()" class="bg-[#0284c7] hover:bg-[#0369a1] text-white px-4 py-2 rounded-lg text-xs font-bold flex items-center gap-1.5 shadow-sm transition">
-              <i data-lucide="refresh-cw" class="w-3.5 h-3.5"></i>
-              <span>Refresh</span>
+          <div class="flex flex-wrap items-center gap-2">
+            <button type="button" onclick="saveShipmentDetails()" class="bg-[#0284c7] hover:bg-[#0369a1] text-white px-4 py-2 rounded-lg text-xs font-bold flex items-center gap-1.5 shadow-sm transition cursor-pointer">
+              <i data-lucide="save" class="w-3.5 h-3.5"></i>
+              <span>Save Shipment Details</span>
+            </button>
+            <button type="button" onclick="const jid=document.getElementById('shipmentJobRefSelect')?.value; if(jid) loadJobCockpit(jid); else alert('Please select a File Ref No. first.');" class="border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 px-3.5 py-2 rounded-lg text-xs font-semibold flex items-center gap-1.5 transition cursor-pointer">
+              <i data-lucide="sliders-horizontal" class="w-3.5 h-3.5"></i>
+              <span>Open Cockpit</span>
             </button>
           </div>
         </div>
 
-        <!-- LINKED JOB FILE REF SELECTOR + SHIPMENT, CARGO & CONTAINER DETAILS -->
-        <div class="bg-white border border-slate-200 rounded-lg overflow-hidden">
-          <div class="px-5 py-3.5 bg-slate-50 border-b border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-            <div class="flex items-center gap-2">
-              <i data-lucide="ship" class="w-4 h-4 text-[#0284c7]"></i>
-              <div>
-                <h2 class="font-bold text-sm text-[#0284c7]">Shipment, Cargo &amp; Container Details (Linked by File Ref No.)</h2>
-                <p id="djSelectedConsigneeBar" class="text-[11px] text-slate-500">Select a Job File Ref No. opened in New Job File to fill Shipment, B/L &amp; Container info</p>
+        <!-- SEARCHABLE FILE REF NO. PICKER (BEFORE BILL OF LADING) -->
+        <div class="bg-white border border-slate-200 rounded-xl p-5 shadow-xs">
+          <div class="grid grid-cols-1 lg:grid-cols-12 gap-4 items-center">
+            <div class="lg:col-span-5 relative" id="shipmentRefComboboxWrap">
+              <label class="block text-xs font-bold text-slate-700 mb-1.5">Select File Ref No. (Search by Ref, Consignee, TIN or Port) *</label>
+              <input type="hidden" id="shipmentJobRefSelect" value="">
+              <div class="relative">
+                <i data-lucide="search" class="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"></i>
+                <input type="text" id="shipmentRefSearchInput" autocomplete="off"
+                  onfocus="openShipmentRefDropdown()"
+                  oninput="filterShipmentRefDropdown()"
+                  placeholder="Type File Ref No. or Consignee name..."
+                  class="w-full border border-slate-300 rounded-lg pl-9 pr-9 py-2 text-xs font-bold text-slate-800 bg-white focus:outline-none focus:border-[#0284c7] focus:ring-1 focus:ring-[#0284c7]">
+                <button type="button" onclick="toggleShipmentRefDropdown()" class="absolute right-2 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700 p-1 cursor-pointer">
+                  <i data-lucide="chevron-down" class="w-4 h-4"></i>
+                </button>
+              </div>
+              <div id="shipmentRefDropdown" class="hidden absolute z-40 left-0 right-0 mt-1 bg-white border border-slate-200 rounded-lg shadow-xl max-h-72 overflow-y-auto divide-y divide-slate-100">
+                <!-- Populated dynamically via JS -->
               </div>
             </div>
-            <div class="flex flex-wrap items-center gap-2">
-              <select id="djJobRefSelect" onchange="loadDjShipmentForRef(this.value)" class="border border-slate-300 rounded-md px-3 py-1.5 text-xs font-bold bg-white min-w-[240px]">
-                <option value="">-- Select File Ref No. --</option>
-              </select>
-              <button type="button" onclick="saveDjShipmentDetails()" class="bg-[#0284c7] hover:bg-[#0369a1] text-white px-4 py-1.5 rounded-md text-xs font-bold cursor-pointer">Save Shipment Details</button>
-              <button type="button" onclick="if(document.getElementById('djJobRefSelect').value) loadJobCockpit(document.getElementById('djJobRefSelect').value)" class="border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 px-3 py-1.5 rounded-md text-xs font-semibold cursor-pointer">Open Cockpit</button>
+            <div class="lg:col-span-7 bg-sky-50/70 border border-sky-200/80 rounded-lg px-4 py-3">
+              <div class="text-[10px] font-bold uppercase tracking-wider text-sky-700 mb-0.5">Linked Master Job File (Consignee &amp; Port)</div>
+              <div id="shipmentSelectedConsigneeBar" class="text-xs text-slate-600">Select a File Ref No. on the left to view Consignee &amp; edit Shipment Details</div>
             </div>
           </div>
+        </div>
 
+        <!-- CARD 1: BILL OF LADING & SHIPPING INFO -->
+        <div class="bg-white border border-slate-200 rounded-xl overflow-hidden shadow-xs">
+          <div class="px-5 py-3 bg-slate-50 border-b border-slate-200 flex items-center gap-2">
+            <i data-lucide="file-text" class="w-4 h-4 text-[#0284c7]"></i>
+            <h2 class="font-bold text-sm text-slate-800">1. Bill of Lading &amp; Shipping Details</h2>
+          </div>
           <div class="p-5 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
             <div class="lg:col-span-2">
               <label class="block text-xs font-semibold text-slate-600 mb-1">Bill of Lading (B/L) Number *</label>
@@ -2065,6 +2082,24 @@
               <input type="number" step="0.0001" id="njExchangeRate" placeholder="e.g. 161.8102" class="w-full border border-slate-300 rounded-md px-3 py-2 text-xs">
             </div>
             <div class="lg:col-span-2">
+              <label class="block text-xs font-semibold text-slate-600 mb-1">Vessel Name</label>
+              <input type="text" id="njVessel" placeholder="e.g. CMA CGM BAHIA" class="w-full border border-slate-300 rounded-md px-3 py-2 text-xs">
+            </div>
+            <div class="lg:col-span-2">
+              <label class="block text-xs font-semibold text-slate-600 mb-1">Voyage Number</label>
+              <input type="text" id="njVoyage" placeholder="e.g. 0RDAW1MA" class="w-full border border-slate-300 rounded-md px-3 py-2 text-xs font-mono">
+            </div>
+          </div>
+        </div>
+
+        <!-- CARD 2: CARGO, CONTAINERS & DEMURRAGE DATES -->
+        <div class="bg-white border border-slate-200 rounded-xl overflow-hidden shadow-xs">
+          <div class="px-5 py-3 bg-slate-50 border-b border-slate-200 flex items-center gap-2">
+            <i data-lucide="package" class="w-4 h-4 text-[#0284c7]"></i>
+            <h2 class="font-bold text-sm text-slate-800">2. Cargo, Containers &amp; Demurrage Dates</h2>
+          </div>
+          <div class="p-5 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+            <div class="lg:col-span-2">
               <label class="block text-xs font-semibold text-slate-600 mb-1">Cargo / Goods Description</label>
               <input type="text" id="njCargoDesc" placeholder="e.g. Ready Made Garment, Polyester Fabric..." class="w-full border border-slate-300 rounded-md px-3 py-2 text-xs">
             </div>
@@ -2111,14 +2146,6 @@
               <input type="date" id="njTillDate" class="w-full border border-amber-300 bg-amber-50/40 rounded-md px-3 py-2 text-xs font-semibold">
             </div>
             <div>
-              <label class="block text-xs font-semibold text-slate-600 mb-1">Vessel Name</label>
-              <input type="text" id="njVessel" placeholder="e.g. CMA CGM BAHIA" class="w-full border border-slate-300 rounded-md px-3 py-2 text-xs">
-            </div>
-            <div>
-              <label class="block text-xs font-semibold text-slate-600 mb-1">Voyage Number</label>
-              <input type="text" id="njVoyage" placeholder="e.g. 0RDAW1MA" class="w-full border border-slate-300 rounded-md px-3 py-2 text-xs font-mono">
-            </div>
-            <div>
               <label class="block text-xs font-semibold text-slate-600 mb-1">Transport Doct / Remarks</label>
               <input type="text" id="njTransportDoct" placeholder="e.g. Paid Semira / Truck Ref..." class="w-full border border-slate-300 rounded-md px-3 py-2 text-xs">
             </div>
@@ -2131,7 +2158,77 @@
             </div>
           </div>
         </div>
+      </div>
 
+      <!-- ===================================================================== -->
+      <!-- VIEW 5c: DJIBOUTI PORT & LOADING COST SHEET (ONLY DJ / HALAL PAYMENT) -->
+      <!-- ===================================================================== -->
+      <div id="view-dj" class="space-y-5 hidden">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-200 pb-4">
+          <div>
+            <h1 class="text-2xl font-extrabold text-slate-900 tracking-tight">Djibouti Port &amp; Loading Cost Sheet (ONLY DJ / HALAL)</h1>
+            <p class="text-xs text-slate-500 mt-1">Container-level Djibouti USD disbursements, Demurrage Till Date countdown, Service/Agent Fees &amp; Total ETB conversion</p>
+          </div>
+          <div class="flex items-center gap-2">
+            <button onclick="switchView('shipment')" class="border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 px-3.5 py-2 rounded-lg text-xs font-semibold flex items-center gap-1.5 transition cursor-pointer">
+              <i data-lucide="package-search" class="w-3.5 h-3.5"></i>
+              <span>Shipment Details</span>
+            </button>
+            <button onclick="loadDjSheet()" class="bg-[#0284c7] hover:bg-[#0369a1] text-white px-4 py-2 rounded-lg text-xs font-bold flex items-center gap-1.5 shadow-sm transition cursor-pointer">
+              <i data-lucide="refresh-cw" class="w-3.5 h-3.5"></i>
+              <span>Refresh</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- TOP 4 KPI SUMMARY CARDS -->
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+          <div class="bg-white border border-slate-200 rounded-xl p-4 shadow-xs">
+            <div class="text-[11px] font-bold text-slate-500 uppercase tracking-wider">Active DJ Files</div>
+            <div id="djKpiFiles" class="text-2xl font-black text-slate-900 mt-1">0</div>
+            <div class="text-[11px] text-slate-400 mt-0.5">ABM &amp; HALAL Shipments</div>
+          </div>
+          <div class="bg-indigo-50/70 border border-indigo-200 rounded-xl p-4 shadow-xs">
+            <div class="text-[11px] font-bold text-indigo-700 uppercase tracking-wider">Total Djibouti USD</div>
+            <div id="djKpiTotalUsd" class="text-2xl font-black text-indigo-900 mt-1">$0.00</div>
+            <div class="text-[11px] text-indigo-600 mt-0.5">Port, Decl, Demurrage &amp; Agent</div>
+          </div>
+          <div class="bg-amber-50/70 border border-amber-200 rounded-xl p-4 shadow-xs">
+            <div class="text-[11px] font-bold text-amber-800 uppercase tracking-wider">Total Converted ETB</div>
+            <div id="djKpiTotalEtb" class="text-2xl font-black text-amber-900 mt-1">0.00 ETB</div>
+            <div class="text-[11px] text-amber-700 mt-0.5">USD × Rate + Transport ETB</div>
+          </div>
+          <div class="bg-rose-50/70 border border-rose-200 rounded-xl p-4 shadow-xs">
+            <div class="text-[11px] font-bold text-rose-700 uppercase tracking-wider">Demurrage Alerts (≤ 3d)</div>
+            <div id="djKpiUrgent" class="text-2xl font-black text-rose-700 mt-1">0</div>
+            <div class="text-[11px] text-rose-600 mt-0.5">Overdue or Expiring Soon</div>
+          </div>
+        </div>
+
+        <!-- UNIFIED SEARCH & FILTER CARD -->
+        <div class="bg-white border border-slate-200 rounded-xl p-4 shadow-xs flex flex-wrap items-center justify-between gap-3">
+          <div class="flex flex-wrap items-center gap-2.5 flex-1">
+            <div class="relative flex-1 min-w-[220px] max-w-sm">
+              <i data-lucide="search" class="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2"></i>
+              <input type="text" id="djSheetSearch" onkeyup="renderDjSheetTable()" placeholder="Search File Ref No., Consignee, Container..." class="w-full border border-slate-300 rounded-lg pl-9 pr-3 py-2 text-xs focus:outline-none focus:border-[#0284c7] focus:ring-1 focus:ring-[#0284c7]">
+            </div>
+            <select id="djSheetDivisionFilter" onchange="renderDjSheetTable()" class="border border-slate-300 rounded-lg px-3 py-2 text-xs font-bold bg-white">
+              <option value="ALL">All Divisions (ABM &amp; HALAL)</option>
+              <option value="ABM">ABM Operations</option>
+              <option value="HALAL">HALAL Follow-up</option>
+            </select>
+            <select id="djSheetUrgentFilter" onchange="renderDjSheetTable()" class="border border-slate-300 rounded-lg px-3 py-2 text-xs font-bold bg-white">
+              <option value="ALL">All Demurrage Statuses</option>
+              <option value="URGENT">Urgent (≤ 3 Days / Overdue)</option>
+              <option value="SAFE">Safe / Cleared</option>
+            </select>
+          </div>
+          <button type="button" onclick="document.getElementById('djSheetSearch').value=''; document.getElementById('djSheetDivisionFilter').value='ALL'; document.getElementById('djSheetUrgentFilter').value='ALL'; renderDjSheetTable();" class="px-3 py-2 border border-slate-300 rounded-lg text-xs font-semibold text-slate-600 hover:bg-slate-50 cursor-pointer">
+            Reset Filters
+          </button>
+        </div>
+
+        <!-- CLEAN COST SHEET TABLE -->
         <div class="bg-white border border-slate-200 rounded-xl shadow-xs overflow-hidden">
           <div class="overflow-x-auto">
             <table class="custom-table text-xs" id="djCostSheetTable">
@@ -2151,7 +2248,7 @@
                   <th class="text-right bg-indigo-50 font-bold">TOTAL USD</th>
                   <th class="text-right">RATE</th>
                   <th class="text-right bg-amber-50 font-bold">TOTAL ETB</th>
-                  <th class="text-center">ACTION</th>
+                  <th class="text-center">ACTIONS</th>
                 </tr>
               </thead>
               <tbody id="djSheetTableBody">

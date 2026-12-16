@@ -1964,6 +1964,9 @@ function switchView(viewName) {
   } else if (viewName === 'jobs') {
     breadcrumb.textContent = 'Job Files Registry (Blue Jackets)';
     loadJobsTable();
+  } else if (viewName === 'shipment') {
+    breadcrumb.textContent = 'Shipment, Cargo & Container Details';
+    loadShipmentView();
   } else if (viewName === 'dj') {
     breadcrumb.textContent = 'Djibouti Port & Loading Cost Sheet (ONLY DJ)';
     loadDjSheet();
@@ -4167,29 +4170,113 @@ async function loadDjSheet() {
     if (res.ok) {
       cachedDjJobs = await res.json();
       renderDjSheetTable();
-      const sel = document.getElementById('djJobRefSelect');
-      if (sel) {
-        const prevVal = sel.value;
-        sel.innerHTML = '<option value="">— Select File Ref No. —</option>' + cachedDjJobs.map(j =>
-          `<option value="${j.id}">${j.fileRefNumber} — ${j.consignee?.name || j.customerName || 'N/A'} (${j.operationPort || 'MOJ'})</option>`
-        ).join('');
-        const preferred = (prevVal && cachedDjJobs.some(j => j.id === prevVal))
-          ? prevVal
-          : (activeCockpitJob?.id && cachedDjJobs.some(j => j.id === activeCockpitJob.id)
-              ? activeCockpitJob.id
-              : (cachedDjJobs[0]?.id || ''));
-        if (preferred) {
-          sel.value = preferred;
-          await loadDjShipmentForRef(preferred);
-        } else {
-          await loadDjShipmentForRef('');
-        }
-      }
     }
   } catch (err) {
     console.error('Error loading DJ sheet:', err);
   }
 }
+
+let cachedShipmentJobs = [];
+
+async function loadShipmentView(preselectJobId = null) {
+  try {
+    const res = await fetch('/api/jobs');
+    if (res.ok) {
+      cachedShipmentJobs = await res.json();
+      const hiddenEl = document.getElementById('shipmentJobRefSelect');
+      const currentVal = preselectJobId || hiddenEl?.value || (activeCockpitJob?.id) || (cachedShipmentJobs[0]?.id || '');
+      if (currentVal && cachedShipmentJobs.some(j => j.id === currentVal)) {
+        await selectShipmentJobRef(currentVal, false);
+      } else {
+        await loadShipmentForRef('');
+      }
+      filterShipmentRefDropdown();
+      refreshIcons();
+    }
+  } catch (err) {
+    console.error('Error loading shipment view:', err);
+  }
+}
+
+function jumpToShipmentForJob(jobId) {
+  switchView('shipment');
+  loadShipmentView(jobId);
+}
+
+function openShipmentRefDropdown() {
+  const dd = document.getElementById('shipmentRefDropdown');
+  if (!dd) return;
+  filterShipmentRefDropdown();
+  dd.classList.remove('hidden');
+}
+
+function toggleShipmentRefDropdown() {
+  const dd = document.getElementById('shipmentRefDropdown');
+  if (!dd) return;
+  if (dd.classList.contains('hidden')) {
+    openShipmentRefDropdown();
+    document.getElementById('shipmentRefSearchInput')?.focus();
+  } else {
+    dd.classList.add('hidden');
+  }
+}
+
+function filterShipmentRefDropdown() {
+  const dd = document.getElementById('shipmentRefDropdown');
+  const inp = document.getElementById('shipmentRefSearchInput');
+  if (!dd) return;
+  const q = (inp?.value || '').toLowerCase().trim();
+  const list = cachedShipmentJobs.filter(j => {
+    if (!q) return true;
+    return (j.fileRefNumber || '').toLowerCase().includes(q)
+      || (j.consignee?.name || '').toLowerCase().includes(q)
+      || (j.customerName || '').toLowerCase().includes(q)
+      || (j.consignee?.tin || '').toLowerCase().includes(q)
+      || (j.operationPort || '').toLowerCase().includes(q)
+      || (j.blNumber || '').toLowerCase().includes(q);
+  });
+
+  if (list.length === 0) {
+    dd.innerHTML = `<div class="px-4 py-3 text-xs text-slate-400 italic">No Job File Ref No. matches "${escapeHtml(q)}"</div>`;
+    return;
+  }
+
+  dd.innerHTML = list.slice(0, 40).map(j => {
+    const blTag = j.blNumber && j.blNumber !== 'PENDING'
+      ? `<span class="px-1.5 py-0.5 rounded bg-emerald-50 text-emerald-700 font-mono text-[10px] font-bold">B/L: ${escapeHtml(j.blNumber)}</span>`
+      : `<span class="px-1.5 py-0.5 rounded bg-amber-50 text-amber-700 text-[10px] font-bold">B/L PENDING</span>`;
+    return `
+      <button type="button" onclick="selectShipmentJobRef('${j.id}', true)" class="w-full text-left px-3.5 py-2.5 hover:bg-sky-50 transition flex items-center justify-between gap-2 cursor-pointer">
+        <div>
+          <div class="font-extrabold text-xs text-[#0284c7]">${escapeHtml(j.fileRefNumber)} <span class="text-slate-700 font-bold">— ${escapeHtml(j.consignee?.name || j.customerName || 'N/A')}</span></div>
+          <div class="text-[11px] text-slate-400 mt-0.5">TIN: ${escapeHtml(j.consignee?.tin || '—')} · Port: ${escapeHtml(j.operationPort || 'MOJ')}</div>
+        </div>
+        ${blTag}
+      </button>
+    `;
+  }).join('');
+}
+
+async function selectShipmentJobRef(jobId, closeDropdown = true) {
+  const hiddenEl = document.getElementById('shipmentJobRefSelect');
+  const searchEl = document.getElementById('shipmentRefSearchInput');
+  const dd = document.getElementById('shipmentRefDropdown');
+  if (hiddenEl) hiddenEl.value = jobId || '';
+  const job = cachedShipmentJobs.find(j => j.id === jobId);
+  if (searchEl && job) {
+    searchEl.value = `${job.fileRefNumber} — ${job.consignee?.name || job.customerName || 'N/A'}`;
+  }
+  if (closeDropdown && dd) dd.classList.add('hidden');
+  await loadShipmentForRef(jobId);
+}
+
+document.addEventListener('click', (e) => {
+  const wrap = document.getElementById('shipmentRefComboboxWrap');
+  const dd = document.getElementById('shipmentRefDropdown');
+  if (wrap && dd && !wrap.contains(e.target)) {
+    dd.classList.add('hidden');
+  }
+});
 
 function setSelectOrOtherValue(selectId, otherId, value, defaultVal) {
   const sel = document.getElementById(selectId);
@@ -4209,24 +4296,24 @@ function setSelectOrOtherValue(selectId, otherId, value, defaultVal) {
   }
 }
 
-async function loadDjShipmentForRef(jobId) {
-  const bar = document.getElementById('djSelectedConsigneeBar');
+async function loadShipmentForRef(jobId) {
+  const bar = document.getElementById('shipmentSelectedConsigneeBar');
   const clearIds = ['njBl', 'njPermitNo', 'njExporter', 'njExchangeRate', 'njCargoDesc', 'njPkgQty', 'njGrossWeight', 'njCbm', 'njContainer', 'njContainerOpeningNo', 'njSeal', 'njArrivalDate', 'njTillDate', 'njVessel', 'njVoyage', 'njTransportDoct'];
   const extraList = document.getElementById('njExtraContainersList');
 
   if (!jobId) {
-    if (bar) bar.textContent = 'Select a File Ref No. above to view Consignee & edit Shipment Details';
+    if (bar) bar.textContent = 'Select a File Ref No. on the left to view Consignee & edit Shipment Details';
     clearIds.forEach(id => { const el = document.getElementById(id); if (el) el.value = ''; });
     if (document.getElementById('njFreeDays')) document.getElementById('njFreeDays').value = '14';
     if (extraList) extraList.innerHTML = '';
     return;
   }
 
-  let job = cachedDjJobs.find(j => j.id === jobId);
+  let job = cachedShipmentJobs.find(j => j.id === jobId) || cachedDjJobs.find(j => j.id === jobId);
   try {
     const res = await fetch(`/api/jobs/${jobId}`);
     if (res.ok) job = await res.json();
-  } catch (e) { /* fallback to cachedDjJobs */ }
+  } catch (e) { /* fallback to cache */ }
   if (!job) return;
 
   if (bar) {
@@ -4235,7 +4322,7 @@ async function loadDjShipmentForRef(jobId) {
     const cPhone = job.consignee?.phone || '—';
     const port = job.operationPort || 'MOJ';
     const agent = job.djAgent || 'DJIBODDA TRANSIT';
-    bar.innerHTML = `<strong>${cName}</strong> · TIN: ${cTin} · Tel: ${cPhone} · Port: <strong>${port}</strong> · Agent: ${agent}`;
+    bar.innerHTML = `<strong>${escapeHtml(cName)}</strong> · TIN: ${escapeHtml(cTin)} · Tel: ${escapeHtml(cPhone)} · Port: <strong>${escapeHtml(port)}</strong> · Agent: ${escapeHtml(agent)}`;
   }
 
   const setVal = (id, v) => { const el = document.getElementById(id); if (el) el.value = v ?? ''; };
@@ -4280,10 +4367,11 @@ async function loadDjShipmentForRef(jobId) {
   }
 }
 
-async function saveDjShipmentDetails() {
-  const jobId = document.getElementById('djJobRefSelect')?.value;
+async function saveShipmentDetails() {
+  const jobId = document.getElementById('shipmentJobRefSelect')?.value;
   if (!jobId) {
     alert('⚠️ Please select a File Ref No. first.');
+    document.getElementById('shipmentRefSearchInput')?.focus();
     return;
   }
 
@@ -4370,7 +4458,7 @@ async function saveDjShipmentDetails() {
     });
     if (res.ok) {
       alert('✅ Shipment, Cargo & Container Details saved to File Ref No.!');
-      await loadDjSheet();
+      await loadShipmentView(jobId);
       await loadDashboardData();
       if (activeCockpitJob && activeCockpitJob.id === jobId) {
         await loadJobCockpit(jobId);
@@ -4380,7 +4468,7 @@ async function saveDjShipmentDetails() {
       alert(`Error: ${err.error || 'Failed to save shipment details'}`);
     }
   } catch (err) {
-    console.error('Error saving DJ shipment details:', err);
+    console.error('Error saving shipment details:', err);
     alert('Network error while saving shipment details.');
   }
 }
@@ -4391,11 +4479,17 @@ function renderDjSheetTable() {
   tbody.innerHTML = '';
 
   const divFilter = document.getElementById('djSheetDivisionFilter')?.value || 'ALL';
+  const urgentFilter = document.getElementById('djSheetUrgentFilter')?.value || 'ALL';
   const q = (document.getElementById('djSheetSearch')?.value || '').toLowerCase().trim();
 
   let list = cachedDjJobs;
   if (divFilter !== 'ALL') {
     list = list.filter(j => (j.division || 'ABM').toUpperCase() === divFilter);
+  }
+  if (urgentFilter === 'URGENT') {
+    list = list.filter(j => j.daysToTillDate !== null && j.daysToTillDate <= 3 && j.status !== 'Cleared');
+  } else if (urgentFilter === 'SAFE') {
+    list = list.filter(j => j.status === 'Cleared' || j.daysToTillDate === null || j.daysToTillDate > 3);
   }
   if (q) {
     list = list.filter(j =>
@@ -4404,6 +4498,15 @@ function renderDjSheetTable() {
       (j.containerNumber || '').toLowerCase().includes(q)
     );
   }
+
+  // Update Top 4 KPI Cards
+  const totalUsdAll = list.reduce((s, j) => s + (Number(j.djCosts?.totalUsd) || 0), 0);
+  const totalEtbAll = list.reduce((s, j) => s + (Number(j.djCosts?.totalEtb) || 0), 0);
+  const urgentCount = list.filter(j => j.daysToTillDate !== null && j.daysToTillDate <= 3 && j.status !== 'Cleared').length;
+  if (document.getElementById('djKpiFiles')) document.getElementById('djKpiFiles').textContent = list.length;
+  if (document.getElementById('djKpiTotalUsd')) document.getElementById('djKpiTotalUsd').textContent = `$${totalUsdAll.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+  if (document.getElementById('djKpiTotalEtb')) document.getElementById('djKpiTotalEtb').textContent = `${totalEtbAll.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} ETB`;
+  if (document.getElementById('djKpiUrgent')) document.getElementById('djKpiUrgent').textContent = urgentCount;
 
   if (list.length === 0) {
     tbody.innerHTML = `<tr><td colspan="15" class="text-center py-8 text-slate-400 italic">No Djibouti shipments match your filter.</td></tr>`;
@@ -4415,8 +4518,9 @@ function renderDjSheetTable() {
     const divLabel = job.division || 'ABM';
     const ectnSeal = (Number(dj.ectn) || 0) + (Number(dj.seal) || 0) + (Number(dj.capitainerie) || 0) + (Number(dj.custom) || 0) + (Number(dj.correction) || 0);
     const transLab = (Number(dj.transferCharge) || 0) + (Number(dj.labour) || 0) + (Number(dj.offloading) || 0);
-    const tillClass = job.daysToTillDate !== null && job.daysToTillDate <= 3 && job.status !== 'Cleared'
-      ? 'text-rose-700 font-black bg-rose-50 px-1.5 py-0.5 rounded'
+    const isUrgent = job.daysToTillDate !== null && job.daysToTillDate <= 3 && job.status !== 'Cleared';
+    const tillClass = isUrgent
+      ? 'text-rose-700 font-black bg-rose-50 px-2 py-0.5 rounded border border-rose-200'
       : 'text-slate-700 font-semibold';
 
     const tr = document.createElement('tr');
@@ -4440,7 +4544,10 @@ function renderDjSheetTable() {
       <td class="text-right tabular-nums">${Number(dj.exchangeRate || job.exchangeRate || 161.81).toFixed(2)}</td>
       <td class="text-right tabular-nums font-black bg-amber-50/70 text-amber-900">${(Number(dj.totalEtb) || 0).toLocaleString('en-US', { minimumFractionDigits: 2 })} ETB</td>
       <td class="text-center">
-        <button onclick="openDjCostsModal('${job.id}')" class="bg-indigo-600 hover:bg-indigo-700 text-white text-[11px] font-bold px-2.5 py-1 rounded shadow-xs">Edit DJ</button>
+        <div class="inline-flex items-center gap-1">
+          <button onclick="openDjCostsModal('${job.id}')" class="bg-[#0284c7] hover:bg-[#0369a1] text-white text-[11px] font-bold px-2.5 py-1 rounded shadow-xs cursor-pointer">Edit DJ</button>
+          <button onclick="jumpToShipmentForJob('${job.id}')" class="border border-slate-300 bg-white hover:bg-slate-100 text-slate-700 text-[11px] font-semibold px-2 py-1 rounded cursor-pointer" title="Edit Shipment & Cargo Details">Shipment</button>
+        </div>
       </td>
     `;
     tbody.appendChild(tr);
