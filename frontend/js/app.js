@@ -2130,94 +2130,74 @@ function renderAllHrPages() {
   const o = cachedHrData.overview || {};
   const fmt = (v) => Number(v || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
-  // 1. HR Overview
+  // 1. HR Overview (Exact Dehab EV Care KPIs + Headcount + Expiring Contracts)
   if (document.getElementById('hrKpiEmployees')) document.getElementById('hrKpiEmployees').textContent = o.activeEmployees || 0;
-  if (document.getElementById('hrKpiStaffBreakdown')) {
-    document.getElementById('hrKpiStaffBreakdown').textContent = `${o.salariedEmployees || 0} Office Salaried · ${o.commissionEmployees || 0} Commission Agents`;
-  }
-  if (document.getElementById('hrKpiContracts')) document.getElementById('hrKpiContracts').textContent = o.activeContracts || 0;
-  if (document.getElementById('hrKpiMonthlyPayroll')) document.getElementById('hrKpiMonthlyPayroll').textContent = `${fmt(o.totalMonthlyPayroll)} ETB`;
-  if (document.getElementById('hrKpiPayrollPaid')) document.getElementById('hrKpiPayrollPaid').textContent = `${fmt(o.totalPayrollPaid)} ETB`;
-  if (document.getElementById('hrKpiLeaveAttSummary')) {
-    document.getElementById('hrKpiLeaveAttSummary').textContent = `${o.pendingLeaves || 0} pending leave requests · ${o.attendanceCount || 0} attendance logs`;
-  }
+  if (document.getElementById('hrKpiStaffBreakdown')) document.getElementById('hrKpiStaffBreakdown').textContent = `${o.totalEmployees || 0} total registered`;
+  if (document.getElementById('hrKpiTodayAtt')) document.getElementById('hrKpiTodayAtt').textContent = `${o.presentToday || 0} Present`;
+  if (document.getElementById('hrKpiTodayAttSub')) document.getElementById('hrKpiTodayAttSub').textContent = `${o.lateToday || 0} late · ${o.absentToday || 0} absent · ${o.onLeaveToday || 0} leave`;
+  if (document.getElementById('hrKpiPendingLeave')) document.getElementById('hrKpiPendingLeave').textContent = `${o.pendingLeaves || 0} Leave`;
+  if (document.getElementById('hrKpiContractsSub')) document.getElementById('hrKpiContractsSub').textContent = `${o.expiringContractsCount || 0} contracts expiring in 30d`;
+  if (document.getElementById('hrKpiMonthlyPayroll')) document.getElementById('hrKpiMonthlyPayroll').textContent = `ETB ${Number(o.totalMonthlyPayroll || 0).toLocaleString()}`;
+  if (document.getElementById('hrKpiDeptCountSub')) document.getElementById('hrKpiDeptCountSub').textContent = `${o.departmentCount || 0} departments`;
 
-  // 2. Employees (28-Attribute Directory Table)
-  const empHead = document.getElementById('hrEmpHead');
-  const empBody = document.getElementById('hrEmpBody');
-  if (empHead && empBody) {
-    empHead.innerHTML = `<tr class="bg-slate-50 border-b border-slate-200 text-[10px] font-bold uppercase text-slate-500">
-      <th class="py-3 px-4">Code / Full Name</th><th class="py-3 px-4">Job Title &amp; Dept</th><th class="py-3 px-4">Group &amp; Type</th>
-      <th class="py-3 px-4">Phone &amp; Bank Acc</th><th class="py-3 px-4 text-right">Base Salary</th><th class="py-3 px-4 text-center">Status</th><th class="py-3 px-4 text-right">Actions</th>
-    </tr>`;
-    const list = cachedHrData.employees || [];
-    empBody.innerHTML = list.length === 0
-      ? `<tr><td colspan="7" class="py-8 text-center text-slate-400">No employees recorded yet. Click "+ Add Employee".</td></tr>`
-      : list.map(e => {
-        const statusBadge = e.status === 'ACTIVE'
-          ? '<span class="px-2 py-0.5 rounded bg-emerald-100 text-emerald-800 font-bold text-[10px]">ACTIVE</span>'
-          : '<span class="px-2 py-0.5 rounded bg-slate-100 text-slate-700 font-bold text-[10px]">' + (e.status || 'ACTIVE') + '</span>';
-        const empCode = e.employeeCode || e.id;
-        const totalSalary = Number(e.baseSalary || e.basicSalary || 0);
-
-        return `<tr class="hover:bg-slate-50 border-b border-slate-100">
-          <td class="py-3 px-4">
-            <div class="font-bold text-slate-900">${escapeHtml(e.fullName)}</div>
-            <div class="text-[10px] text-sky-700 font-mono font-bold">${escapeHtml(empCode)}</div>
-          </td>
-          <td class="py-3 px-4">
-            <div class="font-semibold text-slate-800">${escapeHtml(e.jobTitle || e.roleTitle || 'Staff')}</div>
-            <div class="text-[10px] text-slate-500">${escapeHtml(e.department?.name || e.department || 'General')}</div>
-          </td>
-          <td class="py-3 px-4">
-            <div class="font-bold text-slate-700 text-[11px]">${e.employeeGroup || 'OFFICE'}</div>
-            <div class="text-[10px] text-slate-500">${e.employmentType || 'PERMANENT'}</div>
-          </td>
-          <td class="py-3 px-4 text-slate-600">
-            <div class="font-bold text-[#0284c7]">${escapeHtml(e.phone || '—')}</div>
-            <div class="text-[10px] text-slate-500">${escapeHtml(e.bankName || 'CBE')}: ${escapeHtml(e.bankAccount || '—')}</div>
-          </td>
-          <td class="py-3 px-4 text-right font-bold text-emerald-700 tabular-nums">${fmt(totalSalary)} ETB</td>
-          <td class="py-3 px-4 text-center">${statusBadge}</td>
-          <td class="py-3 px-4 text-right space-x-1.5">
-            <button onclick="openPrintableIdBadge('${e.id}')" class="px-2 py-1 rounded bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-[10px] inline-flex items-center gap-1 cursor-pointer" title="Print Barcode ID Badge">
-              <i data-lucide="qr-code" class="w-3 h-3"></i>
-              <span>🪪 ID Badge</span>
-            </button>
-            <button onclick="deleteHrItem('employees','${e.id}')" class="text-rose-500 hover:underline font-bold text-[11px] cursor-pointer">Delete</button>
-          </td>
-        </tr>`;
-      }).join('');
+  const ovDeptBody = document.getElementById('hrOvDeptBody');
+  if (ovDeptBody) {
+    const depts = o.departmentBreakdown || cachedHrData.departments || [];
+    ovDeptBody.innerHTML = depts.length === 0
+      ? `<tr><td colspan="3" class="py-6 text-center text-slate-400">No departments configured.</td></tr>`
+      : depts.map(d => `<tr class="hover:bg-slate-50"><td class="py-2.5 px-4 font-bold text-slate-800">${d.name}</td><td class="py-2.5 px-4 text-slate-600">${d.headName || '—'}</td><td class="py-2.5 px-4 text-right"><span class="px-2 py-0.5 rounded bg-sky-100 text-[#0d6efd] font-bold text-[11px]">${d.employeeCount ?? 0}</span></td></tr>`).join('');
+  }
+  const ovExpBody = document.getElementById('hrOvExpiringBody');
+  if (ovExpBody) {
+    const expList = o.expiringContracts || [];
+    ovExpBody.innerHTML = expList.length === 0
+      ? `<tr><td colspan="4" class="py-6 text-center text-slate-400">No contracts expiring within the next 30 days.</td></tr>`
+      : expList.map(c => `<tr class="hover:bg-slate-50"><td class="py-2.5 px-4 font-bold text-[#0d6efd]">${c.contractNumber || 'CTR'}</td><td class="py-2.5 px-4 font-semibold">${c.employeeName}</td><td class="py-2.5 px-4">${c.contractType}</td><td class="py-2.5 px-4 text-right text-rose-600 font-bold">${c.endDate}</td></tr>`).join('');
   }
 
-  // 3. Contracts
+  // 2. Employees Filter + Directory
+  const deptFilter = document.getElementById('hrEmpDeptFilter');
+  if (deptFilter) {
+    const curVal = deptFilter.value;
+    const depts = cachedHrData.departments || [];
+    deptFilter.innerHTML = `<option value="">All Departments</option>` + depts.map(d => `<option value="${d.name}">${d.name}</option>`).join('');
+    deptFilter.value = curVal;
+  }
+  if (typeof renderDehabEmployeesTable === 'function') renderDehabEmployeesTable();
+
+  // 3. Contracts (Exact Dehab columns)
   const conHead = document.getElementById('hrConHead');
   const conBody = document.getElementById('hrConBody');
   if (conHead && conBody) {
-    conHead.innerHTML = `<tr class="bg-slate-50 border-b border-slate-200 text-[10px] font-bold uppercase text-slate-500">
-      <th class="py-3 px-4">Employee</th><th class="py-3 px-4">Contract Type</th><th class="py-3 px-4">Start Date</th><th class="py-3 px-4">End Date</th><th class="py-3 px-4 text-right">Salary (ETB)</th><th class="py-3 px-4 text-right">Action</th>
+    conHead.innerHTML = `<tr class="bg-slate-50 border-b border-slate-200 text-[11px] font-bold text-slate-700">
+      <th class="py-3 px-4">Contract No.</th><th class="py-3 px-4">Employee</th><th class="py-3 px-4">Type</th><th class="py-3 px-4">Start Date</th><th class="py-3 px-4">End Date</th><th class="py-3 px-4 text-right">Basic Salary / Rate</th><th class="py-3 px-4">Status</th><th class="py-3 px-4 text-right">Actions</th>
     </tr>`;
     const list = cachedHrData.contracts || [];
     conBody.innerHTML = list.length === 0
-      ? `<tr><td colspan="6" class="py-8 text-center text-slate-400">No contracts added yet.</td></tr>`
+      ? `<tr><td colspan="8" class="py-8 text-center text-slate-400">No contracts recorded yet.</td></tr>`
       : list.map(c => `<tr class="hover:bg-slate-50">
+        <td class="py-3 px-4 font-bold text-[#0d6efd]">${c.contractNumber || 'CTR-001'}</td>
         <td class="py-3 px-4 font-bold text-slate-900">${c.employeeName}</td><td class="py-3 px-4">${c.contractType}</td>
         <td class="py-3 px-4">${c.startDate || '—'}</td><td class="py-3 px-4">${c.endDate || 'Indefinite'}</td>
-        <td class="py-3 px-4 text-right font-bold tabular-nums">${fmt(c.salaryEtb)} ETB</td>
+        <td class="py-3 px-4 text-right font-bold tabular-nums">ETB ${fmt(c.salaryEtb)}</td>
+        <td class="py-3 px-4"><span class="px-2 py-0.5 rounded bg-emerald-600 text-white font-bold text-[10px]">${c.status || 'ACTIVE'}</span></td>
         <td class="py-3 px-4 text-right"><button onclick="deleteHrItem('contracts','${c.id}')" class="text-rose-500 hover:underline font-bold cursor-pointer">Delete</button></td>
       </tr>`).join('');
   }
 
-  // 4. Grades
+  // 4. Grades (Exact Dehab columns)
   const grdHead = document.getElementById('hrGradeHead');
   const grdBody = document.getElementById('hrGradeBody');
   if (grdHead && grdBody) {
-    grdHead.innerHTML = `<tr class="bg-slate-50 border-b border-slate-200 text-[10px] font-bold uppercase text-slate-500">
-      <th class="py-3 px-4">Code</th><th class="py-3 px-4">Title</th><th class="py-3 px-4 text-right">Min Salary</th><th class="py-3 px-4 text-right">Max Salary</th><th class="py-3 px-4 text-right">Action</th>
+    grdHead.innerHTML = `<tr class="bg-slate-50 border-b border-slate-200 text-[11px] font-bold text-slate-700">
+      <th class="py-3 px-4">Code</th><th class="py-3 px-4">Grade Name</th><th class="py-3 px-4">Level</th><th class="py-3 px-4">Salary Range (ETB)</th><th class="py-3 px-4">Annual Leave</th><th class="py-3 px-4">Employees</th><th class="py-3 px-4 text-right">Actions</th>
     </tr>`;
     grdBody.innerHTML = (cachedHrData.grades || []).map(g => `<tr class="hover:bg-slate-50">
-      <td class="py-3 px-4 font-bold text-indigo-700">${g.code}</td><td class="py-3 px-4 font-semibold text-slate-800">${g.title}</td>
-      <td class="py-3 px-4 text-right tabular-nums">${fmt(g.minSalary)} ETB</td><td class="py-3 px-4 text-right tabular-nums">${fmt(g.maxSalary)} ETB</td>
+      <td class="py-3 px-4 font-bold text-[#0d6efd]">${g.code}</td><td class="py-3 px-4 font-semibold text-slate-800">${g.title}</td>
+      <td class="py-3 px-4">${g.level || 'Level 1'}</td>
+      <td class="py-3 px-4 tabular-nums">ETB ${Number(g.minSalary || 0).toLocaleString()} – ${Number(g.maxSalary || 0).toLocaleString()}</td>
+      <td class="py-3 px-4">${g.annualLeaveDays || 25} days/yr</td>
+      <td class="py-3 px-4 font-bold">${g.employeeCount ?? 0}</td>
       <td class="py-3 px-4 text-right"><button onclick="deleteHrItem('grades','${g.id}')" class="text-rose-500 hover:underline font-bold cursor-pointer">Delete</button></td>
     </tr>`).join('');
   }
@@ -2226,8 +2206,8 @@ function renderAllHrPages() {
   const alwHead = document.getElementById('hrAllowHead');
   const alwBody = document.getElementById('hrAllowBody');
   if (alwHead && alwBody) {
-    alwHead.innerHTML = `<tr class="bg-slate-50 border-b border-slate-200 text-[10px] font-bold uppercase text-slate-500">
-      <th class="py-3 px-4">Allowance Name</th><th class="py-3 px-4 text-right">Default Amount</th><th class="py-3 px-4 text-center">Taxable</th><th class="py-3 px-4 text-right">Action</th>
+    alwHead.innerHTML = `<tr class="bg-slate-50 border-b border-slate-200 text-[11px] font-bold text-slate-700">
+      <th class="py-3 px-4">Allowance Name</th><th class="py-3 px-4 text-right">Default Amount</th><th class="py-3 px-4 text-center">Taxable</th><th class="py-3 px-4 text-right">Actions</th>
     </tr>`;
     alwBody.innerHTML = (cachedHrData.allowances || []).map(a => `<tr class="hover:bg-slate-50">
       <td class="py-3 px-4 font-bold text-slate-900">${a.name}</td><td class="py-3 px-4 text-right font-semibold tabular-nums">${fmt(a.defaultAmount)} ETB</td>
@@ -2236,32 +2216,34 @@ function renderAllHrPages() {
     </tr>`).join('');
   }
 
-  // 6. Attendance Management
-  const attHead = document.getElementById('hrAttHead');
-  const attBody = document.getElementById('hrAttBody');
-  if (attHead && attBody) {
-    attHead.innerHTML = `<tr class="bg-slate-50 border-b border-slate-200 text-[10px] font-bold uppercase text-slate-500">
-      <th class="py-3 px-4">Date</th><th class="py-3 px-4">Employee</th><th class="py-3 px-4">Status</th><th class="py-3 px-4">Location / Port</th><th class="py-3 px-4">Check-In / Out</th><th class="py-3 px-4 text-right">Action</th>
+  // 6. Departments (Exact Dehab columns)
+  const depHead = document.getElementById('hrDeptHead');
+  const depBody = document.getElementById('hrDeptBody');
+  const depList = o.departmentBreakdown || cachedHrData.departments || [];
+  if (document.getElementById('hrDeptCountHeader')) document.getElementById('hrDeptCountHeader').textContent = `Departments (${depList.length})`;
+  if (depHead && depBody) {
+    depHead.innerHTML = `<tr class="bg-slate-50 border-b border-slate-200 text-[11px] font-bold text-slate-700">
+      <th class="py-3 px-4">Code</th><th class="py-3 px-4">Department Name</th><th class="py-3 px-4">Department Head</th><th class="py-3 px-4">Description</th><th class="py-3 px-4 text-center">Staff</th><th class="py-3 px-4 text-right">Actions</th>
     </tr>`;
-    const list = cachedHrData.attendance || [];
-    attBody.innerHTML = list.length === 0
-      ? `<tr><td colspan="6" class="py-8 text-center text-slate-400">No attendance logged yet. Click "+ Log Daily Attendance".</td></tr>`
-      : list.map(a => `<tr class="hover:bg-slate-50">
-        <td class="py-3 px-4 font-bold text-slate-800">${a.date}</td>
-        <td class="py-3 px-4 font-bold text-slate-900">${a.employeeName}</td>
-        <td class="py-3 px-4"><span class="px-2 py-0.5 rounded bg-sky-100 text-sky-800 font-bold text-[10px]">${a.status}</span></td>
-        <td class="py-3 px-4 text-slate-600">${a.location || 'Office'}</td>
-        <td class="py-3 px-4 text-slate-600">${a.checkIn || '08:30'} — ${a.checkOut || '17:30'}</td>
-        <td class="py-3 px-4 text-right"><button onclick="deleteHrItem('attendance','${a.id}')" class="text-rose-500 hover:underline font-bold cursor-pointer">Delete</button></td>
-      </tr>`).join('');
+    depBody.innerHTML = depList.map(d => `<tr class="hover:bg-slate-50">
+      <td class="py-3 px-4 font-bold text-slate-900">${d.code || (d.name || '').slice(0, 4).toUpperCase()}</td>
+      <td class="py-3 px-4 font-bold text-slate-900">${d.name}</td>
+      <td class="py-3 px-4 text-slate-700">${d.headName || '—'}</td>
+      <td class="py-3 px-4 text-slate-500">${d.description || '—'}</td>
+      <td class="py-3 px-4 text-center"><span class="px-2 py-0.5 rounded bg-sky-100 text-[#0d6efd] font-bold text-[11px]">${d.employeeCount ?? 0}</span></td>
+      <td class="py-3 px-4 text-right"><button onclick="deleteHrItem('departments','${d.id}')" class="text-rose-500 hover:underline font-bold cursor-pointer">Delete</button></td>
+    </tr>`).join('');
   }
 
-  // 7. Leave Management
+  // 7. Attendance Terminal
+  if (typeof renderAttendanceViews === 'function') renderAttendanceViews();
+
+  // 8. Leave Management
   const lvHead = document.getElementById('hrLeaveHead');
   const lvBody = document.getElementById('hrLeaveBody');
   if (lvHead && lvBody) {
-    lvHead.innerHTML = `<tr class="bg-slate-50 border-b border-slate-200 text-[10px] font-bold uppercase text-slate-500">
-      <th class="py-3 px-4">Employee</th><th class="py-3 px-4">Type</th><th class="py-3 px-4">Dates (Days)</th><th class="py-3 px-4">Reason</th><th class="py-3 px-4 text-center">Status</th><th class="py-3 px-4 text-right">Action</th>
+    lvHead.innerHTML = `<tr class="bg-slate-50 border-b border-slate-200 text-[11px] font-bold text-slate-700">
+      <th class="py-3 px-4">Employee</th><th class="py-3 px-4">Type</th><th class="py-3 px-4">Dates (Days)</th><th class="py-3 px-4">Reason</th><th class="py-3 px-4 text-center">Status</th><th class="py-3 px-4 text-right">Actions</th>
     </tr>`;
     const list = cachedHrData.leaveRequests || [];
     lvBody.innerHTML = list.length === 0
@@ -2269,8 +2251,7 @@ function renderAllHrPages() {
       : list.map(l => {
         const badge = l.status === 'APPROVED' ? 'badge-paid' : (l.status === 'REJECTED' ? 'bg-rose-100 text-rose-700 px-2 py-0.5 rounded-full text-[10px] font-bold' : 'badge-held');
         return `<tr class="hover:bg-slate-50">
-          <td class="py-3 px-4 font-bold text-slate-900">${l.employeeName}</td>
-          <td class="py-3 px-4">${l.leaveType}</td>
+          <td class="py-3 px-4 font-bold text-slate-900">${l.employeeName}</td><td class="py-3 px-4">${l.leaveType}</td>
           <td class="py-3 px-4">${l.startDate} ➔ ${l.endDate} <span class="font-bold">(${l.days}d)</span></td>
           <td class="py-3 px-4 text-slate-600">${l.reason || '—'}</td>
           <td class="py-3 px-4 text-center"><span class="badge-pill ${badge}">${l.status}</span></td>
@@ -2282,16 +2263,16 @@ function renderAllHrPages() {
       }).join('');
   }
 
-  // 8. Payroll (Batch — Ethiopian Income Tax + 7%/11% Pension + OT + Advances)
+  // 9. Payroll (Batch) + Print Sheet
   const pbHead = document.getElementById('hrPayBatchHead');
   const pbBody = document.getElementById('hrPayBatchBody');
   if (pbHead && pbBody) {
-    pbHead.innerHTML = `<tr class="bg-slate-50 border-b border-slate-200 text-[10px] font-bold uppercase text-slate-500">
-      <th class="py-3 px-4">Month / Date</th><th class="py-3 px-4 text-center">Staff</th><th class="py-3 px-4 text-right">Gross + OT</th><th class="py-3 px-4 text-right">Tax &amp; 7% Pen.</th><th class="py-3 px-4 text-right">11% Co. Pen.</th><th class="py-3 px-4 text-right">Net Paid (ETB)</th><th class="py-3 px-4 text-center">Finance Sync</th>
+    pbHead.innerHTML = `<tr class="bg-slate-50 border-b border-slate-200 text-[11px] font-bold text-slate-700">
+      <th class="py-3 px-4">Month / Date</th><th class="py-3 px-4 text-center">Staff</th><th class="py-3 px-4 text-right">Gross + OT</th><th class="py-3 px-4 text-right">Tax &amp; 7% Pen.</th><th class="py-3 px-4 text-right">11% Co. Pen.</th><th class="py-3 px-4 text-right">Net Paid (ETB)</th><th class="py-3 px-4 text-center">Sync</th><th class="py-3 px-4 text-right">Print</th>
     </tr>`;
     const list = cachedHrData.payrollRuns || [];
     pbBody.innerHTML = list.length === 0
-      ? `<tr><td colspan="7" class="py-8 text-center text-slate-400">No batch payroll runs yet.</td></tr>`
+      ? `<tr><td colspan="8" class="py-8 text-center text-slate-400">No batch payroll runs yet.</td></tr>`
       : list.map(r => `<tr class="hover:bg-slate-50">
         <td class="py-3 px-4"><div class="font-bold text-slate-900">${r.month}</div><div class="text-[10px] text-slate-400">${r.runDate}</div></td>
         <td class="py-3 px-4 text-center font-bold">${r.employeeCount}</td>
@@ -2299,23 +2280,23 @@ function renderAllHrPages() {
         <td class="py-3 px-4 text-right text-rose-600 tabular-nums">-${fmt(r.deductionsEtb)}</td>
         <td class="py-3 px-4 text-right text-slate-600 tabular-nums">${fmt(r.totalEmployerPension || 0)}</td>
         <td class="py-3 px-4 text-right font-extrabold text-emerald-700 tabular-nums">${fmt(r.totalNetPay)} ETB</td>
-        <td class="py-3 px-4 text-center">${r.syncedToFinance ? '<span class="badge-pill badge-paid">SYNCED TO WOCHI</span>' : '<span class="badge-pill badge-held">HR ONLY</span>'}</td>
+        <td class="py-3 px-4 text-center">${r.syncedToFinance ? '<span class="badge-pill badge-paid">WOCHI</span>' : '<span class="badge-pill badge-held">HR ONLY</span>'}</td>
+        <td class="py-3 px-4 text-right"><button onclick="printDehabPayrollSheet('${r.id}')" class="px-2.5 py-1 border border-slate-300 rounded text-[11px] font-bold hover:bg-slate-50 cursor-pointer">Print Sheet</button></td>
       </tr>`).join('');
   }
 
-  // 9. Payroll (Individual & Per-Container Commissions)
+  // 10. Payroll (Individual & Per-Container Commissions)
   const piHead = document.getElementById('hrPayIndHead');
   const piBody = document.getElementById('hrPayIndBody');
   if (piHead && piBody) {
-    piHead.innerHTML = `<tr class="bg-slate-50 border-b border-slate-200 text-[10px] font-bold uppercase text-slate-500">
+    piHead.innerHTML = `<tr class="bg-slate-50 border-b border-slate-200 text-[11px] font-bold text-slate-700">
       <th class="py-3 px-4">Date</th><th class="py-3 px-4">Employee</th><th class="py-3 px-4">Type / Job Ref</th><th class="py-3 px-4 text-center">Containers × Rate</th><th class="py-3 px-4 text-right">Total Paid (ETB)</th><th class="py-3 px-4 text-center">Sync</th>
     </tr>`;
     const list = cachedHrData.individualPayouts || [];
     piBody.innerHTML = list.length === 0
       ? `<tr><td colspan="6" class="py-8 text-center text-slate-400">No individual or container commission payouts yet.</td></tr>`
       : list.map(p => `<tr class="hover:bg-slate-50">
-        <td class="py-3 px-4 text-slate-600">${p.payDate || p.date}</td>
-        <td class="py-3 px-4 font-bold text-slate-900">${p.employeeName}</td>
+        <td class="py-3 px-4 text-slate-600">${p.payDate || p.date}</td><td class="py-3 px-4 font-bold text-slate-900">${p.employeeName}</td>
         <td class="py-3 px-4"><span class="px-2 py-0.5 rounded bg-amber-100 text-amber-800 font-bold text-[10px]">${p.payoutType}</span> ${p.jobRef ? `· <span class="font-bold text-sky-700">${p.jobRef}</span>` : ''}</td>
         <td class="py-3 px-4 text-center">${p.payoutType === 'COMMISSION' ? `${p.containerCount} × ${fmt(p.ratePerContainer)}` : (p.notes || '—')}</td>
         <td class="py-3 px-4 text-right font-extrabold text-emerald-700 tabular-nums">${fmt(p.totalPay ?? p.amountEtb)} ETB</td>
@@ -2323,58 +2304,45 @@ function renderAllHrPages() {
       </tr>`).join('');
   }
 
-  // 10. Departments
-  const depHead = document.getElementById('hrDeptHead');
-  const depBody = document.getElementById('hrDeptBody');
-  if (depHead && depBody) {
-    depHead.innerHTML = `<tr class="bg-slate-50 border-b border-slate-200 text-[10px] font-bold uppercase text-slate-500">
-      <th class="py-3 px-4">Department</th><th class="py-3 px-4">Head of Dept</th><th class="py-3 px-4">Description</th><th class="py-3 px-4 text-center">Staff</th><th class="py-3 px-4 text-right">Action</th>
-    </tr>`;
-    const list = o.departmentBreakdown || cachedHrData.departments || [];
-    depBody.innerHTML = list.map(d => `<tr class="hover:bg-slate-50">
-      <td class="py-3 px-4 font-bold text-slate-900">${d.name}</td>
-      <td class="py-3 px-4 text-slate-600">${d.headName || '—'}</td>
-      <td class="py-3 px-4 text-slate-500">${d.description || '—'}</td>
-      <td class="py-3 px-4 text-center font-bold">${d.employeeCount ?? 0}</td>
-      <td class="py-3 px-4 text-right"><button onclick="deleteHrItem('departments','${d.id}')" class="text-rose-500 hover:underline font-bold cursor-pointer">Delete</button></td>
-    </tr>`).join('');
-  }
-
-  // 11. Overtime (OT)
+  // 11. Overtime (OT) (Exact Dehab columns)
   const otHead = document.getElementById('hrOtHead');
   const otBody = document.getElementById('hrOtBody');
   if (otHead && otBody) {
-    otHead.innerHTML = `<tr class="bg-slate-50 border-b border-slate-200 text-[10px] font-bold uppercase text-slate-500">
-      <th class="py-3 px-4">Date</th><th class="py-3 px-4">Employee</th><th class="py-3 px-4 text-center">Hours × Mult.</th><th class="py-3 px-4 text-right">OT Pay (ETB)</th><th class="py-3 px-4">Reason</th><th class="py-3 px-4 text-right">Action</th>
+    otHead.innerHTML = `<tr class="bg-slate-50 border-b border-slate-200 text-[11px] font-bold text-slate-700">
+      <th class="py-3 px-4">Date</th><th class="py-3 px-4">Employee</th><th class="py-3 px-4">Hours</th><th class="py-3 px-4">Rate</th><th class="py-3 px-4">OT Pay (ETB)</th><th class="py-3 px-4">Reason</th><th class="py-3 px-4">Status</th><th class="py-3 px-4 text-right">Actions</th>
     </tr>`;
     const list = cachedHrData.overtime || [];
+    const rateLabel = (m) => Number(m) === 1.75 ? 'Night (1.75x)' : (Number(m) === 2 ? 'Weekend (2.0x)' : (Number(m) === 2.5 ? 'Holiday (2.5x)' : 'Normal Day (1.5x)'));
     otBody.innerHTML = list.length === 0
-      ? `<tr><td colspan="6" class="py-8 text-center text-slate-400">No overtime hours logged yet.</td></tr>`
+      ? `<tr><td colspan="8" class="py-8 text-center text-slate-400">No overtime hours logged yet.</td></tr>`
       : list.map(ot => `<tr class="hover:bg-slate-50">
-        <td class="py-3 px-4 text-slate-600">${ot.date}</td>
-        <td class="py-3 px-4 font-bold text-slate-900">${ot.employeeName}</td>
-        <td class="py-3 px-4 text-center font-semibold">${ot.hours}h × ${ot.multiplier}×</td>
-        <td class="py-3 px-4 text-right font-bold text-emerald-700 tabular-nums">${fmt(ot.otPayEtb)} ETB</td>
-        <td class="py-3 px-4 text-slate-600">${ot.reason || '—'}</td>
+        <td class="py-3 px-4 text-slate-700">${ot.date}</td>
+        <td class="py-3 px-4 font-semibold text-slate-900">${ot.employeeName}</td>
+        <td class="py-3 px-4">${ot.hours} hrs</td>
+        <td class="py-3 px-4">${rateLabel(ot.multiplier)}</td>
+        <td class="py-3 px-4 font-bold text-[#0d6efd] tabular-nums">ETB ${Number(ot.otPayEtb || 0).toLocaleString()}</td>
+        <td class="py-3 px-4 text-slate-600">${ot.reason || '-'}</td>
+        <td class="py-3 px-4"><span class="px-2 py-0.5 rounded bg-emerald-600 text-white font-bold text-[10px]">${ot.status || 'APPROVED'}</span></td>
         <td class="py-3 px-4 text-right"><button onclick="deleteHrItem('overtime','${ot.id}')" class="text-rose-500 hover:underline font-bold cursor-pointer">Delete</button></td>
       </tr>`).join('');
   }
 
-  // 12. Absence Tracking
+  // 12. Absence Tracking (Exact Dehab columns)
   const absHead = document.getElementById('hrAbsHead');
   const absBody = document.getElementById('hrAbsBody');
   if (absHead && absBody) {
-    absHead.innerHTML = `<tr class="bg-slate-50 border-b border-slate-200 text-[10px] font-bold uppercase text-slate-500">
-      <th class="py-3 px-4">Date</th><th class="py-3 px-4">Employee</th><th class="py-3 px-4 text-center">Days</th><th class="py-3 px-4 text-center">Deductible</th><th class="py-3 px-4">Reason</th><th class="py-3 px-4 text-right">Action</th>
+    absHead.innerHTML = `<tr class="bg-slate-50 border-b border-slate-200 text-[11px] font-bold text-slate-700">
+      <th class="py-3 px-4">Date</th><th class="py-3 px-4">Employee</th><th class="py-3 px-4">Type</th><th class="py-3 px-4">Days</th><th class="py-3 px-4">Deduct from Salary?</th><th class="py-3 px-4">Notes</th><th class="py-3 px-4 text-right">Actions</th>
     </tr>`;
     const list = cachedHrData.absences || [];
     absBody.innerHTML = list.length === 0
-      ? `<tr><td colspan="6" class="py-8 text-center text-slate-400">No absences recorded yet.</td></tr>`
+      ? `<tr><td colspan="7" class="py-8 text-center text-slate-400">No absence records found.</td></tr>`
       : list.map(ab => `<tr class="hover:bg-slate-50">
         <td class="py-3 px-4 text-slate-600">${ab.date}</td>
         <td class="py-3 px-4 font-bold text-slate-900">${ab.employeeName}</td>
-        <td class="py-3 px-4 text-center font-bold">${ab.days}</td>
-        <td class="py-3 px-4 text-center">${ab.deductible ? '<span class="px-2 py-0.5 rounded bg-rose-100 text-rose-700 font-bold text-[10px]">YES</span>' : 'No'}</td>
+        <td class="py-3 px-4">${ab.absenceType || 'UNEXCUSED'}</td>
+        <td class="py-3 px-4 font-bold">${ab.days}</td>
+        <td class="py-3 px-4">${ab.deductible ? '<span class="px-2 py-0.5 rounded bg-rose-100 text-rose-700 font-bold text-[10px]">YES</span>' : 'No'}</td>
         <td class="py-3 px-4 text-slate-600">${ab.reason || '—'}</td>
         <td class="py-3 px-4 text-right"><button onclick="deleteHrItem('absences','${ab.id}')" class="text-rose-500 hover:underline font-bold cursor-pointer">Delete</button></td>
       </tr>`).join('');
@@ -2384,15 +2352,14 @@ function renderAllHrPages() {
   const advHead = document.getElementById('hrAdvHead');
   const advBody = document.getElementById('hrAdvBody');
   if (advHead && advBody) {
-    advHead.innerHTML = `<tr class="bg-slate-50 border-b border-slate-200 text-[10px] font-bold uppercase text-slate-500">
+    advHead.innerHTML = `<tr class="bg-slate-50 border-b border-slate-200 text-[11px] font-bold text-slate-700">
       <th class="py-3 px-4">Date</th><th class="py-3 px-4">Employee</th><th class="py-3 px-4 text-right">Amount</th><th class="py-3 px-4 text-right">Monthly Ded.</th><th class="py-3 px-4 text-right">Remaining</th><th class="py-3 px-4 text-center">Status</th><th class="py-3 px-4 text-right">Action</th>
     </tr>`;
     const list = cachedHrData.advances || [];
     advBody.innerHTML = list.length === 0
       ? `<tr><td colspan="7" class="py-8 text-center text-slate-400">No salary advances issued yet.</td></tr>`
       : list.map(av => `<tr class="hover:bg-slate-50">
-        <td class="py-3 px-4 text-slate-600">${av.date}</td>
-        <td class="py-3 px-4 font-bold text-slate-900">${av.employeeName}</td>
+        <td class="py-3 px-4 text-slate-600">${av.date}</td><td class="py-3 px-4 font-bold text-slate-900">${av.employeeName}</td>
         <td class="py-3 px-4 text-right tabular-nums">${fmt(av.amountEtb)} ETB</td>
         <td class="py-3 px-4 text-right tabular-nums">${fmt(av.monthlyDeductionEtb)} ETB</td>
         <td class="py-3 px-4 text-right font-bold text-rose-700 tabular-nums">${fmt(av.remainingBalanceEtb)} ETB</td>
@@ -2401,6 +2368,7 @@ function renderAllHrPages() {
       </tr>`).join('');
   }
 
+  if (typeof renderDehabExtendedHrPages === 'function') renderDehabExtendedHrPages();
   refreshIcons();
 }
 
@@ -2459,13 +2427,15 @@ function openHrModal(kind) {
   } else if (kind === 'grade') {
     titleEl.textContent = 'Add Grade & Level';
     fieldsEl.innerHTML = `
-      <div class="grid grid-cols-2 gap-2">
+      <div class="grid grid-cols-3 gap-2">
         <div><label class="block font-bold mb-1">Grade Code *</label><input id="hrGrdCode" class="w-full border border-slate-300 rounded-lg px-3 py-2" placeholder="G-5"></div>
-        <div><label class="block font-bold mb-1">Title *</label><input id="hrGrdTitle" class="w-full border border-slate-300 rounded-lg px-3 py-2" placeholder="Senior Officer"></div>
+        <div><label class="block font-bold mb-1">Grade Name *</label><input id="hrGrdTitle" class="w-full border border-slate-300 rounded-lg px-3 py-2" placeholder="Senior Officer"></div>
+        <div><label class="block font-bold mb-1">Level</label><input id="hrGrdLevel" value="Level 2" class="w-full border border-slate-300 rounded-lg px-3 py-2"></div>
       </div>
-      <div class="grid grid-cols-2 gap-2">
+      <div class="grid grid-cols-3 gap-2">
         <div><label class="block font-bold mb-1">Min Salary (ETB)</label><input type="number" id="hrGrdMin" class="w-full border border-slate-300 rounded-lg px-3 py-2"></div>
         <div><label class="block font-bold mb-1">Max Salary (ETB)</label><input type="number" id="hrGrdMax" class="w-full border border-slate-300 rounded-lg px-3 py-2"></div>
+        <div><label class="block font-bold mb-1">Annual Leave (Days)</label><input type="number" id="hrGrdLeave" value="25" class="w-full border border-slate-300 rounded-lg px-3 py-2"></div>
       </div>
     `;
   } else if (kind === 'allowance') {
@@ -2548,10 +2518,13 @@ function openHrModal(kind) {
       }
     }, 30);
   } else if (kind === 'department') {
-    titleEl.textContent = 'Add Department';
+    titleEl.textContent = 'New Department';
     fieldsEl.innerHTML = `
-      <div><label class="block font-bold mb-1">Department Name *</label><input id="hrDepName" class="w-full border border-slate-300 rounded-lg px-3 py-2" placeholder="e.g. Djibouti Transit"></div>
-      <div><label class="block font-bold mb-1">Head of Department</label><input id="hrDepHead" class="w-full border border-slate-300 rounded-lg px-3 py-2" placeholder="Optional"></div>
+      <div class="grid grid-cols-2 gap-2">
+        <div><label class="block font-bold mb-1">Code *</label><input id="hrDepCode" class="w-full border border-slate-300 rounded-lg px-3 py-2" placeholder="e.g. MECH"></div>
+        <div><label class="block font-bold mb-1">Department Name *</label><input id="hrDepName" class="w-full border border-slate-300 rounded-lg px-3 py-2" placeholder="e.g. Djibouti Transit"></div>
+      </div>
+      <div><label class="block font-bold mb-1">Department Head</label><input id="hrDepHead" class="w-full border border-slate-300 rounded-lg px-3 py-2" placeholder="Optional"></div>
       <div><label class="block font-bold mb-1">Description</label><input id="hrDepDesc" class="w-full border border-slate-300 rounded-lg px-3 py-2" placeholder="Role & scope"></div>
     `;
   } else if (kind === 'overtime') {
@@ -2562,7 +2535,7 @@ function openHrModal(kind) {
       <div class="grid grid-cols-3 gap-2">
         <div><label class="block font-bold mb-1">Date</label><input type="date" id="hrOtDate" value="${today}" class="w-full border border-slate-300 rounded-lg px-3 py-2"></div>
         <div><label class="block font-bold mb-1">Hours *</label><input type="number" id="hrOtHours" value="2" step="0.5" class="w-full border border-slate-300 rounded-lg px-3 py-2"></div>
-        <div><label class="block font-bold mb-1">Multiplier</label><select id="hrOtMult" class="w-full border border-slate-300 rounded-lg px-3 py-2 bg-white"><option value="1.5">1.5× (Normal OT)</option><option value="2">2.0× (Night / Weekend)</option><option value="2.5">2.5× (Public Holiday)</option></select></div>
+        <div><label class="block font-bold mb-1">Rate (Ethiopian Law)</label><select id="hrOtMult" class="w-full border border-slate-300 rounded-lg px-3 py-2 bg-white"><option value="1.5">Normal Day (1.5x)</option><option value="1.75">Night OT (1.75x)</option><option value="2">Weekend (2.0x)</option><option value="2.5">Public Holiday (2.5x)</option></select></div>
       </div>
       <div><label class="block font-bold mb-1">Reason / Task</label><input id="hrOtReason" class="w-full border border-slate-300 rounded-lg px-3 py-2" placeholder="e.g. Urgent Customs Declaration"></div>
     `;
@@ -2571,15 +2544,16 @@ function openHrModal(kind) {
     const today = new Date().toISOString().slice(0, 10);
     fieldsEl.innerHTML = `
       <div><label class="block font-bold mb-1">Employee *</label><select id="hrAbsEmp" class="w-full border border-slate-300 rounded-lg px-3 py-2 bg-white">${empOptions || '<option value="">Add employees first</option>'}</select></div>
-      <div class="grid grid-cols-2 gap-2">
+      <div class="grid grid-cols-3 gap-2">
         <div><label class="block font-bold mb-1">Date</label><input type="date" id="hrAbsDate" value="${today}" class="w-full border border-slate-300 rounded-lg px-3 py-2"></div>
+        <div><label class="block font-bold mb-1">Type</label><select id="hrAbsType" class="w-full border border-slate-300 rounded-lg px-3 py-2 bg-white"><option value="UNEXCUSED">Unexcused</option><option value="SICK_UNPAID">Sick (Unpaid)</option><option value="PERSONAL">Personal</option><option value="OTHER">Other</option></select></div>
         <div><label class="block font-bold mb-1">Days</label><input type="number" id="hrAbsDays" value="1" min="0.5" step="0.5" class="w-full border border-slate-300 rounded-lg px-3 py-2"></div>
       </div>
       <div class="flex items-center gap-2 bg-rose-50 border border-rose-200 rounded-lg p-2.5">
         <input type="checkbox" id="hrAbsDed" checked class="w-4 h-4 accent-rose-600">
-        <label for="hrAbsDed" class="font-semibold text-rose-900 cursor-pointer">Deduct from Monthly Batch Payroll</label>
+        <label for="hrAbsDed" class="font-semibold text-rose-900 cursor-pointer">Deduct from Salary (Monthly Batch Payroll)</label>
       </div>
-      <div><label class="block font-bold mb-1">Reason</label><input id="hrAbsReason" class="w-full border border-slate-300 rounded-lg px-3 py-2" placeholder="Optional"></div>
+      <div><label class="block font-bold mb-1">Notes</label><input id="hrAbsReason" class="w-full border border-slate-300 rounded-lg px-3 py-2" placeholder="Optional"></div>
     `;
   } else if (kind === 'advance') {
     titleEl.textContent = 'Issue Staff Salary Advance';
@@ -2598,6 +2572,19 @@ function openHrModal(kind) {
       </div>
       <div><label class="block font-bold mb-1">Reason</label><input id="hrAdvReason" class="w-full border border-slate-300 rounded-lg px-3 py-2" placeholder="Optional"></div>
     `;
+  } else if (kind === 'disciplinary') {
+    titleEl.textContent = 'Add Disciplinary / Document Record';
+    const today = new Date().toISOString().slice(0, 10);
+    fieldsEl.innerHTML = `
+      <div><label class="block font-bold mb-1">Employee *</label><select id="hrDiscEmp" class="w-full border border-slate-300 rounded-lg px-3 py-2 bg-white">${empOptions || '<option value="">Add employees first</option>'}</select></div>
+      <div class="grid grid-cols-3 gap-2">
+        <div><label class="block font-bold mb-1">Type</label><select id="hrDiscType" class="w-full border border-slate-300 rounded-lg px-3 py-2 bg-white"><option value="WARNING">Warning</option><option value="SUSPENSION">Suspension</option><option value="APPRECIATION">Appreciation</option><option value="DOCUMENT">Employee Document</option></select></div>
+        <div><label class="block font-bold mb-1">Severity</label><select id="hrDiscSev" class="w-full border border-slate-300 rounded-lg px-3 py-2 bg-white"><option value="VERBAL">Verbal</option><option value="WRITTEN">Written</option><option value="FINAL">Final</option></select></div>
+        <div><label class="block font-bold mb-1">Date</label><input type="date" id="hrDiscDate" value="${today}" class="w-full border border-slate-300 rounded-lg px-3 py-2"></div>
+      </div>
+      <div><label class="block font-bold mb-1">Title *</label><input id="hrDiscTitle" class="w-full border border-slate-300 rounded-lg px-3 py-2" placeholder="e.g. Late Attendance Warning or ID Copy"></div>
+      <div><label class="block font-bold mb-1">Action Taken / Notes</label><input id="hrDiscAction" class="w-full border border-slate-300 rounded-lg px-3 py-2"></div>
+    `;
   }
 
   document.getElementById('modalHrForm').classList.remove('hidden');
@@ -2606,6 +2593,9 @@ function openHrModal(kind) {
 
 async function submitHrForm() {
   const kind = document.getElementById('hrModalKind').value;
+  if (kind === 'dehab_employee' && typeof saveDehabEmployee === 'function') {
+    return saveDehabEmployee();
+  }
   let url = '';
   let payload = {};
 
@@ -2637,8 +2627,10 @@ async function submitHrForm() {
     payload = {
       code: document.getElementById('hrGrdCode').value.trim(),
       title: document.getElementById('hrGrdTitle').value.trim(),
+      level: document.getElementById('hrGrdLevel')?.value?.trim() || 'Level 1',
       minSalary: Number(document.getElementById('hrGrdMin').value || 0),
-      maxSalary: Number(document.getElementById('hrGrdMax').value || 0)
+      maxSalary: Number(document.getElementById('hrGrdMax').value || 0),
+      annualLeaveDays: Number(document.getElementById('hrGrdLeave')?.value || 25)
     };
   } else if (kind === 'allowance') {
     url = '/api/hr/allowances';
@@ -2696,6 +2688,7 @@ async function submitHrForm() {
   } else if (kind === 'department') {
     url = '/api/hr/departments';
     payload = {
+      code: document.getElementById('hrDepCode')?.value?.trim() || '',
       name: document.getElementById('hrDepName').value.trim(),
       headName: document.getElementById('hrDepHead').value.trim(),
       description: document.getElementById('hrDepDesc').value.trim()
@@ -2718,6 +2711,7 @@ async function submitHrForm() {
       employeeId: sel.value,
       employeeName: sel.options[sel.selectedIndex]?.dataset?.name || sel.value,
       date: document.getElementById('hrAbsDate').value,
+      absenceType: document.getElementById('hrAbsType')?.value || 'UNEXCUSED',
       days: Number(document.getElementById('hrAbsDays').value || 1),
       deductible: Boolean(document.getElementById('hrAbsDed').checked),
       reason: document.getElementById('hrAbsReason').value.trim()
@@ -2734,6 +2728,18 @@ async function submitHrForm() {
       accountSource: document.getElementById('hrAdvAcc').value,
       syncToFinance: Boolean(document.getElementById('hrAdvSync').checked),
       reason: document.getElementById('hrAdvReason').value.trim()
+    };
+  } else if (kind === 'disciplinary') {
+    const sel = document.getElementById('hrDiscEmp');
+    url = '/api/hr/disciplinary';
+    payload = {
+      employeeId: sel.value,
+      employeeName: sel.options[sel.selectedIndex]?.dataset?.name || sel.value,
+      recordType: document.getElementById('hrDiscType').value,
+      severity: document.getElementById('hrDiscSev').value,
+      incidentDate: document.getElementById('hrDiscDate').value,
+      title: document.getElementById('hrDiscTitle').value.trim(),
+      actionTaken: document.getElementById('hrDiscAction').value.trim()
     };
   }
 
