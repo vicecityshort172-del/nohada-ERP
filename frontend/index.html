@@ -234,6 +234,21 @@
       border-radius: 8px !important;
       border: 1px solid #e2e8f0;
     }
+    /* Toast Animations & Styling */
+    @keyframes toastSlideIn {
+      from { transform: translateY(100%) scale(0.95); opacity: 0; }
+      to { transform: translateY(0) scale(1); opacity: 1; }
+    }
+    @keyframes toastFadeOut {
+      from { opacity: 1; transform: translateY(0) scale(1); }
+      to { opacity: 0; transform: translateY(20px) scale(0.9); }
+    }
+    .toast-enter {
+      animation: toastSlideIn 0.3s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+    }
+    .toast-exit {
+      animation: toastFadeOut 0.25s ease-in forwards;
+    }
   </style>
 </head>
 <body class="bg-slate-50 text-slate-800 flex h-screen overflow-hidden">
@@ -5097,6 +5112,9 @@
       </form>
     </div>
   </div>
+
+  <!-- GLOBAL TOAST NOTIFICATION CONTAINER (Top-Right / Bottom-Right Floating) -->
+  <div id="toastContainer" class="fixed bottom-5 right-5 z-[9999] flex flex-col gap-2.5 max-w-sm w-full pointer-events-none px-4 sm:px-0"></div>
 
   <!-- SheetJS for .xlsx/.xls/.csv Real Excel Import -->
   <script src="https://cdn.sheetjs.com/xlsx-0.20.1/package/dist/xlsx.full.min.js"></script>

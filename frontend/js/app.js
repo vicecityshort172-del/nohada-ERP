@@ -3,6 +3,75 @@
 // Matches Wise Digital Garage System UI Specification 1:1
 // =============================================================================
 
+// =============================================================================
+// GLOBAL TOAST NOTIFICATION SYSTEM (Replaces native browser alert())
+// =============================================================================
+function showToast(message, type = 'info', duration = 4000) {
+  const container = document.getElementById('toastContainer');
+  if (!container) {
+    console.log(`[${type.toUpperCase()}] ${message}`);
+    return;
+  }
+
+  const toastId = 'toast_' + Date.now() + '_' + Math.random().toString(36).substring(2, 6);
+
+  const icons = {
+    success: '<svg class="w-5 h-5 text-emerald-500 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"></path></svg>',
+    error: '<svg class="w-5 h-5 text-rose-500 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 14l2-2m0 0l2-2m-2 2l-2-2m2 2l2 2m7-2a9 9 0 11-18 0 9 9 0 0118 0z"></path></svg>',
+    warning: '<svg class="w-5 h-5 text-amber-500 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"></path></svg>',
+    info: '<svg class="w-5 h-5 text-sky-500 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"></path></svg>'
+  };
+
+  const borders = {
+    success: 'border-emerald-200 bg-white text-slate-800 shadow-emerald-500/10',
+    error: 'border-rose-200 bg-white text-slate-800 shadow-rose-500/10',
+    warning: 'border-amber-200 bg-white text-slate-800 shadow-amber-500/10',
+    info: 'border-sky-200 bg-white text-slate-800 shadow-sky-500/10'
+  };
+
+  const toast = document.createElement('div');
+  toast.id = toastId;
+  toast.className = `toast-enter pointer-events-auto flex items-center justify-between gap-3 p-3.5 rounded-xl border shadow-lg ${borders[type] || borders.info} text-xs font-semibold leading-snug`;
+
+  toast.innerHTML = `
+    <div class="flex items-center gap-2.5 min-w-0">
+      ${icons[type] || icons.info}
+      <span class="truncate">${message}</span>
+    </div>
+    <button onclick="dismissToast('${toastId}')" class="text-slate-400 hover:text-slate-600 p-1 rounded-lg shrink-0 transition">
+      <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path></svg>
+    </button>
+  `;
+
+  container.appendChild(toast);
+
+  setTimeout(() => {
+    dismissToast(toastId);
+  }, duration);
+}
+
+function dismissToast(id) {
+  const el = document.getElementById(id);
+  if (!el) return;
+  el.classList.remove('toast-enter');
+  el.classList.add('toast-exit');
+  setTimeout(() => {
+    if (el.parentNode) el.parentNode.removeChild(el);
+  }, 250);
+}
+
+// Override window.alert globally to use showToast
+window.alert = function(msg) {
+  let type = 'info';
+  const str = String(msg || '');
+  if (str.includes('✅') || str.toLowerCase().includes('success')) type = 'success';
+  else if (str.includes('❌') || str.toLowerCase().includes('error') || str.toLowerCase().includes('failed')) type = 'error';
+  else if (str.includes('⚠️') || str.toLowerCase().includes('warning') || str.toUpperCase().includes('REQUIRED') || str.toLowerCase().includes('please')) type = 'warning';
+
+  const clean = str.replace(/[✅❌⚠️🎉ℹ️]/g, '').trim();
+  showToast(clean, type);
+};
+
 const API_BASE = window.location.origin.includes('localhost') || window.location.origin.includes('127.0.0.1')
   ? ''
   : '';
