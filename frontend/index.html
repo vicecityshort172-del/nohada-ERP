@@ -540,24 +540,6 @@
         </a>
       </nav>
     </div>
-
-    <!-- Sidebar Footer -->
-    <div class="p-3 border-t border-[#27272a] text-[11px] text-[#a1a1aa] flex flex-col gap-1.5 bg-[#141417]">
-      <div class="flex items-center justify-between">
-        <div class="flex flex-col">
-          <span class="font-semibold text-[#d4d4d8]">Mercato Ras Sosa #304</span>
-          <span class="text-[10px] text-[#60a5fa] font-medium">Nohada ERP v2.6</span>
-        </div>
-        <button onclick="logoutStaff()" class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-[6px] bg-rose-500/10 hover:bg-rose-500/20 text-rose-300 font-semibold text-[11px] border border-rose-500/20 transition cursor-pointer" title="Sign Out">
-          <i data-lucide="log-out" class="w-3.5 h-3.5"></i>
-          <span>Sign Out</span>
-        </button>
-      </div>
-      <div class="text-[9.5px] text-[#71717a] font-semibold pt-1 border-t border-white/5 flex items-center justify-between">
-        <span>Powered by <strong class="text-sky-400 font-extrabold">Myko Tech Solution</strong></span>
-        <span>2026 E.C.</span>
-      </div>
-    </div>
   </aside>
 
   <!-- ========================================================================= -->
@@ -3226,119 +3208,155 @@
       </div>
 
       <!-- ===================================================================== -->
-      <!-- MODULE 5: EXECUTIVE REPORTS, EXCEL/CSV EXPORT & REAL DATA IMPORTER -->
+      <!-- MODULE 5: REPORTS & ANALYTICS (CINETIX IMAGE 4 DESIGN)                -->
       <!-- ===================================================================== -->
-      <div id="view-reports" class="space-y-6 hidden">
-        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-          <div>
-            <div class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-violet-50 border border-violet-200 text-violet-700 text-[10px] font-bold uppercase tracking-wider mb-1">
-              Module 5 · Admin, Reports &amp; Data Tools
-            </div>
-            <h2 class="text-xl font-bold text-[#0f172a] tracking-tight">Executive P&amp;L, Excel/CSV Export &amp; Sheet Importer</h2>
-            <p class="text-xs text-[#64748b]">Real-time Agency Profit &amp; Loss, one-click Excel backup exports, and bulk import from company Excel sheets</p>
+      <div id="view-reports" class="space-y-5 hidden">
+        <!-- Top Filter & Export Bar -->
+        <div class="bg-white border border-slate-200 rounded-xl px-4 py-3 shadow-2xs flex flex-wrap items-center justify-between gap-3">
+          <div class="flex items-center gap-2">
+            <select id="repDateRangeSelect" onchange="loadReportsView()" class="border border-slate-200 rounded-lg px-3 py-2 text-xs font-semibold text-slate-700 bg-white">
+              <option value="30">Last 30 Days</option>
+              <option value="90">Last 90 Days</option>
+              <option value="ALL" selected>All Time</option>
+            </select>
           </div>
-          <button onclick="loadReportsView()" class="inline-flex items-center gap-1.5 bg-violet-600 hover:bg-violet-700 text-white text-xs font-bold px-4 py-2 rounded-xl shadow-xs cursor-pointer">
-            <i data-lucide="refresh-cw" class="w-3.5 h-3.5"></i>
-            Refresh Totals
-          </button>
+          <div class="flex items-center gap-2">
+            <button type="button" onclick="exportDatasetCsv('jobs')" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-xs font-bold cursor-pointer">
+              <i data-lucide="file-spreadsheet" class="w-3.5 h-3.5"></i>
+              <span>Export XLS</span>
+            </button>
+            <button type="button" onclick="window.print()" class="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-[#c68a00] hover:bg-[#a87400] text-white text-xs font-bold shadow-xs cursor-pointer">
+              <i data-lucide="file-down" class="w-3.5 h-3.5"></i>
+              <span>Export PDF</span>
+            </button>
+          </div>
         </div>
 
-        <!-- Executive P&L KPIs -->
+        <!-- 4 CineTix-Style KPI Cards (Matching Finance Overview) -->
         <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-          <div class="bg-white rounded-xl border border-emerald-200 p-4 shadow-2xs">
-            <span class="text-[11px] font-bold uppercase tracking-wider text-emerald-600">Agency Service Revenue</span>
-            <p id="repServiceRevenue" class="text-2xl font-extrabold text-emerald-700 mt-2">0.00 ETB</p>
-            <p class="text-[11px] text-emerald-500 mt-0.5">S. Charge + Office Fees</p>
+          <div class="bg-white border border-slate-200 rounded-xl p-5 shadow-2xs flex flex-col justify-between space-y-3">
+            <div class="flex items-center justify-between">
+              <span class="text-xs font-medium text-slate-500">Total Revenue (ETB)</span>
+              <div class="w-8 h-8 rounded-lg bg-[#fef9ec] border border-amber-200/70 text-[#c68a00] flex items-center justify-center"><i data-lucide="wallet" class="w-4 h-4"></i></div>
+            </div>
+            <p id="repServiceRevenue" class="text-2xl font-bold text-slate-900 tracking-tight tabular-nums">0 ETB</p>
           </div>
 
-          <div class="bg-white rounded-xl border border-rose-200 p-4 shadow-2xs">
-            <span class="text-[11px] font-bold uppercase tracking-wider text-rose-600">Office Overhead (WOCHI)</span>
-            <p id="repPettyWochi" class="text-2xl font-extrabold text-rose-700 mt-2">0.00 ETB</p>
-            <p class="text-[11px] text-rose-500 mt-0.5">Petty Cash Outflow</p>
+          <div class="bg-white border border-slate-200 rounded-xl p-5 shadow-2xs flex flex-col justify-between space-y-3">
+            <div class="flex items-center justify-between">
+              <span class="text-xs font-medium text-slate-500">Office Overhead (WOCHI)</span>
+              <div class="w-8 h-8 rounded-lg bg-[#fef9ec] border border-amber-200/70 text-[#c68a00] flex items-center justify-center"><i data-lucide="receipt" class="w-4 h-4"></i></div>
+            </div>
+            <p id="repPettyWochi" class="text-2xl font-bold text-slate-900 tracking-tight tabular-nums">0 ETB</p>
           </div>
 
-          <div class="bg-white rounded-xl border border-violet-200 p-4 shadow-2xs">
-            <span class="text-[11px] font-bold uppercase tracking-wider text-violet-600">Est. Net Operating Profit</span>
-            <p id="repNetProfit" class="text-2xl font-extrabold text-violet-700 mt-2">0.00 ETB</p>
-            <p class="text-[11px] text-violet-500 mt-0.5">Service Revenue − Petty WOCHI</p>
+          <div class="bg-white border border-slate-200 rounded-xl p-5 shadow-2xs flex flex-col justify-between space-y-3">
+            <div class="flex items-center justify-between">
+              <span class="text-xs font-medium text-slate-500">Est. Net Operating Profit</span>
+              <div class="w-8 h-8 rounded-lg bg-[#fef9ec] border border-amber-200/70 text-[#c68a00] flex items-center justify-center"><i data-lucide="trending-up" class="w-4 h-4"></i></div>
+            </div>
+            <p id="repNetProfit" class="text-2xl font-bold text-slate-900 tracking-tight tabular-nums">0 ETB</p>
           </div>
 
-          <div class="bg-white rounded-xl border border-amber-200 p-4 shadow-2xs">
-            <span class="text-[11px] font-bold uppercase tracking-wider text-amber-600">Client + Freight Exposure</span>
-            <p id="repClientOutstanding" class="text-2xl font-extrabold text-amber-700 mt-2">0.00 ETB</p>
-            <p class="text-[11px] text-amber-600 mt-0.5">Freight Due: <span id="repFreightDue">0.00 ETB</span></p>
+          <div class="bg-white border border-slate-200 rounded-xl p-5 shadow-2xs flex flex-col justify-between space-y-3">
+            <div class="flex items-center justify-between">
+              <span class="text-xs font-medium text-slate-500">Client + Freight Exposure</span>
+              <div class="w-8 h-8 rounded-lg bg-[#fef9ec] border border-amber-200/70 text-[#c68a00] flex items-center justify-center"><i data-lucide="scale" class="w-4 h-4"></i></div>
+            </div>
+            <p id="repClientOutstanding" class="text-2xl font-bold text-slate-900 tracking-tight tabular-nums">0 ETB</p>
           </div>
         </div>
 
-        <!-- One-Click CSV / Excel Export Center -->
-        <div class="bg-white rounded-xl border border-slate-200 p-5 shadow-2xs space-y-3">
-          <div class="flex items-center gap-2 border-b border-slate-100 pb-3">
-            <i data-lucide="download" class="w-4 h-4 text-emerald-600"></i>
-            <h3 class="text-sm font-bold text-slate-900">One-Click Excel / CSV Backup Exports</h3>
+        <!-- Segmented Tab Strip (Image 4 Style) -->
+        <div class="inline-flex flex-wrap items-center bg-slate-100/90 p-1 rounded-lg border border-slate-200 text-xs gap-1">
+          <button type="button" onclick="switchAnalyticsTab('charts')" id="anTabBtn-charts" class="px-3.5 py-1.5 rounded-md bg-white text-slate-900 font-bold shadow-2xs cursor-pointer">Analytics Charts</button>
+          <button type="button" onclick="switchAnalyticsTab('payments')" id="anTabBtn-payments" class="px-3.5 py-1.5 rounded-md text-slate-600 hover:text-slate-900 font-semibold cursor-pointer">Payment Breakdown</button>
+          <button type="button" onclick="switchAnalyticsTab('clients')" id="anTabBtn-clients" class="px-3.5 py-1.5 rounded-md text-slate-600 hover:text-slate-900 font-semibold cursor-pointer">Top Clients</button>
+          <button type="button" onclick="switchAnalyticsTab('data')" id="anTabBtn-data" class="px-3.5 py-1.5 rounded-md text-slate-600 hover:text-slate-900 font-semibold cursor-pointer">Excel Import / Export</button>
+        </div>
+
+        <!-- TAB 1: ANALYTICS CHARTS (Donut + Gold Bar Chart) -->
+        <div id="anPane-charts" class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+          <div class="bg-white border border-slate-200 rounded-xl p-5 shadow-2xs">
+            <h3 class="text-sm font-bold text-slate-900 mb-4">Revenue &amp; Cashflow Breakdown</h3>
+            <div id="anDonutChartWrap" class="flex flex-col sm:flex-row items-center justify-center gap-6 py-4"></div>
           </div>
-          <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
-            <button onclick="exportDatasetCsv('jobs')" class="p-3 rounded-xl border border-slate-200 hover:border-sky-400 hover:bg-sky-50 text-left transition cursor-pointer">
-              <div class="text-xs font-bold text-slate-800">1. Job Files</div>
-              <div class="text-[10px] text-slate-500 mt-0.5">ABM &amp; HALAL CSV</div>
-            </button>
-            <button onclick="exportDatasetCsv('dj')" class="p-3 rounded-xl border border-slate-200 hover:border-indigo-400 hover:bg-indigo-50 text-left transition cursor-pointer">
-              <div class="text-xs font-bold text-slate-800">2. ONLY DJ Sheet</div>
-              <div class="text-[10px] text-slate-500 mt-0.5">Djibouti Costs CSV</div>
-            </button>
-            <button onclick="exportDatasetCsv('petty')" class="p-3 rounded-xl border border-slate-200 hover:border-sky-400 hover:bg-sky-50 text-left transition cursor-pointer">
-              <div class="text-xs font-bold text-slate-800">3. Petty Cash</div>
-              <div class="text-[10px] text-slate-500 mt-0.5">GEBI / WOCHI CSV</div>
-            </button>
-            <button onclick="exportDatasetCsv('transport')" class="p-3 rounded-xl border border-slate-200 hover:border-orange-400 hover:bg-orange-50 text-left transition cursor-pointer">
-              <div class="text-xs font-bold text-slate-800">4. Inland Fleet</div>
-              <div class="text-[10px] text-slate-500 mt-0.5">Waybills &amp; Freight CSV</div>
-            </button>
-            <button onclick="exportDatasetCsv('invoices')" class="p-3 rounded-xl border border-slate-200 hover:border-emerald-400 hover:bg-emerald-50 text-left transition cursor-pointer">
-              <div class="text-xs font-bold text-slate-800">5. Client Invoices</div>
-              <div class="text-[10px] text-slate-500 mt-0.5">S. Charge &amp; Due CSV</div>
-            </button>
-            <button onclick="exportDatasetCsv('clients')" class="p-3 rounded-xl border border-slate-200 hover:border-cyan-400 hover:bg-cyan-50 text-left transition cursor-pointer">
-              <div class="text-xs font-bold text-slate-800">6. Client Ledger</div>
-              <div class="text-[10px] text-slate-500 mt-0.5">Running Balances CSV</div>
-            </button>
+          <div class="bg-white border border-slate-200 rounded-xl p-5 shadow-2xs">
+            <h3 class="text-sm font-bold text-slate-900 mb-4">Top Clients Volume / Revenue (ETB)</h3>
+            <div id="anBarChartWrap" class="py-2"></div>
           </div>
         </div>
 
-        <!-- Real Company Excel / CSV Bulk Importer -->
-        <div class="bg-white rounded-xl border border-slate-200 p-5 shadow-2xs space-y-4">
-          <div class="flex items-center justify-between border-b border-slate-100 pb-3">
-            <div class="flex items-center gap-2">
-              <i data-lucide="upload-cloud" class="w-4 h-4 text-violet-600"></i>
+        <!-- TAB 2: PAYMENT BREAKDOWN -->
+        <div id="anPane-payments" class="hidden bg-white border border-slate-200 rounded-xl shadow-2xs overflow-hidden">
+          <div class="px-5 py-3.5 border-b border-slate-200 font-bold text-sm text-slate-900">Treasury &amp; Payment Breakdown</div>
+          <div class="overflow-x-auto">
+            <table class="w-full text-left border-collapse text-xs">
+              <thead><tr class="bg-slate-50 border-b border-slate-200 text-[11px] font-bold text-slate-600"><th class="py-3 px-4">Stream / Account</th><th class="py-3 px-4 text-right">Amount (ETB)</th><th class="py-3 px-4 text-center">Category</th></tr></thead>
+              <tbody id="anPaymentsBody" class="divide-y divide-slate-100"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- TAB 3: TOP CLIENTS -->
+        <div id="anPane-clients" class="hidden bg-white border border-slate-200 rounded-xl shadow-2xs overflow-hidden">
+          <div class="px-5 py-3.5 border-b border-slate-200 font-bold text-sm text-slate-900">Top Consignees &amp; Client Balances</div>
+          <div class="overflow-x-auto">
+            <table class="w-full text-left border-collapse text-xs">
+              <thead><tr class="bg-slate-50 border-b border-slate-200 text-[11px] font-bold text-slate-600"><th class="py-3 px-4">Client / Consignee</th><th class="py-3 px-4 text-center">Files</th><th class="py-3 px-4 text-right">Total Advances</th><th class="py-3 px-4 text-right">Total Expenses</th><th class="py-3 px-4 text-right">Net Balance</th></tr></thead>
+              <tbody id="anClientsBody" class="divide-y divide-slate-100"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- TAB 4: EXCEL IMPORT / EXPORT -->
+        <div id="anPane-data" class="hidden space-y-4">
+          <div class="bg-white rounded-xl border border-slate-200 p-5 shadow-2xs space-y-3">
+            <div class="flex items-center gap-2 border-b border-slate-100 pb-3">
+              <i data-lucide="download" class="w-4 h-4 text-[#c68a00]"></i>
+              <h3 class="text-sm font-bold text-slate-900">One-Click Excel / CSV Backup Exports</h3>
+            </div>
+            <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
+              <button onclick="exportDatasetCsv('jobs')" class="p-3 rounded-xl border border-slate-200 hover:border-[#c68a00] hover:bg-[#fef9ec] text-left transition cursor-pointer"><div class="text-xs font-bold text-slate-800">1. Job Files</div><div class="text-[10px] text-slate-500 mt-0.5">ABM &amp; HALAL CSV</div></button>
+              <button onclick="exportDatasetCsv('dj')" class="p-3 rounded-xl border border-slate-200 hover:border-[#c68a00] hover:bg-[#fef9ec] text-left transition cursor-pointer"><div class="text-xs font-bold text-slate-800">2. ONLY DJ Sheet</div><div class="text-[10px] text-slate-500 mt-0.5">Djibouti Costs CSV</div></button>
+              <button onclick="exportDatasetCsv('petty')" class="p-3 rounded-xl border border-slate-200 hover:border-[#c68a00] hover:bg-[#fef9ec] text-left transition cursor-pointer"><div class="text-xs font-bold text-slate-800">3. Petty Cash</div><div class="text-[10px] text-slate-500 mt-0.5">GEBI / WOCHI CSV</div></button>
+              <button onclick="exportDatasetCsv('transport')" class="p-3 rounded-xl border border-slate-200 hover:border-[#c68a00] hover:bg-[#fef9ec] text-left transition cursor-pointer"><div class="text-xs font-bold text-slate-800">4. Inland Fleet</div><div class="text-[10px] text-slate-500 mt-0.5">Waybills &amp; Freight CSV</div></button>
+              <button onclick="exportDatasetCsv('invoices')" class="p-3 rounded-xl border border-slate-200 hover:border-[#c68a00] hover:bg-[#fef9ec] text-left transition cursor-pointer"><div class="text-xs font-bold text-slate-800">5. Client Invoices</div><div class="text-[10px] text-slate-500 mt-0.5">S. Charge &amp; Due CSV</div></button>
+              <button onclick="exportDatasetCsv('clients')" class="p-3 rounded-xl border border-slate-200 hover:border-[#c68a00] hover:bg-[#fef9ec] text-left transition cursor-pointer"><div class="text-xs font-bold text-slate-800">6. Client Ledger</div><div class="text-[10px] text-slate-500 mt-0.5">Running Balances CSV</div></button>
+            </div>
+          </div>
+
+          <div class="bg-white rounded-xl border border-slate-200 p-5 shadow-2xs space-y-4">
+            <div class="flex items-center gap-2 border-b border-slate-100 pb-3">
+              <i data-lucide="upload-cloud" class="w-4 h-4 text-[#c68a00]"></i>
               <div>
                 <h3 class="text-sm font-bold text-slate-900">Real Company Excel / CSV Importer</h3>
-                <p class="text-[11px] text-slate-500">Upload .xlsx, .xls, or .csv from your 8 company Excel tabs — preview before importing</p>
+                <p class="text-[11px] text-slate-500">Upload .xlsx, .xls, or .csv — preview before importing</p>
               </div>
             </div>
-          </div>
-
-          <div class="grid grid-cols-1 md:grid-cols-3 gap-4 items-end">
-            <div>
-              <label class="block text-xs font-bold text-slate-700 mb-1.5">1. Select Target Module</label>
-              <select id="importTargetType" class="w-full border border-slate-300 rounded-lg px-3 py-2 text-xs bg-white">
-                <option value="JOBS">Module 1: Job Files (ABM / HALAL / Finalised)</option>
-                <option value="PETTY_CASH">Module 2: Office Petty Cash (GEBI / WOCHI)</option>
-                <option value="TRANSPORT">Module 3: Inland Transport (Fleet &amp; Waybills)</option>
-              </select>
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-4 items-end">
+              <div>
+                <label class="block text-xs font-bold text-slate-700 mb-1.5">1. Select Target Module</label>
+                <select id="importTargetType" class="w-full border border-slate-300 rounded-lg px-3 py-2 text-xs bg-white">
+                  <option value="JOBS">Module 1: Job Files (ABM / HALAL / Finalised)</option>
+                  <option value="PETTY_CASH">Module 2: Office Petty Cash (GEBI / WOCHI)</option>
+                  <option value="TRANSPORT">Module 3: Inland Transport (Fleet &amp; Waybills)</option>
+                </select>
+              </div>
+              <div>
+                <label class="block text-xs font-bold text-slate-700 mb-1.5">2. Choose Excel / CSV File</label>
+                <input type="file" id="importExcelFileInput" accept=".xlsx,.xls,.csv" onchange="handleImportFileSelect(event)" class="w-full text-xs text-slate-600 file:mr-3 file:py-2 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-bold file:bg-[#fef9ec] file:text-[#c68a00]">
+              </div>
+              <div>
+                <button id="confirmImportBtn" onclick="confirmBulkImport()" disabled class="w-full px-4 py-2.5 text-xs font-bold bg-[#c68a00] disabled:bg-slate-300 hover:bg-[#a87400] text-white rounded-lg shadow-xs transition cursor-pointer">
+                  Confirm &amp; Import Rows
+                </button>
+              </div>
             </div>
-            <div>
-              <label class="block text-xs font-bold text-slate-700 mb-1.5">2. Choose Excel / CSV File</label>
-              <input type="file" id="importExcelFileInput" accept=".xlsx,.xls,.csv" onchange="handleImportFileSelect(event)" class="w-full text-xs text-slate-600 file:mr-3 file:py-2 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-bold file:bg-violet-50 file:text-violet-700 hover:file:bg-violet-100">
+            <div id="importPreviewBox" class="hidden bg-slate-50 border border-slate-200 rounded-xl p-4 space-y-2">
+              <div id="importPreviewMeta" class="text-xs font-bold text-[#c68a00]"></div>
+              <div id="importPreviewTableWrap" class="overflow-x-auto max-h-56 text-[11px]"></div>
             </div>
-            <div>
-              <button id="confirmImportBtn" onclick="confirmBulkImport()" disabled class="w-full px-4 py-2.5 text-xs font-bold bg-violet-600 disabled:bg-slate-300 hover:bg-violet-700 text-white rounded-lg shadow-xs transition cursor-pointer">
-                Confirm &amp; Import Rows
-              </button>
-            </div>
-          </div>
-
-          <div id="importPreviewBox" class="hidden bg-slate-50 border border-slate-200 rounded-xl p-4 space-y-2">
-            <div id="importPreviewMeta" class="text-xs font-bold text-violet-700"></div>
-            <div id="importPreviewTableWrap" class="overflow-x-auto max-h-56 text-[11px]"></div>
           </div>
         </div>
       </div>
@@ -3912,6 +3930,11 @@
         </div>
       </div>
 
+      <!-- MAIN PAGE FOOTER -->
+      <footer class="mt-8 pt-4 border-t border-slate-200 flex flex-col sm:flex-row items-center justify-between text-xs text-slate-500 gap-2">
+        <div>© 2026 Nohada Trading PLC • Mercato Ras Sosa #304, Addis Ababa</div>
+        <div class="font-medium text-slate-600">Powered by <strong class="text-[#0284c7] font-bold">Myko Tech Solution</strong> • 2026 E.C.</div>
+      </footer>
     </main>
   </div>
 

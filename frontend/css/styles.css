@@ -505,3 +505,107 @@ body {
   }
 }
 
+/* ==========================================================================
+   GLOBAL UNIFIED WARM GOLD/AMBER (#c68a00) CINETIX DESIGN SYSTEM
+   ========================================================================== */
+:root {
+  --brand-gold: #c68a00;
+  --brand-gold-hover: #a87400;
+  --brand-gold-soft: #fef9ec;
+  --brand-gold-border: #fde68a;
+}
+
+/* Unify all primary CTA buttons across every module to Warm Gold (#c68a00) */
+main button.bg-\[\#0284c7\],
+main button.bg-\[\#0d6efd\],
+main button.bg-indigo-600,
+main button.bg-violet-600,
+.modal-overlay button[type="submit"].bg-\[\#0284c7\],
+.modal-overlay button[type="submit"].bg-\[\#0d6efd\],
+.modal-overlay button.bg-\[\#0284c7\],
+.modal-overlay button.bg-\[\#0d6efd\],
+.modal-overlay button.bg-indigo-600 {
+  background-color: var(--brand-gold) !important;
+  border-color: var(--brand-gold) !important;
+  color: #ffffff !important;
+}
+
+main button.bg-\[\#0284c7\]:hover,
+main button.bg-\[\#0d6efd\]:hover,
+main button.bg-indigo-600:hover,
+main button.bg-violet-600:hover,
+.modal-overlay button.bg-\[\#0284c7\]:hover,
+.modal-overlay button.bg-\[\#0d6efd\]:hover,
+.modal-overlay button.bg-indigo-600:hover {
+  background-color: var(--brand-gold-hover) !important;
+  border-color: var(--brand-gold-hover) !important;
+}
+
+/* Unify active sidebar item & gold accents */
+.sidebar-nav-item.active {
+  background-color: rgba(198, 138, 0, 0.16) !important;
+  color: #f59e0b !important;
+  border-left: 3px solid var(--brand-gold) !important;
+}
+
+/* Unify inputs, selects, textareas focus ring & checkboxes to Warm Gold */
+input:focus, select:focus, textarea:focus {
+  outline: none !important;
+  border-color: var(--brand-gold) !important;
+  box-shadow: 0 0 0 3px rgba(198, 138, 0, 0.16) !important;
+}
+
+input[type="checkbox"], input[type="radio"] {
+  accent-color: var(--brand-gold) !important;
+}
+
+/* Unified CineTix Pagination Footer (Image 3) */
+.cinetix-pagination {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 0.85rem 1.25rem;
+  background-color: #ffffff;
+  border-top: 1px solid #e2e8f0;
+  font-size: 12px;
+  color: #64748b;
+}
+
+.cinetix-page-controls {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+}
+
+.cinetix-page-btn {
+  padding: 0.375rem 0.75rem;
+  border-radius: 6px;
+  border: 1px solid #e2e8f0;
+  background-color: #ffffff;
+  color: #475569;
+  font-weight: 600;
+  font-size: 12px;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.cinetix-page-btn:hover:not(:disabled) {
+  background-color: #f8fafc;
+  border-color: #cbd5e1;
+}
+
+.cinetix-page-btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.cinetix-page-btn.active {
+  background-color: var(--brand-gold) !important;
+  border-color: var(--brand-gold) !important;
+  color: #ffffff !important;
+  font-weight: 700;
+}
+
+

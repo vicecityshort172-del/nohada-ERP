@@ -3956,29 +3956,6 @@ async function sendChatMessage() {
   }
 }
 
-  try {
-    const res = await fetch('/api/chat/send', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        recipient: chatActiveRecipient,
-        text,
-        attachment: chatPendingAttachment
-      })
-    });
-    const data = await res.json();
-    if (data.success) {
-      if (input) input.value = '';
-      clearChatAttachment();
-      loadChatMessages();
-    } else {
-      showToast(data.error || 'Failed to send message', 'error');
-    }
-  } catch (err) {
-    showToast('Error sending message: ' + err.message, 'error');
-  }
-}
-
 function handleChatFileSelect(event) {
   const file = event.target.files && event.target.files[0];
   if (!file) return;
@@ -4447,18 +4424,119 @@ document.addEventListener('DOMContentLoaded', () => {
   initStaffSession();
 });
 
+function switchAnalyticsTab(tab) {
+  ['charts', 'payments', 'clients', 'data'].forEach(t => {
+    document.getElementById(`anPane-${t}`)?.classList.toggle('hidden', t !== tab);
+    const btn = document.getElementById(`anTabBtn-${t}`);
+    if (btn) {
+      btn.className = t === tab
+        ? 'px-3.5 py-1.5 rounded-md bg-white text-slate-900 font-bold shadow-2xs cursor-pointer'
+        : 'px-3.5 py-1.5 rounded-md text-slate-600 hover:text-slate-900 font-semibold cursor-pointer';
+    }
+  });
+}
+
 async function loadReportsView() {
   try {
-    const res = await fetch('/api/admin/reports');
-    if (!res.ok) throw new Error('Failed to load reports');
-    const r = await res.json();
+    const [repRes, finRes, cliRes] = await Promise.all([
+      fetch('/api/admin/reports'),
+      fetch('/api/finance/overview'),
+      fetch('/api/clients/summary')
+    ]);
+    const r = repRes.ok ? await repRes.json() : {};
+    const fin = finRes.ok ? await finRes.json() : {};
+    const clients = cliRes.ok ? await cliRes.json() : [];
     const fmt = (v) => `${Number(v || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} ETB`;
 
     if (document.getElementById('repServiceRevenue')) document.getElementById('repServiceRevenue').textContent = fmt(r.totalServiceRevenue);
     if (document.getElementById('repPettyWochi')) document.getElementById('repPettyWochi').textContent = fmt(r.pettyWochi);
     if (document.getElementById('repNetProfit')) document.getElementById('repNetProfit').textContent = fmt(r.estimatedNetProfit);
     if (document.getElementById('repClientOutstanding')) document.getElementById('repClientOutstanding').textContent = fmt(r.totalClientOutstanding);
-    if (document.getElementById('repFreightDue')) document.getElementById('repFreightDue').textContent = fmt(r.freightBalanceDue);
+
+    // 1. Donut Chart: Revenue & Cashflow Breakdown
+    const donutWrap = document.getElementById('anDonutChartWrap');
+    if (donutWrap) {
+      const cashIn = Math.max(0, Number(fin.totalClientDeposits ?? fin.totalOperatingCash ?? 0));
+      const svcRev = Math.max(0, Number(r.totalServiceRevenue || 0));
+      const expOut = Math.max(0, Number(fin.totalJobExpenses || 0));
+      const totalAll = cashIn + svcRev + expOut || 1;
+      const p1 = (cashIn / totalAll) * 100;
+      const p2 = (svcRev / totalAll) * 100;
+      const p3 = 100 - p1 - p2;
+      const c1 = '#c68a00', c2 = '#16a34a', c3 = '#0f172a';
+      donutWrap.innerHTML = `
+        <svg viewBox="0 0 42 42" class="w-44 h-44 shrink-0">
+          <circle cx="21" cy="21" r="15.915" fill="transparent" stroke="${c1}" stroke-width="6.5" stroke-dasharray="${p1} ${100 - p1}" stroke-dashoffset="25"></circle>
+          <circle cx="21" cy="21" r="15.915" fill="transparent" stroke="${c2}" stroke-width="6.5" stroke-dasharray="${p2} ${100 - p2}" stroke-dashoffset="${25 - p1}"></circle>
+          <circle cx="21" cy="21" r="15.915" fill="transparent" stroke="${c3}" stroke-width="6.5" stroke-dasharray="${p3} ${100 - p3}" stroke-dashoffset="${25 - p1 - p2}"></circle>
+        </svg>
+        <div class="space-y-2.5 text-xs">
+          <div class="flex items-center gap-2"><span class="w-3 h-3 rounded-sm inline-block" style="background:${c1}"></span><span class="text-slate-600">Client Advances:</span><strong class="text-slate-900">${fmt(cashIn)}</strong></div>
+          <div class="flex items-center gap-2"><span class="w-3 h-3 rounded-sm inline-block" style="background:${c2}"></span><span class="text-slate-600">Agency Service Rev:</span><strong class="text-slate-900">${fmt(svcRev)}</strong></div>
+          <div class="flex items-center gap-2"><span class="w-3 h-3 rounded-sm inline-block" style="background:${c3}"></span><span class="text-slate-600">Disbursed Expenses:</span><strong class="text-slate-900">${fmt(expOut)}</strong></div>
+        </div>
+      `;
+    }
+
+    // 2. Gold Bar Chart: Top Clients
+    const barWrap = document.getElementById('anBarChartWrap');
+    if (barWrap) {
+      const top5 = [...(clients || [])].sort((a, b) => Number(b.totalOperatingCash || 0) - Number(a.totalOperatingCash || 0)).slice(0, 5);
+      const maxVal = Math.max(...top5.map(c => Number(c.totalOperatingCash || 0)), 1);
+      barWrap.innerHTML = top5.length === 0
+        ? `<div class="py-12 text-center text-xs text-slate-400">No client volume data recorded yet.</div>`
+        : `<div class="h-52 flex items-end justify-around gap-3 pt-4 pb-2 border-b border-slate-200">
+            ${top5.map(c => {
+              const val = Number(c.totalOperatingCash || 0);
+              const pct = Math.max(8, Math.round((val / maxVal) * 100));
+              return `
+                <div class="flex-1 flex flex-col items-center gap-1.5 h-full justify-end max-w-[90px]">
+                  <span class="text-[10px] font-bold text-slate-700 tabular-nums">${(val / 1000).toFixed(1)}k</span>
+                  <div class="w-full rounded-t-md bg-[#c68a00] hover:bg-[#a87400] transition-all" style="height:${pct}%"></div>
+                </div>
+              `;
+            }).join('')}
+          </div>
+          <div class="flex justify-around gap-3 pt-2 text-[10px] font-semibold text-slate-600 text-center">
+            ${top5.map(c => `<div class="flex-1 truncate max-w-[90px]" title="${escapeHtml(c.clientName)}">${escapeHtml(c.clientName || 'Client')}</div>`).join('')}
+          </div>`;
+    }
+
+    // 3. Payment Breakdown Table
+    const payBody = document.getElementById('anPaymentsBody');
+    if (payBody) {
+      const rows = [
+        { name: 'Client Operational Cash Advances', val: fin.totalClientDeposits ?? fin.totalOperatingCash, cat: 'Cash In' },
+        { name: 'Agency Service Revenue (Invoices)', val: r.totalServiceRevenue, cat: 'Revenue' },
+        { name: 'Office Petty Cash GEBI', val: fin.totalGebi, cat: 'Petty Cash' },
+        { name: 'Office Petty Cash WOCHI', val: fin.totalWochi, cat: 'Overhead' },
+        { name: 'Held CPO Guarantees', val: fin.totalCpoHeld, cat: 'Guarantee' },
+        { name: 'HR Monthly Payroll & Commissions', val: fin.payrollGrossCost ?? fin.totalHrPayrollPaid, cat: 'Payroll' }
+      ];
+      payBody.innerHTML = rows.map(row => `
+        <tr class="hover:bg-slate-50">
+          <td class="py-3 px-4 font-bold text-slate-900">${row.name}</td>
+          <td class="py-3 px-4 text-right font-bold tabular-nums">${fmt(row.val)}</td>
+          <td class="py-3 px-4 text-center"><span class="px-2 py-0.5 rounded bg-[#fef9ec] text-[#c68a00] border border-amber-200 font-bold text-[10px]">${row.cat}</span></td>
+        </tr>
+      `).join('');
+    }
+
+    // 4. Top Clients Table
+    const cliBody = document.getElementById('anClientsBody');
+    if (cliBody) {
+      cliBody.innerHTML = (clients || []).length === 0
+        ? `<tr><td colspan="5" class="py-8 text-center text-slate-400">No client accounts found.</td></tr>`
+        : clients.slice(0, 15).map(c => `
+          <tr class="hover:bg-slate-50">
+            <td class="py-3 px-4 font-bold text-slate-900">${escapeHtml(c.clientName || 'N/A')}</td>
+            <td class="py-3 px-4 text-center font-bold">${c.jobCount || 0}</td>
+            <td class="py-3 px-4 text-right tabular-nums">${fmt(c.totalOperatingCash)}</td>
+            <td class="py-3 px-4 text-right tabular-nums text-rose-600">${fmt(c.totalExpenses)}</td>
+            <td class="py-3 px-4 text-right font-bold tabular-nums ${Number(c.netBalance) < 0 ? 'text-rose-600' : 'text-emerald-700'}">${fmt(c.netBalance)}</td>
+          </tr>
+        `).join('');
+    }
   } catch (err) {
     console.error(err);
   }
