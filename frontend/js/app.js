@@ -109,72 +109,86 @@ function renderPaginationControls(containerId, currentPage, totalPages, onPageCl
   if (!container) return;
   container.innerHTML = '';
 
-  if (totalPages <= 1) {
-    const p1 = document.createElement('button');
-    p1.className = 'pagination-btn active';
-    p1.textContent = '1';
-    container.appendChild(p1);
-    return;
-  }
+  const safeTotal = Math.max(1, Number(totalPages) || 1);
+  const safeCurrent = Math.min(safeTotal, Math.max(1, Number(currentPage) || 1));
 
-  // Prev Button
+  const wrapper = document.createElement('div');
+  wrapper.className = 'cinetix-pagination w-full';
+
+  const info = document.createElement('span');
+  info.className = 'text-xs font-medium text-slate-500';
+  info.textContent = `Page ${safeCurrent} of ${safeTotal}`;
+  wrapper.appendChild(info);
+
+  const btnGroup = document.createElement('div');
+  btnGroup.className = 'flex items-center gap-1.5 flex-wrap';
+
+  // Previous Button
   const prevBtn = document.createElement('button');
-  prevBtn.className = 'pagination-btn';
-  prevBtn.innerHTML = '&lsaquo; Prev';
-  prevBtn.disabled = currentPage <= 1;
-  prevBtn.onclick = () => window[onPageClickFnName](currentPage - 1);
-  container.appendChild(prevBtn);
+  prevBtn.type = 'button';
+  prevBtn.className = 'cinetix-page-btn';
+  prevBtn.textContent = 'Previous';
+  prevBtn.disabled = safeCurrent <= 1;
+  prevBtn.onclick = () => window[onPageClickFnName](safeCurrent - 1);
+  btnGroup.appendChild(prevBtn);
 
   // Page numbers logic
-  let startPage = Math.max(1, currentPage - 2);
-  let endPage = Math.min(totalPages, startPage + 4);
+  let startPage = Math.max(1, safeCurrent - 2);
+  let endPage = Math.min(safeTotal, startPage + 4);
   if (endPage - startPage < 4) {
     startPage = Math.max(1, endPage - 4);
   }
 
   if (startPage > 1) {
     const firstBtn = document.createElement('button');
-    firstBtn.className = 'pagination-btn';
+    firstBtn.type = 'button';
+    firstBtn.className = 'cinetix-page-btn';
     firstBtn.textContent = '1';
     firstBtn.onclick = () => window[onPageClickFnName](1);
-    container.appendChild(firstBtn);
+    btnGroup.appendChild(firstBtn);
     if (startPage > 2) {
       const dots = document.createElement('span');
-      dots.className = 'px-1 text-slate-400 font-bold';
-      dots.textContent = '...';
-      container.appendChild(dots);
+      dots.className = 'px-1 text-slate-400 font-bold text-xs';
+      dots.textContent = '…';
+      btnGroup.appendChild(dots);
     }
   }
 
   for (let i = startPage; i <= endPage; i++) {
     const pageBtn = document.createElement('button');
-    pageBtn.className = `pagination-btn ${i === currentPage ? 'active' : ''}`;
-    pageBtn.textContent = i;
+    pageBtn.type = 'button';
+    pageBtn.className = `cinetix-page-btn ${i === safeCurrent ? 'active' : ''}`;
+    pageBtn.textContent = String(i);
     pageBtn.onclick = () => window[onPageClickFnName](i);
-    container.appendChild(pageBtn);
+    btnGroup.appendChild(pageBtn);
   }
 
-  if (endPage < totalPages) {
-    if (endPage < totalPages - 1) {
+  if (endPage < safeTotal) {
+    if (endPage < safeTotal - 1) {
       const dots = document.createElement('span');
-      dots.className = 'px-1 text-slate-400 font-bold';
-      dots.textContent = '...';
-      container.appendChild(dots);
+      dots.className = 'px-1 text-slate-400 font-bold text-xs';
+      dots.textContent = '…';
+      btnGroup.appendChild(dots);
     }
     const lastBtn = document.createElement('button');
-    lastBtn.className = 'pagination-btn';
-    lastBtn.textContent = totalPages;
-    lastBtn.onclick = () => window[onPageClickFnName](totalPages);
-    container.appendChild(lastBtn);
+    lastBtn.type = 'button';
+    lastBtn.className = 'cinetix-page-btn';
+    lastBtn.textContent = String(safeTotal);
+    lastBtn.onclick = () => window[onPageClickFnName](safeTotal);
+    btnGroup.appendChild(lastBtn);
   }
 
   // Next Button
   const nextBtn = document.createElement('button');
-  nextBtn.className = 'pagination-btn';
-  nextBtn.innerHTML = 'Next &rsaquo;';
-  nextBtn.disabled = currentPage >= totalPages;
-  nextBtn.onclick = () => window[onPageClickFnName](currentPage + 1);
-  container.appendChild(nextBtn);
+  nextBtn.type = 'button';
+  nextBtn.className = 'cinetix-page-btn';
+  nextBtn.textContent = 'Next';
+  nextBtn.disabled = safeCurrent >= safeTotal;
+  nextBtn.onclick = () => window[onPageClickFnName](safeCurrent + 1);
+  btnGroup.appendChild(nextBtn);
+
+  wrapper.appendChild(btnGroup);
+  container.appendChild(wrapper);
 }
 
 // Re-run lucide icons on updates
@@ -595,6 +609,17 @@ async function loadJobCockpit(jobId = 'ABM00240-26') {
       if (balHintEl) balHintEl.textContent = 'All balances reconciled';
     }
 
+    // Populate free days and till date badges
+    const freeDaysEl = document.getElementById('cockpitFreeDaysDisplay');
+    const tillDateBadge = document.getElementById('cockpitTillDateBadge');
+    const containerRefEl = document.getElementById('cockpitContainerRefDisplay');
+    const carrierLineEl = document.getElementById('cockpitCarrierLineDisplay');
+
+    if (freeDaysEl) freeDaysEl.textContent = job.freeDaysRemaining || '14';
+    if (tillDateBadge) tillDateBadge.textContent = job.tillDate ? `Till Date: ${job.tillDate}` : `Free Days: ${job.freeDaysRemaining || 14} Days`;
+    if (containerRefEl) containerRefEl.textContent = job.containerNumber || 'PENDING';
+    if (carrierLineEl) carrierLineEl.textContent = job.shippingLine || 'Maersk Line';
+
     // Populate Deposits & CPO Guarantees sub-table
     renderCockpitDeposits(job.deposits || []);
 
@@ -610,10 +635,6 @@ async function loadJobCockpit(jobId = 'ABM00240-26') {
     // Populate Dynamic Customs Assessment & Tax Breakdown
     renderCockpitTaxAssessment(job);
 
-    // Populate Tab 4: Containers & Till Date Tracker
-    renderCockpitContainers(job);
-    renderCockpitLinkedModules(job);
-
     refreshIcons();
   } catch (err) {
     console.error('Error loading cockpit:', err);
@@ -622,7 +643,8 @@ async function loadJobCockpit(jobId = 'ABM00240-26') {
 
 function renderCockpitLinkedModules(job) {
   const container = document.getElementById('cockpitLinkedModules');
-  if (!container) return;
+  if (container) container.innerHTML = '';
+}
 
   const transports = Array.isArray(job.linkedTransport) ? job.linkedTransport : [];
   const pettyList = Array.isArray(job.linkedPettyCash) ? job.linkedPettyCash : [];
@@ -952,56 +974,82 @@ function renderCockpitExpenses(expenses) {
 
 function renderCockpitDocuments(docs) {
   const container = document.getElementById('documentsChecklistContainer');
+  if (!container) return;
   container.innerHTML = '';
 
-  docs.forEach((doc) => {
-    const isVerified = doc.status === 'verified';
-    const hasFile = Boolean(doc.attachment?.dataUrl);
+  const jobRef = activeCockpitJob ? (activeCockpitJob.fileRefNumber || activeCockpitJob.id) : '';
+  let checklist = Array.isArray(docs) && docs.length > 0 ? docs : [];
+
+  // If job documents are missing or empty, search matching reception entry by File Ref Number
+  if (checklist.length === 0 && jobRef) {
+    const cleanRef = jobRef.replace(/-/g, '/').toLowerCase();
+    const matchedRec = (receptionEntries || []).find(r =>
+      (r.id || '').toLowerCase() === cleanRef ||
+      (r.bookingRef || '').toLowerCase() === cleanRef ||
+      (r.convertedFileRef || '').toLowerCase() === cleanRef
+    );
+    if (matchedRec && Array.isArray(matchedRec.documents)) {
+      checklist = matchedRec.documents;
+    }
+  }
+
+  // If still empty, fall back to CHECKLIST_DOC_NAMES template
+  if (checklist.length === 0) {
+    checklist = CHECKLIST_DOC_NAMES.map(d => ({ ...d, status: 'PENDING', fileUrl: '' }));
+  }
+
+  const uploadedCount = checklist.filter(d => (d.status || '').toUpperCase() === 'UPLOADED' || (d.status || '').toLowerCase() === 'verified' || (d.fileUrl && d.fileUrl.trim().length > 0)).length;
+  const badgeEl = document.getElementById('cockpitDocProgressBadge');
+  if (badgeEl) badgeEl.textContent = `${uploadedCount}/10 Documents Verified`;
+
+  CHECKLIST_DOC_NAMES.forEach((dMeta) => {
+    const doc = checklist.find(d => d.code === dMeta.code || (d.code || '').toUpperCase() === (dMeta.code || '').toUpperCase()) || { ...dMeta, status: 'PENDING', fileUrl: '' };
+    const isUploaded = (doc.status || '').toUpperCase() === 'UPLOADED' || (doc.status || '').toLowerCase() === 'verified' || (doc.fileUrl && doc.fileUrl.trim().length > 0);
+    const isImage = isUploaded && ((doc.fileUrl && doc.fileUrl.startsWith('data:image/')) || /\.(jpg|jpeg|png|gif|webp)$/i.test(doc.fileName || doc.fileUrl || ''));
+    const safeRef = (jobRef || '').replace(/\//g, '-');
+
     const card = document.createElement('div');
-    card.className = `p-3 rounded-lg border flex flex-col sm:flex-row sm:items-center justify-between gap-2 ${
-      isVerified ? 'bg-emerald-50/50 border-emerald-200' : 'bg-red-50/50 border-red-200'
+    card.className = `p-3 rounded-xl border flex flex-col sm:flex-row sm:items-center justify-between gap-3 ${
+      isUploaded ? 'bg-emerald-50/70 border-emerald-200' : 'bg-slate-50 border-slate-200'
     }`;
 
-    const viewBtn = hasFile
-      ? `<button onclick="openViewAttachmentModal('vault', '${doc.code}')" class="px-2 py-1 rounded bg-sky-50 text-sky-700 hover:bg-sky-100 border border-sky-200 text-[10px] font-bold inline-flex items-center gap-1 cursor-pointer"><i data-lucide="eye" class="w-3 h-3"></i> View</button>`
-      : '';
-
-    const uploadBtn = `
-      <label class="px-2 py-1 rounded bg-white text-slate-700 hover:bg-slate-100 border border-slate-300 text-[10px] font-bold inline-flex items-center gap-1 cursor-pointer">
-        <i data-lucide="paperclip" class="w-3 h-3"></i>
-        <span>${hasFile ? 'Replace' : 'Attach'}</span>
-        <input type="file" accept="image/*" onchange="uploadVaultDocument('${doc.code}', event)" class="hidden">
-      </label>
-    `;
+    const viewBtn = isUploaded ? (
+      isImage ? `
+        <button onclick="previewImageDocByCode('${safeRef}', '${doc.code}')" class="px-2.5 py-1.5 rounded-lg bg-[#0284c7] hover:bg-[#0369a1] text-white font-bold text-[11px] flex items-center gap-1 transition shadow-xs cursor-pointer">
+          <i data-lucide="eye" class="w-3.5 h-3.5"></i>
+          <span>View Image</span>
+        </button>
+      ` : `
+        <button onclick="downloadDocByCode('${safeRef}', '${doc.code}')" class="px-2.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-[11px] flex items-center gap-1 transition shadow-xs cursor-pointer">
+          <i data-lucide="download" class="w-3.5 h-3.5"></i>
+          <span>Download File</span>
+        </button>
+      `
+    ) : '';
 
     card.innerHTML = `
       <div class="flex items-center gap-3">
-        <div class="w-7 h-7 rounded flex items-center justify-center font-black text-xs flex-shrink-0 ${
-          isVerified ? 'bg-emerald-600 text-white' : 'bg-red-500 text-white'
-        }">
+        <div class="w-8 h-8 rounded-lg ${isUploaded ? 'bg-emerald-600 text-white' : 'bg-slate-300 text-slate-700'} flex items-center justify-center font-bold text-xs flex-shrink-0">
           ${doc.code}
         </div>
         <div>
-          <div class="font-bold text-xs text-slate-900">${doc.name}</div>
-          <div class="text-[10px] text-slate-500">${doc.ref || 'Pending Verification'} ${hasFile ? '· 📎 File Attached' : ''}</div>
+          <div class="font-bold text-xs text-slate-900">${doc.name || dMeta.name}</div>
+          <div class="text-[10px] text-slate-500 mt-0.5">${isUploaded ? `📎 ${doc.fileName || 'document.pdf'} • Uploaded` : 'Pending Reception / Client Upload'}</div>
         </div>
       </div>
-      <div class="text-right flex flex-wrap items-center gap-1.5">
+      <div class="flex items-center gap-2">
         ${viewBtn}
-        ${uploadBtn}
-        ${
-          isVerified
-            ? `<span class="text-emerald-700 font-bold text-xs flex items-center gap-1 ml-1"><i data-lucide="check" class="w-3.5 h-3.5"></i> Verified</span>
-               <button onclick="toggleDocumentStatus('${doc.code}')" class="text-[10px] text-slate-400 hover:text-slate-600 underline ml-1 cursor-pointer">Uncheck</button>`
-            : `<button onclick="toggleDocumentStatus('${doc.code}')" class="bg-red-600 hover:bg-red-700 text-white font-bold text-[11px] px-2.5 py-1 rounded shadow-xs flex items-center gap-1 cursor-pointer">
-                 <i data-lucide="check-circle" class="w-3 h-3"></i>
-                 <span>Verify</span>
-               </button>`
-        }
+        <label class="px-2.5 py-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 font-bold text-[11px] flex items-center gap-1 cursor-pointer transition">
+          <i data-lucide="upload" class="w-3.5 h-3.5 text-slate-500"></i>
+          <span>${isUploaded ? 'Replace' : 'Upload'}</span>
+          <input type="file" accept=".pdf,.jpg,.jpeg,.png,.webp,.gif" onchange="uploadSingleReceptionDoc('${safeRef}', '${doc.code}', event)" class="hidden">
+        </label>
       </div>
     `;
     container.appendChild(card);
   });
+
+  refreshIcons();
 }
 
 async function uploadVaultDocument(docCode, event) {
@@ -3897,7 +3945,7 @@ function renderChatMessages(messages) {
     const timeStr = m.createdAt ? new Date(m.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : 'recently';
 
     const attachmentHtml = m.attachment ? `
-      <div class="mt-2 p-2 rounded-lg ${isMe ? 'bg-sky-800 text-white' : 'bg-slate-100 text-slate-800'} border border-slate-200/40 space-y-1">
+      <div class="mt-2 p-2 rounded-lg ${isMe ? 'bg-[#a87400] text-white' : 'bg-slate-100 text-slate-800'} border border-slate-200/40 space-y-1">
         <div class="flex items-center gap-1.5 font-bold text-[11px]">
           <i data-lucide="paperclip" class="w-3.5 h-3.5"></i>
           <span>${escapeHtml(m.attachment.name || 'Attachment')}</span>
@@ -3914,7 +3962,7 @@ function renderChatMessages(messages) {
           <span>${escapeHtml(m.senderName || m.sender)} (${m.senderRole || 'STAFF'})</span>
           <span>• ${timeStr}</span>
         </div>
-        <div class="max-w-[78%] sm:max-w-[65%] p-3 rounded-2xl ${isMe ? 'bg-[#0284c7] text-white rounded-tr-xs shadow-xs' : 'bg-white text-slate-900 border border-slate-200 rounded-tl-xs shadow-2xs'} font-medium text-xs leading-relaxed">
+        <div class="max-w-[78%] sm:max-w-[65%] p-3 rounded-2xl ${isMe ? 'bg-[#c68a00] text-white rounded-tr-xs shadow-xs' : 'bg-white text-slate-900 border border-slate-200 rounded-tl-xs shadow-2xs'} font-medium text-xs leading-relaxed">
           ${escapeHtml(m.text || '')}
           ${attachmentHtml}
         </div>
