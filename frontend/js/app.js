@@ -3606,7 +3606,9 @@ function renderStaffDirectory() {
   const container = document.getElementById('chatStaffDirectoryList');
   if (!container) return;
 
-  const currentUsername = currentStaffUser?.username || 'admin';
+  const currentUsername = (currentStaffUser?.username || 'admin').toLowerCase();
+  const currentRole = (currentStaffUser?.role || 'ADMIN').toUpperCase();
+
   const rolePillStyles = {
     ADMIN: 'bg-emerald-100 text-emerald-800 border-emerald-200',
     RECEPTION: 'bg-sky-100 text-sky-800 border-sky-200',
@@ -3628,20 +3630,28 @@ function renderStaffDirectory() {
 
   const userList = systemUsersData.length > 0 ? systemUsersData : defaultUsers;
 
-  const deptChannels = [
-    { id: 'all', name: '#general-office', role: 'Office Channel' },
-    { id: 'channel-operations', name: '#operations-team', role: 'OPERATIONS' },
-    { id: 'channel-finance', name: '#finance-team', role: 'FINANCE' },
-    { id: 'channel-hr', name: '#hr-team', role: 'HR' },
-    { id: 'channel-transport', name: '#transport-team', role: 'TRANSPORT' },
-    { id: 'channel-reception', name: '#reception-team', role: 'RECEPTION' }
+  const allDeptChannels = [
+    { id: 'all', name: '#general-office', role: 'Office Channel', allowedRole: null },
+    { id: 'channel-operations', name: '#operations-team', role: 'OPERATIONS', allowedRole: 'OPERATIONS' },
+    { id: 'channel-finance', name: '#finance-team', role: 'FINANCE', allowedRole: 'FINANCE' },
+    { id: 'channel-hr', name: '#hr-team', role: 'HR', allowedRole: 'HR' },
+    { id: 'channel-transport', name: '#transport-team', role: 'TRANSPORT', allowedRole: 'TRANSPORT' },
+    { id: 'channel-reception', name: '#reception-team', role: 'RECEPTION', allowedRole: 'RECEPTION' }
   ];
+
+  // Admin can access ALL channels; staff members can access #general-office AND their department channel
+  const allowedDeptChannels = allDeptChannels.filter(ch => {
+    if (currentRole === 'ADMIN' || ch.allowedRole === null || ch.allowedRole === currentRole) {
+      return true;
+    }
+    return false;
+  });
 
   let html = `
     <div class="text-[10px] font-bold text-slate-400 uppercase tracking-wider px-2 pt-1 pb-1">Department Channels</div>
   `;
 
-  deptChannels.forEach(ch => {
+  allowedDeptChannels.forEach(ch => {
     const isActive = chatActiveRecipient.toLowerCase() === ch.id.toLowerCase();
     html += `
       <div onclick="selectChatRecipient('${ch.id}', '${ch.name}', '${ch.role}')" class="p-2 rounded-xl border ${isActive ? 'bg-[#0F2C59] text-white border-[#0F2C59] shadow-sm' : 'bg-white border-slate-200 text-slate-900 hover:border-sky-300'} cursor-pointer transition flex items-center justify-between">
@@ -3661,7 +3671,7 @@ function renderStaffDirectory() {
   `;
 
   userList.forEach(u => {
-    if (u.username.toLowerCase() === currentUsername.toLowerCase()) return;
+    if (u.username.toLowerCase() === currentUsername) return;
 
     const isActive = chatActiveRecipient.toLowerCase() === u.username.toLowerCase();
     const roleCode = (u.role || 'ADMIN').toUpperCase();
@@ -3687,6 +3697,31 @@ function renderStaffDirectory() {
   });
 
   container.innerHTML = html;
+}
+
+async function checkChatUnreadBadge() {
+  try {
+    const res = await fetch('/api/chat/unread');
+    const data = await res.json();
+    if (data.success) {
+      const count = Number(data.unreadCount || 0);
+      const sideBadge = document.getElementById('sidebarUnreadBadge');
+      const navBadge = document.getElementById('navChatUnreadBadge');
+
+      [sideBadge, navBadge].forEach(b => {
+        if (b) {
+          if (count > 0) {
+            b.textContent = count > 99 ? '99+' : count;
+            b.classList.remove('hidden');
+            b.classList.add('flex');
+          } else {
+            b.classList.add('hidden');
+            b.classList.remove('flex');
+          }
+        }
+      });
+    }
+  } catch (err) {}
 }
 
 function filterStaffDirectory() {
