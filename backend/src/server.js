@@ -2582,6 +2582,142 @@ app.get('/api/auth/me', jwtMiddleware, (req, res) => {
   res.json({ success: true, user: req.user });
 });
 
+// =========================================================================
+// CUSTOM ROLES & PERMISSIONS MANAGEMENT API
+// =========================================================================
+
+const DEFAULT_SYSTEM_ROLES = [
+  {
+    code: 'ADMIN',
+    name: 'Director / Administrator',
+    isSystem: true,
+    permissions: null // null means full access to all modules
+  },
+  {
+    code: 'OPERATIONS',
+    name: 'Operations & Clearing Specialist',
+    isSystem: true,
+    permissions: ['nav-dashboard', 'nav-rec-overview', 'nav-rec-new', 'nav-rec-files', 'nav-jobs', 'nav-newjob', 'nav-dj', 'nav-tax', 'nav-cockpit', 'nav-transport', 'nav-newtransport']
+  },
+  {
+    code: 'FINANCE',
+    name: 'Finance & Treasury Officer',
+    isSystem: true,
+    permissions: ['nav-dashboard', 'nav-rec-overview', 'nav-rec-new', 'nav-rec-files', 'nav-jobs', 'nav-cockpit', 'nav-finance-overview', 'nav-pettycash', 'nav-cpo', 'nav-clients', 'nav-invoices', 'nav-hr-overview', 'nav-hr-employees', 'nav-hr-contracts', 'nav-hr-grades', 'nav-hr-allowances', 'nav-hr-departments', 'nav-hr-attendance', 'nav-hr-overtime', 'nav-hr-absences', 'nav-hr-leave', 'nav-hr-payroll-batch', 'nav-hr-payroll-individual', 'nav-hr-advances', 'nav-reports']
+  },
+  {
+    code: 'DJIBOUTI',
+    name: 'Djibouti Port Operations Team',
+    isSystem: true,
+    permissions: ['nav-dashboard', 'nav-rec-overview', 'nav-rec-new', 'nav-rec-files', 'nav-dj', 'nav-transport', 'nav-newtransport']
+  }
+];
+
+function initRolesData(db) {
+  if (!db.roles || !Array.isArray(db.roles) || db.roles.length === 0) {
+    db.roles = DEFAULT_SYSTEM_ROLES;
+    writeDB(db);
+  }
+}
+
+// Get all system & custom roles
+app.get('/api/admin/roles', (req, res) => {
+  const db = readDB();
+  initRolesData(db);
+  const roles = db.roles || DEFAULT_SYSTEM_ROLES;
+  const users = Array.isArray(db.users) && db.users.length > 0 ? db.users : DEFAULT_STAFF_USERS;
+
+  res.json({
+    success: true,
+    roles,
+    users: users.map(u => ({ username: u.username, displayName: u.displayName, role: u.role }))
+  });
+});
+
+// Create or update a custom role
+app.post('/api/admin/roles', (req, res) => {
+  const db = readDB();
+  initRolesData(db);
+
+  const { code, name, permissions } = req.body || {};
+  if (!code || !name) {
+    return res.status(400).json({ error: 'Role code and display name are required.' });
+  }
+
+  const cleanCode = String(code).trim().toUpperCase().replace(/[^A-Z0-9_]/g, '_');
+  let role = (db.roles || []).find(r => r.code === cleanCode);
+
+  if (role) {
+    if (role.isSystem) {
+      return res.status(400).json({ error: 'System roles cannot be modified.' });
+    }
+    role.name = name.trim();
+    role.permissions = Array.isArray(permissions) ? permissions : [];
+  } else {
+    role = {
+      code: cleanCode,
+      name: name.trim(),
+      isSystem: false,
+      permissions: Array.isArray(permissions) ? permissions : []
+    };
+    db.roles.push(role);
+  }
+
+  writeDB(db);
+  res.json({ success: true, message: `Role ${role.name} saved successfully`, role });
+});
+
+// Delete a custom role
+app.delete('/api/admin/roles/:code', (req, res) => {
+  const db = readDB();
+  initRolesData(db);
+
+  const code = (req.params.code || '').toUpperCase();
+  const role = (db.roles || []).find(r => r.code === code);
+
+  if (!role) {
+    return res.status(404).json({ error: 'Role not found' });
+  }
+  if (role.isSystem) {
+    return res.status(400).json({ error: 'Built-in system roles cannot be deleted.' });
+  }
+
+  db.roles = db.roles.filter(r => r.code !== code);
+  writeDB(db);
+  res.json({ success: true, message: `Role ${role.name} deleted successfully` });
+});
+
+// Create new staff user and assign role
+app.post('/api/admin/users', (req, res) => {
+  const db = readDB();
+  if (!Array.isArray(db.users) || db.users.length === 0) {
+    db.users = [...DEFAULT_STAFF_USERS];
+  }
+
+  const { username, password, displayName, role } = req.body || {};
+  if (!username || !password || !displayName || !role) {
+    return res.status(400).json({ error: 'Username, password, display name, and role are required.' });
+  }
+
+  const cleanUsername = String(username).trim().toLowerCase();
+  const existing = db.users.find(u => u.username.toLowerCase() === cleanUsername);
+  if (existing) {
+    return res.status(400).json({ error: 'A staff user with this username already exists.' });
+  }
+
+  const newUser = {
+    username: cleanUsername,
+    password: String(password),
+    displayName: String(displayName).trim(),
+    role: String(role).toUpperCase().trim()
+  };
+
+  db.users.push(newUser);
+  writeDB(db);
+
+  res.json({ success: true, message: `Staff user ${newUser.displayName} created successfully`, user: { username: newUser.username, displayName: newUser.displayName, role: newUser.role } });
+});
+
 app.get('/api/admin/reports', (req, res) => {
   const db = readDB();
   const jobs = db.jobs || [];
