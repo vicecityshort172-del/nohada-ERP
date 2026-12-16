@@ -1974,7 +1974,7 @@ function defaultChecklistDocuments() {
 }
 
 function initReceptionData(db) {
-  if (!db.reception || !Array.isArray(db.reception)) {
+  if (!db.reception || !Array.isArray(db.reception) || db.reception.length === 0) {
     db.reception = [
       {
         id: "ABM00246/26",
