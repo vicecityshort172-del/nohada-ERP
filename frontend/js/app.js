@@ -3516,7 +3516,7 @@ function applyStaffSessionUI() {
 
   const roleCode = (currentStaffUser.role || 'ADMIN').toUpperCase();
 
-  // 5 Strict Department Roles (RECEPTION, OPERATIONS, HR, FINANCE, TRANSPORT) + ADMIN + CHAT ACCESS FOR ALL
+  // 5 Strict Department Roles + ADMIN + CHAT ACCESS FOR ALL
   const roleAllowedNavs = {
     ADMIN: null, // Full access
     RECEPTION: ['nav-dashboard', 'nav-chat', 'nav-rec-overview', 'nav-rec-new', 'nav-rec-files'],
@@ -3529,12 +3529,48 @@ function applyStaffSessionUI() {
 
   const allowed = roleAllowedNavs[roleCode] !== undefined ? roleAllowedNavs[roleCode] : null;
 
+  // 1. Toggle sidebar nav items
   document.querySelectorAll('.sidebar-nav-item').forEach(el => {
     if (!allowed) {
       el.classList.remove('hidden');
     } else {
       el.classList.toggle('hidden', !allowed.includes(el.id));
     }
+  });
+
+  // 2. Hide empty group headers and trees
+  document.querySelectorAll('.sidebar-group-header').forEach(gh => {
+    const tree = gh.nextElementSibling;
+    if (tree && tree.classList.contains('sidebar-tree')) {
+      const visibleItems = tree.querySelectorAll('.sidebar-nav-item:not(.hidden)');
+      gh.classList.toggle('hidden', visibleItems.length === 0);
+      tree.classList.toggle('hidden', visibleItems.length === 0);
+    }
+  });
+
+  // 3. Hide empty section subheads
+  document.querySelectorAll('.sidebar-subhead').forEach(sh => {
+    let sibling = sh.nextElementSibling;
+    let hasVisibleNav = false;
+    while (sibling && !sibling.classList.contains('sidebar-subhead')) {
+      if (sibling.classList.contains('sidebar-nav-item') && !sibling.classList.contains('hidden')) {
+        hasVisibleNav = true;
+        break;
+      }
+      if (sibling.classList.contains('sidebar-group-header') && !sibling.classList.contains('hidden')) {
+        hasVisibleNav = true;
+        break;
+      }
+      if (sibling.classList.contains('sidebar-tree')) {
+        const visibleInTree = sibling.querySelectorAll('.sidebar-nav-item:not(.hidden)');
+        if (visibleInTree.length > 0) {
+          hasVisibleNav = true;
+          break;
+        }
+      }
+      sibling = sibling.nextElementSibling;
+    }
+    sh.classList.toggle('hidden', !hasVisibleNav);
   });
 }
 
@@ -3592,20 +3628,36 @@ function renderStaffDirectory() {
 
   const userList = systemUsersData.length > 0 ? systemUsersData : defaultUsers;
 
-  let html = `
-    <!-- General Office Channel -->
-    <div onclick="selectChatRecipient('all', '#general-office', 'Office Channel')" class="p-2.5 rounded-xl border ${chatActiveRecipient === 'all' ? 'bg-[#0F2C59] text-white border-[#0F2C59] shadow-sm' : 'bg-white border-slate-200 text-slate-900 hover:border-sky-300'} cursor-pointer transition flex items-center justify-between">
-      <div class="flex items-center gap-2.5 min-w-0">
-        <div class="w-8 h-8 rounded-full bg-emerald-500 text-white font-black text-xs flex items-center justify-center shrink-0">#</div>
-        <div class="min-w-0">
-          <div class="font-bold text-xs truncate">#general-office</div>
-          <div class="text-[10px] ${chatActiveRecipient === 'all' ? 'text-slate-200' : 'text-slate-400'} truncate">All Staff Broadcast</div>
-        </div>
-      </div>
-      <span class="w-2.5 h-2.5 rounded-full bg-emerald-400 shrink-0"></span>
-    </div>
+  const deptChannels = [
+    { id: 'all', name: '#general-office', role: 'Office Channel' },
+    { id: 'channel-operations', name: '#operations-team', role: 'OPERATIONS' },
+    { id: 'channel-finance', name: '#finance-team', role: 'FINANCE' },
+    { id: 'channel-hr', name: '#hr-team', role: 'HR' },
+    { id: 'channel-transport', name: '#transport-team', role: 'TRANSPORT' },
+    { id: 'channel-reception', name: '#reception-team', role: 'RECEPTION' }
+  ];
 
-    <div class="text-[10px] font-bold text-slate-400 uppercase tracking-wider px-2 pt-2">Direct Messages (Staff Members)</div>
+  let html = `
+    <div class="text-[10px] font-bold text-slate-400 uppercase tracking-wider px-2 pt-1 pb-1">Department Channels</div>
+  `;
+
+  deptChannels.forEach(ch => {
+    const isActive = chatActiveRecipient.toLowerCase() === ch.id.toLowerCase();
+    html += `
+      <div onclick="selectChatRecipient('${ch.id}', '${ch.name}', '${ch.role}')" class="p-2 rounded-xl border ${isActive ? 'bg-[#0F2C59] text-white border-[#0F2C59] shadow-sm' : 'bg-white border-slate-200 text-slate-900 hover:border-sky-300'} cursor-pointer transition flex items-center justify-between">
+        <div class="flex items-center gap-2.5 min-w-0">
+          <div class="w-7 h-7 rounded-lg ${isActive ? 'bg-amber-400 text-slate-900' : 'bg-slate-100 text-slate-700'} font-black text-xs flex items-center justify-center shrink-0">#</div>
+          <div class="min-w-0">
+            <div class="font-bold text-xs truncate">${ch.name}</div>
+          </div>
+        </div>
+        <span class="w-2 h-2 rounded-full bg-emerald-400 shrink-0"></span>
+      </div>
+    `;
+  });
+
+  html += `
+    <div class="text-[10px] font-bold text-slate-400 uppercase tracking-wider px-2 pt-3 pb-1">Direct Messages (Staff Members)</div>
   `;
 
   userList.forEach(u => {
