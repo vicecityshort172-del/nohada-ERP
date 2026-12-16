@@ -646,68 +646,6 @@ function renderCockpitLinkedModules(job) {
   if (container) container.innerHTML = '';
 }
 
-  const transports = Array.isArray(job.linkedTransport) ? job.linkedTransport : [];
-  const pettyList = Array.isArray(job.linkedPettyCash) ? job.linkedPettyCash : [];
-
-  const transportHtml = transports.length === 0
-    ? `<p class="text-xs text-slate-400 italic py-3">No inland truck dispatches linked to ${job.fileRefNumber} yet.</p>`
-    : `<div class="divide-y divide-slate-100">${transports.map(t => {
-        const bal = Number(t.totalFreightEtb || 0) - Number(t.advancePaidEtb || 0);
-        return `
-          <div class="py-2.5 flex items-center justify-between gap-2 text-xs">
-            <div>
-              <div class="font-bold text-slate-800">${t.truckPlate || '—'} <span class="font-normal text-slate-500">· WB ${t.waybillNo || '—'}</span></div>
-              <div class="text-[11px] text-slate-500">${t.driverName || '—'} · ${t.route || ''}</div>
-            </div>
-            <div class="text-right">
-              <span class="inline-block px-2 py-0.5 rounded-full text-[10px] font-bold ${(t.status || '').toUpperCase() === 'DELIVERED' ? 'bg-emerald-50 text-emerald-700' : 'bg-amber-50 text-amber-700'}">${t.status || 'IN_TRANSIT'}</span>
-              <div class="text-[11px] font-bold ${bal > 0 ? 'text-rose-600' : 'text-emerald-700'} mt-0.5">Bal: ${Number(bal).toLocaleString()} ETB</div>
-            </div>
-          </div>
-        `;
-      }).join('')}</div>`;
-
-  const pettyHtml = pettyList.length === 0
-    ? `<p class="text-xs text-slate-400 italic py-3">No petty cash (GEBI/WOCHI) entries linked to ${job.fileRefNumber} yet.</p>`
-    : `<div class="divide-y divide-slate-100">${pettyList.map(p => {
-        const isGebi = (p.entryType || '').toUpperCase() === 'GEBI';
-        return `
-          <div class="py-2.5 flex items-center justify-between gap-2 text-xs">
-            <div>
-              <div class="font-bold text-slate-800">${p.description || p.category || 'Entry'}</div>
-              <div class="text-[11px] text-slate-500">${p.date || ''} · ${p.accountSource || ''}</div>
-            </div>
-            <div class="text-right font-bold tabular-nums ${isGebi ? 'text-emerald-700' : 'text-rose-700'}">
-              ${isGebi ? '+' : '-'}${Number(p.amount || 0).toLocaleString()} ETB
-            </div>
-          </div>
-        `;
-      }).join('')}</div>`;
-
-  container.innerHTML = `
-    <div class="bg-white border border-orange-200 rounded-xl p-4 shadow-xs">
-      <div class="flex items-center justify-between border-b border-slate-100 pb-2.5 mb-2">
-        <div class="flex items-center gap-2">
-          <i data-lucide="truck" class="w-4 h-4 text-orange-600"></i>
-          <h4 class="text-xs font-bold uppercase tracking-wider text-slate-800">Module 3 · Linked Truck Dispatches (${transports.length})</h4>
-        </div>
-        <button onclick="switchView('transport')" class="text-[11px] font-bold text-orange-600 hover:underline cursor-pointer">Open Fleet ➔</button>
-      </div>
-      ${transportHtml}
-    </div>
-    <div class="bg-white border border-sky-200 rounded-xl p-4 shadow-xs">
-      <div class="flex items-center justify-between border-b border-slate-100 pb-2.5 mb-2">
-        <div class="flex items-center gap-2">
-          <i data-lucide="wallet" class="w-4 h-4 text-sky-600"></i>
-          <h4 class="text-xs font-bold uppercase tracking-wider text-slate-800">Module 2 · Linked Petty Cash (${pettyList.length})</h4>
-        </div>
-        <button onclick="switchView('pettycash')" class="text-[11px] font-bold text-sky-600 hover:underline cursor-pointer">Open Petty Cash ➔</button>
-      </div>
-      ${pettyHtml}
-    </div>
-  `;
-}
-
 function renderCockpitContainers(job) {
   const tbody = document.getElementById('cockpitContainersTableBody');
   const tillBadge = document.getElementById('cockpitTillDateBadge');
