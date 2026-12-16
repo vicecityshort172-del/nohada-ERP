@@ -1919,18 +1919,9 @@ function switchView(viewName) {
     toggleMobileSidebar(false);
   }
 
-  // Hide all views
-  const views = [
-    'dashboard', 'rec-overview', 'rec-new', 'rec-files', 'reception', 'jobs', 'dj',
-    'finance-overview', 'pettycash', 'cpo', 'clients', 'invoices', 'transport', 'newtransport',
-    'reports', 'tax', 'cockpit', 'newjob'
-  ];
-  views.forEach(v => {
-    const el = document.getElementById(`view-${v}`);
-    if (el) el.classList.add('hidden');
-    const nav = document.getElementById(`nav-${v}`);
-    if (nav) nav.classList.remove('active');
-  });
+  // Hide all views & deactivate all sidebar nav items
+  document.querySelectorAll('[id^="view-"]').forEach(el => el.classList.add('hidden'));
+  document.querySelectorAll('.sidebar-nav-item').forEach(nav => nav.classList.remove('active'));
 
   // Activate selected view
   const targetView = document.getElementById(`view-${viewName}`);
