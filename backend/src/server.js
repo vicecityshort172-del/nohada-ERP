@@ -210,12 +210,6 @@ function readDB() {
   memoryCache = { reception: [], jobs: [], pettyCash: [], transportDispatches: [], stats: {}, demurrageAlerts: [] };
   return memoryCache;
 }
-    return memoryCache;
-  } catch (error) {
-    console.error('Error reading db.json:', error);
-    return { jobs: [], stats: {}, demurrageAlerts: [] };
-  }
-}
 
 async function syncRelationalTables(data) {
   if (!pgPool || !pgConnected || !data) return;
@@ -2181,10 +2175,6 @@ app.put('/api/reception/:id/document', (req, res) => {
 
   writeDB(db);
   res.json({ success: true, message: `Document updated successfully`, entry });
-});
-
-  writeDB(db);
-  res.json({ success: true, message: `Document ${doc.name} updated`, entry });
 });
 
 // Convert Reception Entry into Blue Job File
