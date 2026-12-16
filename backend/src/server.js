@@ -2561,19 +2561,19 @@ function ensureHrCollections(db) {
   if (!Array.isArray(db.hr.contracts)) db.hr.contracts = [];
   if (!Array.isArray(db.hr.departments)) {
     db.hr.departments = [
-      { id: 'dep-1', name: 'Operations & Customs', headName: '', description: 'Addis / Mojo / Kaliti Customs Clearance' },
-      { id: 'dep-2', name: 'Djibouti Port', headName: '', description: 'Djibouti Port Transit & Loading' },
-      { id: 'dep-3', name: 'Inland Transport', headName: '', description: 'Fleet Dispatch & Waybills' },
-      { id: 'dep-4', name: 'Finance & Treasury', headName: '', description: 'Petty Cash, CPO, Invoicing & Payroll' },
-      { id: 'dep-5', name: 'Office Admin', headName: '', description: 'Reception & Administration' }
+      { id: 'dep-1', code: 'OPS', name: 'Operations & Customs', headName: '', description: 'Addis / Mojo / Kaliti Customs Clearance' },
+      { id: 'dep-2', code: 'DJB', name: 'Djibouti Port', headName: '', description: 'Djibouti Port Transit & Loading' },
+      { id: 'dep-3', code: 'TRN', name: 'Inland Transport', headName: '', description: 'Fleet Dispatch & Waybills' },
+      { id: 'dep-4', code: 'FIN', name: 'Finance & Treasury', headName: '', description: 'Petty Cash, CPO, Invoicing & Payroll' },
+      { id: 'dep-5', code: 'ADM', name: 'Office Admin', headName: '', description: 'Reception & Administration' }
     ];
   }
   if (!Array.isArray(db.hr.grades)) {
     db.hr.grades = [
-      { id: 'grd-1', code: 'G-1', title: 'Director / Operations Manager', minSalary: 35000, maxSalary: 80000 },
-      { id: 'grd-2', code: 'G-2', title: 'Senior Customs Declarant / Accountant', minSalary: 18000, maxSalary: 35000 },
-      { id: 'grd-3', code: 'G-3', title: 'Clearing / Transit Officer', minSalary: 10000, maxSalary: 18000 },
-      { id: 'grd-4', code: 'G-4', title: 'Field / Port Commission Worker & Driver', minSalary: 5000, maxSalary: 15000 }
+      { id: 'grd-1', code: 'G-1', title: 'Director / Operations Manager', level: 'Level 1', minSalary: 35000, maxSalary: 80000, annualLeaveDays: 25 },
+      { id: 'grd-2', code: 'G-2', title: 'Senior Customs Declarant / Accountant', level: 'Level 2', minSalary: 18000, maxSalary: 35000, annualLeaveDays: 25 },
+      { id: 'grd-3', code: 'G-3', title: 'Clearing / Transit Officer', level: 'Level 3', minSalary: 10000, maxSalary: 18000, annualLeaveDays: 20 },
+      { id: 'grd-4', code: 'G-4', title: 'Field / Port Commission Worker & Driver', level: 'Level 4', minSalary: 5000, maxSalary: 15000, annualLeaveDays: 20 }
     ];
   }
   if (!Array.isArray(db.hr.allowances)) {
@@ -2617,10 +2617,12 @@ app.get('/api/hr/data', (req, res) => {
   ensureHrCollections(db);
 
   const today = new Date().toISOString().split('T')[0];
+  const in30Days = new Date(Date.now() + 30 * 86400000).toISOString().split('T')[0];
   const activeEmployees = db.hr.employees.filter(e => (e.status || 'ACTIVE').toUpperCase() === 'ACTIVE');
   const salariedEmployees = activeEmployees.filter(e => (e.payType || 'SALARIED').toUpperCase() !== 'COMMISSION').length;
   const commissionEmployees = activeEmployees.filter(e => ['COMMISSION', 'BOTH'].includes((e.payType || '').toUpperCase())).length;
   const activeContracts = db.hr.contracts.filter(c => (c.status || 'ACTIVE').toUpperCase() === 'ACTIVE');
+  const expiringContracts = activeContracts.filter(c => c.endDate && c.endDate >= today && c.endDate <= in30Days);
   const totalMonthlyPayroll = activeEmployees
     .filter(e => (e.payType || 'SALARIED').toUpperCase() !== 'COMMISSION')
     .reduce((s, e) => s + Number(e.basicSalary || 0) + Number(e.monthlyAllowance || 0), 0);
@@ -2639,6 +2641,10 @@ app.get('/api/hr/data', (req, res) => {
     ...d,
     employeeCount: activeEmployees.filter(e => (e.department || '').toLowerCase() === (d.name || '').toLowerCase()).length
   }));
+  const gradesWithCount = db.hr.grades.map(g => ({
+    ...g,
+    employeeCount: activeEmployees.filter(e => (e.grade || '').toLowerCase() === (g.code || '').toLowerCase() || (e.grade || '').toLowerCase() === (g.title || '').toLowerCase()).length
+  }));
 
   res.json({
     overview: {
@@ -2649,6 +2655,8 @@ app.get('/api/hr/data', (req, res) => {
       salariedCount: salariedEmployees,
       commissionCount: commissionEmployees,
       activeContracts: activeContracts.length,
+      expiringContractsCount: expiringContracts.length,
+      expiringContracts,
       departmentCount: db.hr.departments.length,
       presentToday,
       lateToday,
@@ -2667,8 +2675,8 @@ app.get('/api/hr/data', (req, res) => {
     },
     employees: db.hr.employees,
     contracts: db.hr.contracts,
-    departments: db.hr.departments,
-    grades: db.hr.grades,
+    departments: departmentBreakdown,
+    grades: gradesWithCount,
     allowances: db.hr.allowances,
     attendance: db.hr.attendance,
     overtime: db.hr.overtime,
@@ -2778,11 +2786,12 @@ app.delete('/api/hr/employees/:id', (req, res) => {
 app.post('/api/hr/contracts', (req, res) => {
   const db = readDB();
   ensureHrCollections(db);
-  const { employeeName, contractType, startDate, endDate, salaryEtb, status } = req.body || {};
+  const { contractNumber, employeeName, contractType, startDate, endDate, salaryEtb, status } = req.body || {};
   if (!employeeName) return res.status(400).json({ error: 'Employee name is required' });
 
   const c = {
     id: `ctr-hr-${Date.now()}`,
+    contractNumber: String(contractNumber || `CTR-${String(db.hr.contracts.length + 1).padStart(3, '0')}`).trim(),
     employeeName: String(employeeName).trim(),
     contractType: String(contractType || 'Permanent').trim(),
     startDate: startDate || new Date().toISOString().split('T')[0],
@@ -2806,19 +2815,39 @@ app.delete('/api/hr/contracts/:id', (req, res) => {
 app.post('/api/hr/grades', (req, res) => {
   const db = readDB();
   ensureHrCollections(db);
-  const { code, title, minSalary, maxSalary } = req.body || {};
+  const { code, title, level, minSalary, maxSalary, annualLeaveDays } = req.body || {};
   if (!code || !title) return res.status(400).json({ error: 'Grade code and title are required' });
 
   const g = {
     id: `grd-${Date.now()}`,
     code: String(code).trim(),
     title: String(title).trim(),
+    level: String(level || 'Level 1').trim(),
     minSalary: Number(minSalary || 0),
-    maxSalary: Number(maxSalary || 0)
+    maxSalary: Number(maxSalary || 0),
+    annualLeaveDays: Number(annualLeaveDays || 25)
   };
   db.hr.grades.push(g);
   writeDB(db);
   res.status(201).json({ success: true, grade: g });
+});
+
+app.put('/api/hr/grades/:id', (req, res) => {
+  const db = readDB();
+  ensureHrCollections(db);
+  const g = db.hr.grades.find(x => x.id === req.params.id);
+  if (!g) return res.status(404).json({ error: 'Grade not found' });
+  const b = req.body || {};
+  Object.assign(g, {
+    code: b.code !== undefined ? String(b.code).trim() : g.code,
+    title: b.title !== undefined ? String(b.title).trim() : g.title,
+    level: b.level !== undefined ? String(b.level).trim() : g.level,
+    minSalary: b.minSalary !== undefined ? Number(b.minSalary) : g.minSalary,
+    maxSalary: b.maxSalary !== undefined ? Number(b.maxSalary) : g.maxSalary,
+    annualLeaveDays: b.annualLeaveDays !== undefined ? Number(b.annualLeaveDays) : g.annualLeaveDays
+  });
+  writeDB(db);
+  res.json({ success: true, grade: g });
 });
 
 app.delete('/api/hr/grades/:id', (req, res) => {
@@ -2854,11 +2883,54 @@ app.delete('/api/hr/allowances/:id', (req, res) => {
   res.json({ success: true });
 });
 
-// Attendance Management
+// Attendance Management + Barcode Scanner Terminal
+app.post('/api/hr/attendance/scan', (req, res) => {
+  const db = readDB();
+  ensureHrCollections(db);
+  const code = String(req.body?.code || '').trim();
+  if (!code) return res.status(400).json({ error: 'Scan code or Employee Code is required' });
+
+  const emp = db.hr.employees.find(e =>
+    (e.employeeCode || '').toLowerCase() === code.toLowerCase() ||
+    (e.fullName || '').toLowerCase() === code.toLowerCase() ||
+    e.id === code
+  );
+  if (!emp) return res.status(404).json({ error: `No employee found matching code "${code}"` });
+
+  const now = new Date();
+  const today = now.toISOString().split('T')[0];
+  const timeStr = now.toTimeString().slice(0, 5);
+  const existing = db.hr.attendance.find(a => a.date === today && (a.employeeId === emp.id || a.employeeName === emp.fullName));
+
+  let action = 'CHECK_IN';
+  if (!existing) {
+    const isLate = now.getHours() > 9 || (now.getHours() === 9 && now.getMinutes() > 0);
+    const rec = {
+      id: `att-${Date.now()}`,
+      employeeId: emp.id,
+      employeeCode: emp.employeeCode,
+      employeeName: emp.fullName,
+      date: today,
+      status: isLate ? 'LATE' : 'PRESENT_OFFICE',
+      checkIn: timeStr,
+      checkOut: '',
+      portLocation: emp.department || 'Office',
+      notes: 'Barcode Scanner Check-In'
+    };
+    db.hr.attendance.unshift(rec);
+  } else {
+    action = 'CHECK_OUT';
+    existing.checkOut = timeStr;
+  }
+
+  writeDB(db);
+  res.json({ success: true, action, time: timeStr, employee: emp });
+});
+
 app.post('/api/hr/attendance', (req, res) => {
   const db = readDB();
   ensureHrCollections(db);
-  const { employeeId, employeeName, date, status, checkIn, portLocation, notes } = req.body || {};
+  const { employeeId, employeeName, date, status, checkIn, checkOut, location, portLocation, notes } = req.body || {};
   if (!employeeName) return res.status(400).json({ error: 'Employee name is required' });
 
   const attDate = date || new Date().toISOString().split('T')[0];
@@ -2871,7 +2943,9 @@ app.post('/api/hr/attendance', (req, res) => {
     date: attDate,
     status: String(status || 'PRESENT_OFFICE').toUpperCase(),
     checkIn: checkIn || '08:30',
-    portLocation: String(portLocation || 'Addis Office').trim(),
+    checkOut: checkOut || '17:30',
+    location: String(location || portLocation || 'Addis Office').trim(),
+    portLocation: String(location || portLocation || 'Addis Office').trim(),
     notes: String(notes || '').trim()
   };
 
@@ -2932,13 +3006,33 @@ app.delete('/api/hr/leave/:id', (req, res) => {
 });
 
 // Departments CRUD
+app.post('/api/hr/departments/seed-defaults', (req, res) => {
+  const db = readDB();
+  ensureHrCollections(db);
+  const defaults = [
+    { id: 'dep-1', code: 'OPS', name: 'Operations & Customs', headName: '', description: 'Addis / Mojo / Kaliti Customs Clearance' },
+    { id: 'dep-2', code: 'DJB', name: 'Djibouti Port', headName: '', description: 'Djibouti Port Transit & Loading' },
+    { id: 'dep-3', code: 'TRN', name: 'Inland Transport', headName: '', description: 'Fleet Dispatch & Waybills' },
+    { id: 'dep-4', code: 'FIN', name: 'Finance & Treasury', headName: '', description: 'Petty Cash, CPO, Invoicing & Payroll' },
+    { id: 'dep-5', code: 'ADM', name: 'Office Admin', headName: '', description: 'Reception & Administration' }
+  ];
+  defaults.forEach(d => {
+    if (!db.hr.departments.some(x => (x.name || '').toLowerCase() === d.name.toLowerCase())) {
+      db.hr.departments.push(d);
+    }
+  });
+  writeDB(db);
+  res.json({ success: true, departments: db.hr.departments });
+});
+
 app.post('/api/hr/departments', (req, res) => {
   const db = readDB();
   ensureHrCollections(db);
-  const { name, headName, description } = req.body || {};
+  const { code, name, headName, description } = req.body || {};
   if (!name) return res.status(400).json({ error: 'Department name is required' });
   const dep = {
     id: `dep-${Date.now()}`,
+    code: String(code || String(name).trim().slice(0, 4).toUpperCase()).trim(),
     name: String(name).trim(),
     headName: String(headName || '').trim(),
     description: String(description || '').trim()
@@ -2946,6 +3040,22 @@ app.post('/api/hr/departments', (req, res) => {
   db.hr.departments.unshift(dep);
   writeDB(db);
   res.status(201).json({ success: true, department: dep });
+});
+
+app.put('/api/hr/departments/:id', (req, res) => {
+  const db = readDB();
+  ensureHrCollections(db);
+  const d = db.hr.departments.find(x => x.id === req.params.id);
+  if (!d) return res.status(404).json({ error: 'Department not found' });
+  const b = req.body || {};
+  Object.assign(d, {
+    code: b.code !== undefined ? String(b.code).trim() : d.code,
+    name: b.name !== undefined ? String(b.name).trim() : d.name,
+    headName: b.headName !== undefined ? String(b.headName).trim() : d.headName,
+    description: b.description !== undefined ? String(b.description).trim() : d.description
+  });
+  writeDB(db);
+  res.json({ success: true, department: d });
 });
 
 app.delete('/api/hr/departments/:id', (req, res) => {
@@ -2976,6 +3086,7 @@ app.post('/api/hr/overtime', (req, res) => {
     multiplier: mult,
     hourlyRate: Math.round(baseHourly * 100) / 100,
     otPayEtb,
+    status: 'APPROVED',
     reason: String(reason || '').trim()
   };
   db.hr.overtime.unshift(ot);
@@ -2995,13 +3106,14 @@ app.delete('/api/hr/overtime/:id', (req, res) => {
 app.post('/api/hr/absences', (req, res) => {
   const db = readDB();
   ensureHrCollections(db);
-  const { employeeId, employeeName, date, days, deductible, reason } = req.body || {};
+  const { employeeId, employeeName, date, absenceType, days, deductible, reason } = req.body || {};
   if (!employeeName) return res.status(400).json({ error: 'Employee is required' });
   const abs = {
     id: `abs-${Date.now()}`,
     employeeId: employeeId || '',
     employeeName: String(employeeName).trim(),
     date: date || new Date().toISOString().split('T')[0],
+    absenceType: String(absenceType || 'UNEXCUSED').toUpperCase(),
     days: Number(days || 1),
     deductible: deductible !== false,
     reason: String(reason || '').trim()

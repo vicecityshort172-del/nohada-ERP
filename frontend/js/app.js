@@ -5140,11 +5140,16 @@ function renderReceptionTable(entries) {
   const statPending = document.getElementById('recStatPending');
   const statApproved = document.getElementById('recStatApproved');
   const statRejected = document.getElementById('recStatRejected');
+  const statClients = document.getElementById('recStatClients');
 
   if (statTotal) statTotal.textContent = total;
   if (statPending) statPending.textContent = pending;
   if (statApproved) statApproved.textContent = approved;
   if (statRejected) statRejected.textContent = rejected;
+  if (statClients) {
+    const uniqueClients = new Set(entries.map(e => (e.phone || e.fullName || '').trim()).filter(Boolean));
+    statClients.textContent = uniqueClients.size || total;
+  }
 
   if (entries.length === 0) {
     tbody.innerHTML = `

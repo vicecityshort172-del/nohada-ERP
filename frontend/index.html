@@ -353,12 +353,61 @@
           </a>
         </div>
 
-        <!-- FINANCE & TREASURY -->
-        <div class="sidebar-subhead">FINANCE &amp; TREASURY</div>
+        <!-- HR — CORE & STRUCTURE -->
+        <div class="sidebar-subhead">HR — CORE &amp; STRUCTURE</div>
+        <a href="#hr-overview" onclick="switchView('hr-overview')" id="nav-hr-overview" class="sidebar-nav-item">
+          <i data-lucide="user-cog"></i>
+          <span>HR Overview</span>
+        </a>
+        <a href="#hr-employees" onclick="switchView('hr-employees')" id="nav-hr-employees" class="sidebar-nav-item">
+          <i data-lucide="users"></i>
+          <span>Employees</span>
+        </a>
+        <a href="#hr-contracts" onclick="switchView('hr-contracts')" id="nav-hr-contracts" class="sidebar-nav-item">
+          <i data-lucide="file-text"></i>
+          <span>Contracts</span>
+        </a>
+        <a href="#hr-grades" onclick="switchView('hr-grades')" id="nav-hr-grades" class="sidebar-nav-item">
+          <i data-lucide="award"></i>
+          <span>Grade &amp; Level</span>
+        </a>
+        <a href="#hr-allowances" onclick="switchView('hr-allowances')" id="nav-hr-allowances" class="sidebar-nav-item">
+          <i data-lucide="layers"></i>
+          <span>Allowance Types</span>
+        </a>
+        <a href="#hr-departments" onclick="switchView('hr-departments')" id="nav-hr-departments" class="sidebar-nav-item">
+          <i data-lucide="network"></i>
+          <span>Departments</span>
+        </a>
 
+        <!-- HR — ATTENDANCE & LEAVE -->
+        <div class="sidebar-subhead">HR — ATTENDANCE &amp; LEAVE</div>
+        <a href="#hr-attendance" onclick="switchView('hr-attendance')" id="nav-hr-attendance" class="sidebar-nav-item">
+          <i data-lucide="calendar-check"></i>
+          <span>Attendance</span>
+        </a>
+        <a href="#hr-overtime" onclick="switchView('hr-overtime')" id="nav-hr-overtime" class="sidebar-nav-item">
+          <i data-lucide="clock"></i>
+          <span>Overtime (OT)</span>
+        </a>
+        <a href="#hr-absences" onclick="switchView('hr-absences')" id="nav-hr-absences" class="sidebar-nav-item">
+          <i data-lucide="user-x"></i>
+          <span>Absence Tracking</span>
+        </a>
+        <a href="#hr-leave" onclick="switchView('hr-leave')" id="nav-hr-leave" class="sidebar-nav-item">
+          <i data-lucide="calendar-days"></i>
+          <span>Leave Management</span>
+        </a>
+
+        <!-- FINANCE -->
+        <div class="sidebar-subhead">FINANCE</div>
         <a href="#finance-overview" onclick="switchView('finance-overview')" id="nav-finance-overview" class="sidebar-nav-item">
-          <i data-lucide="landmark"></i>
+          <i data-lucide="pie-chart"></i>
           <span>Finance Overview</span>
+        </a>
+        <a href="#hr-payroll-batch" onclick="switchView('hr-payroll-batch')" id="nav-hr-payroll-batch" class="sidebar-nav-item">
+          <i data-lucide="banknote"></i>
+          <span>Payroll (Batch / Ind.)</span>
         </a>
         <a href="#pettycash" onclick="switchView('pettycash')" id="nav-pettycash" class="sidebar-nav-item">
           <i data-lucide="wallet"></i>
@@ -832,105 +881,78 @@
       <!-- VIEW: RECEPTION SUB-VIEW 1 - OVERVIEW & PIPELINE DASHBOARD -->
       <!-- ===================================================================== -->
       <div id="view-rec-overview" class="space-y-6 hidden">
-        <!-- Page Header -->
-        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-slate-200 pb-4">
-          <div>
-            <div class="flex items-center gap-2">
-              <span class="px-2.5 py-0.5 rounded-md bg-sky-100 text-[#0284c7] font-bold text-[11px] uppercase tracking-wider">Reception Desk</span>
-              <h1 class="text-2xl font-extrabold text-slate-900 tracking-tight">Reception Overview &amp; Analytics</h1>
-            </div>
-            <p class="text-xs text-slate-500 mt-1">Real-time pipeline overview of client bookings, 10-point document verification progress, and quick action controls.</p>
-          </div>
-          <div class="flex items-center gap-2">
-            <button onclick="switchView('rec-new')" class="bg-[#0284c7] hover:bg-[#0369a1] text-white px-4 py-2.5 rounded-lg text-xs font-bold flex items-center gap-2 shadow-sm transition cursor-pointer">
-              <i data-lucide="plus-circle" class="w-4 h-4"></i>
-              <span>+ Register New Client</span>
-            </button>
-            <button onclick="switchView('rec-files')" class="border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 px-3.5 py-2.5 rounded-lg text-xs font-semibold flex items-center gap-1.5 shadow-2xs transition cursor-pointer">
-              <i data-lucide="file-text" class="w-4 h-4"></i>
-              <span>View All Entry Files</span>
-            </button>
-          </div>
-        </div>
-
-        <!-- Executive Stat Cards -->
+        <!-- Clean Crisp 4 Stat Cards (Matching User Sample Image Design) -->
         <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-          <div class="bg-white border border-slate-200 rounded-xl p-4 flex items-center justify-between shadow-xs">
-            <div>
-              <p class="text-[11px] font-bold uppercase text-slate-400 tracking-wider">Total Bookings</p>
-              <h3 id="recStatTotal" class="text-2xl font-black text-slate-900 mt-1">0</h3>
-              <p class="text-[11px] text-slate-500 mt-0.5">Reception &amp; Client Entries</p>
-            </div>
-            <div class="w-10 h-10 rounded-xl bg-sky-50 text-[#0284c7] flex items-center justify-center font-bold">
-              <i data-lucide="inbox" class="w-5 h-5"></i>
-            </div>
-          </div>
-
-          <div class="bg-white border border-amber-200 bg-amber-50/30 rounded-xl p-4 flex items-center justify-between shadow-xs">
-            <div>
-              <p class="text-[11px] font-bold uppercase text-amber-600 tracking-wider">Pending Review</p>
-              <h3 id="recStatPending" class="text-2xl font-black text-amber-600 mt-1">0</h3>
-              <p class="text-[11px] text-amber-700 mt-0.5">Awaiting Doc Verification</p>
-            </div>
-            <div class="w-10 h-10 rounded-xl bg-amber-100 text-amber-700 flex items-center justify-center font-bold">
-              <i data-lucide="clock" class="w-5 h-5"></i>
-            </div>
-          </div>
-
-          <div class="bg-white border border-emerald-200 bg-emerald-50/30 rounded-xl p-4 flex items-center justify-between shadow-xs">
-            <div>
-              <p class="text-[11px] font-bold uppercase text-emerald-600 tracking-wider">Approved &amp; Ready</p>
-              <h3 id="recStatApproved" class="text-2xl font-black text-emerald-600 mt-1">0</h3>
-              <p class="text-[11px] text-emerald-700 mt-0.5">Ready for Blue File</p>
-            </div>
-            <div class="w-10 h-10 rounded-xl bg-emerald-100 text-emerald-700 flex items-center justify-center font-bold">
-              <i data-lucide="check-circle-2" class="w-5 h-5"></i>
-            </div>
-          </div>
-
-          <div class="bg-white border border-rose-200 bg-rose-50/30 rounded-xl p-4 flex items-center justify-between shadow-xs">
-            <div>
-              <p class="text-[11px] font-bold uppercase text-rose-600 tracking-wider">Rejected / Hold</p>
-              <h3 id="recStatRejected" class="text-2xl font-black text-rose-600 mt-1">0</h3>
-              <p class="text-[11px] text-rose-700 mt-0.5">Missing Required Docs</p>
-            </div>
-            <div class="w-10 h-10 rounded-xl bg-rose-100 text-rose-700 flex items-center justify-center font-bold">
-              <i data-lucide="x-circle" class="w-5 h-5"></i>
-            </div>
-          </div>
-        </div>
-
-        <!-- Quick Navigation Cards & Recent Activity -->
-        <div class="grid grid-cols-1 lg:grid-cols-3 gap-5">
-          <!-- Left 2 Spans: Quick Operational Action Boxes -->
-          <div class="lg:col-span-2 space-y-4">
-            <div class="bg-white border border-slate-200 rounded-xl p-5 space-y-3 shadow-2xs">
-              <h3 class="font-bold text-slate-900 text-sm flex items-center gap-2">
-                <i data-lucide="zap" class="w-4 h-4 text-[#0284c7]"></i>
-                <span>Reception Desk Quick Actions</span>
-              </h3>
-              <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <button onclick="switchView('rec-new')" class="p-4 rounded-xl border border-sky-100 bg-sky-50/50 hover:bg-sky-50 text-left transition flex items-center gap-3 group cursor-pointer">
-                  <div class="w-10 h-10 rounded-lg bg-[#0284c7] text-white flex items-center justify-center font-bold shrink-0">
-                    <i data-lucide="user-plus" class="w-5 h-5"></i>
-                  </div>
-                  <div>
-                    <span class="font-bold text-slate-900 text-xs group-hover:text-[#0284c7] block">Register New Client Entry</span>
-                    <span class="text-[11px] text-slate-500">Add walk-in client &amp; upload 10-point docs</span>
-                  </div>
-                </button>
-
-                <button onclick="switchView('rec-files')" class="p-4 rounded-xl border border-indigo-100 bg-indigo-50/50 hover:bg-indigo-50 text-left transition flex items-center gap-3 group cursor-pointer">
-                  <div class="w-10 h-10 rounded-lg bg-indigo-600 text-white flex items-center justify-center font-bold shrink-0">
-                    <i data-lucide="folder-search" class="w-5 h-5"></i>
-                  </div>
-                  <div>
-                    <span class="font-bold text-slate-900 text-xs group-hover:text-indigo-600 block">Entry Files Registry</span>
-                    <span class="text-[11px] text-slate-500">Filter, verify 10 docs &amp; convert to Blue File</span>
-                  </div>
-                </button>
+          <!-- Card 1: Total Bookings -->
+          <div class="bg-white border border-slate-200/80 rounded-xl p-4 sm:p-5 shadow-2xs flex flex-col justify-between space-y-3">
+            <div class="flex items-center justify-between">
+              <span class="text-xs font-medium text-slate-500">Total Bookings</span>
+              <div class="w-7 h-7 rounded-md bg-amber-50 border border-amber-200/60 text-amber-600 flex items-center justify-center font-bold">
+                <i data-lucide="ticket" class="w-3.5 h-3.5"></i>
               </div>
             </div>
+            <div class="flex items-baseline justify-between">
+              <h3 id="recStatTotal" class="text-2xl sm:text-3xl font-bold text-slate-900 tracking-tight">0</h3>
+              <span class="px-2 py-0.5 rounded border border-emerald-300 bg-emerald-50 text-emerald-700 font-bold text-[10px] inline-flex items-center gap-1">
+                <i data-lucide="trending-up" class="w-3 h-3 text-emerald-600"></i>
+                <span>Live</span>
+              </span>
+            </div>
+          </div>
+
+          <!-- Card 2: Pending Review -->
+          <div class="bg-white border border-slate-200/80 rounded-xl p-4 sm:p-5 shadow-2xs flex flex-col justify-between space-y-3">
+            <div class="flex items-center justify-between">
+              <span class="text-xs font-medium text-slate-500">Pending Review</span>
+              <div class="w-7 h-7 rounded-md bg-amber-50 border border-amber-200/60 text-amber-600 flex items-center justify-center font-bold">
+                <i data-lucide="clock" class="w-3.5 h-3.5"></i>
+              </div>
+            </div>
+            <div class="flex items-baseline justify-between">
+              <h3 id="recStatPending" class="text-2xl sm:text-3xl font-bold text-slate-900 tracking-tight">0</h3>
+              <span class="px-2 py-0.5 rounded border border-sky-300 bg-sky-50 text-sky-700 font-bold text-[10px]">
+                Review
+              </span>
+            </div>
+          </div>
+
+          <!-- Card 3: Approved & Verified -->
+          <div class="bg-white border border-slate-200/80 rounded-xl p-4 sm:p-5 shadow-2xs flex flex-col justify-between space-y-3">
+            <div class="flex items-center justify-between">
+              <span class="text-xs font-medium text-slate-500">Approved &amp; Verified</span>
+              <div class="w-7 h-7 rounded-md bg-amber-50 border border-amber-200/60 text-amber-600 flex items-center justify-center font-bold">
+                <i data-lucide="check-circle-2" class="w-3.5 h-3.5"></i>
+              </div>
+            </div>
+            <div class="flex items-baseline justify-between">
+              <h3 id="recStatApproved" class="text-2xl sm:text-3xl font-bold text-slate-900 tracking-tight">0</h3>
+              <span class="px-2 py-0.5 rounded border border-emerald-300 bg-emerald-50 text-emerald-700 font-bold text-[10px]">
+                Approved
+              </span>
+            </div>
+          </div>
+
+          <!-- Card 4: Registered Clients -->
+          <div class="bg-white border border-slate-200/80 rounded-xl p-4 sm:p-5 shadow-2xs flex flex-col justify-between space-y-3">
+            <div class="flex items-center justify-between">
+              <span class="text-xs font-medium text-slate-500">Registered Clients</span>
+              <div class="w-7 h-7 rounded-md bg-amber-50 border border-amber-200/60 text-amber-600 flex items-center justify-center font-bold">
+                <i data-lucide="users" class="w-3.5 h-3.5"></i>
+              </div>
+            </div>
+            <div class="flex items-baseline justify-between">
+              <h3 id="recStatClients" class="text-2xl sm:text-3xl font-bold text-slate-900 tracking-tight">0</h3>
+              <span class="px-2 py-0.5 rounded border border-amber-300 bg-amber-50 text-amber-700 font-bold text-[10px]">
+                Accounts
+              </span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Recent Registrations & 10-Point Checklist Grid -->
+        <div class="grid grid-cols-1 lg:grid-cols-3 gap-5">
+          <!-- Left 2 Spans: Recent Submissions Table -->
+          <div class="lg:col-span-2">
 
             <!-- Recent Submissions Overview Table -->
             <div class="bg-white border border-slate-200 rounded-xl overflow-hidden shadow-xs p-4 space-y-3">
@@ -2294,67 +2316,107 @@
       <!-- ===================================================================== -->
       <!-- MODULE 6: HR DEDICATED PAGES (9 SEPARATE FULL PAGES)                  -->
       <!-- ===================================================================== -->
-      <!-- 1. HR OVERVIEW -->
+      <!-- 1. HR OVERVIEW (Exact Dehab EV Care UI)                               -->
+      <!-- ===================================================================== -->
       <div id="view-hr-overview" class="space-y-6 hidden">
-        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-          <div>
-            <div class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-indigo-50 border border-indigo-200 text-indigo-700 text-[10px] font-bold uppercase tracking-wider mb-1">HR — Core &amp; Structure</div>
-            <h2 class="text-xl font-bold text-[#0f172a] tracking-tight">HR &amp; Workforce Overview</h2>
-            <p class="text-xs text-[#64748b]">Salaried office staff, port commission agents, attendance, leave &amp; payroll summary</p>
-          </div>
-          <div class="flex flex-wrap items-center gap-2">
-            <button onclick="openHrModal('employee')" class="inline-flex items-center gap-1.5 bg-[#0284c7] hover:bg-[#0369a1] text-white text-xs font-bold px-3.5 py-2 rounded-xl cursor-pointer"><i data-lucide="user-plus" class="w-3.5 h-3.5"></i> Add Employee</button>
-            <button onclick="openHrModal('payroll_individual')" class="inline-flex items-center gap-1.5 bg-amber-600 hover:bg-amber-700 text-white text-xs font-bold px-3.5 py-2 rounded-xl cursor-pointer"><i data-lucide="coins" class="w-3.5 h-3.5"></i> Container Commission Payout</button>
-          </div>
+        <div class="flex flex-wrap items-center justify-end gap-2">
+          <button onclick="switchView('hr-attendance')" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-emerald-500 text-emerald-700 bg-white hover:bg-emerald-50 text-xs font-semibold cursor-pointer"><i data-lucide="calendar-check" class="w-3.5 h-3.5"></i> Mark Attendance</button>
+          <button onclick="switchView('hr-leave')" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-amber-400 text-amber-700 bg-white hover:bg-amber-50 text-xs font-semibold cursor-pointer"><i data-lucide="calendar-days" class="w-3.5 h-3.5"></i> Leave Requests</button>
+          <button onclick="switchView('hr-disciplinary')" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-300 text-slate-700 bg-white hover:bg-slate-50 text-xs font-semibold cursor-pointer"><i data-lucide="folder-check" class="w-3.5 h-3.5"></i> Docs &amp; Disciplinary</button>
+          <button onclick="switchView('hr-departments')" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-300 text-slate-700 bg-white hover:bg-slate-50 text-xs font-semibold cursor-pointer"><i data-lucide="network" class="w-3.5 h-3.5"></i> Departments</button>
+          <button onclick="switchView('hr-employees')" class="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-[#0d6efd] hover:bg-blue-700 text-white text-xs font-semibold cursor-pointer"><i data-lucide="user-plus" class="w-3.5 h-3.5"></i> Manage Employees</button>
         </div>
+
         <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-          <div class="bg-white rounded-xl border border-slate-200 p-4 shadow-2xs">
-            <span class="text-[11px] font-bold uppercase tracking-wider text-slate-500">Total Staff</span>
-            <p id="hrKpiEmployees" class="text-2xl font-extrabold text-slate-900 mt-2">0</p>
-            <p id="hrKpiStaffBreakdown" class="text-[11px] text-slate-400 mt-0.5">Office + Commission</p>
+          <div class="bg-white rounded-xl border border-slate-200 p-4 shadow-2xs flex items-start justify-between">
+            <div>
+              <span class="text-xs text-slate-500">Active Staff</span>
+              <p id="hrKpiEmployees" class="text-2xl font-extrabold text-[#0d6efd] mt-1">0</p>
+              <p id="hrKpiStaffBreakdown" class="text-[11px] text-slate-400 mt-1">0 total registered</p>
+            </div>
+            <i data-lucide="users" class="w-6 h-6 text-[#0d6efd] opacity-80"></i>
           </div>
-          <div class="bg-white rounded-xl border border-sky-200 p-4 shadow-2xs">
-            <span class="text-[11px] font-bold uppercase tracking-wider text-sky-600">Active Contracts</span>
-            <p id="hrKpiContracts" class="text-2xl font-extrabold text-sky-700 mt-2">0</p>
-            <p class="text-[11px] text-sky-500 mt-0.5">Permanent &amp; fixed-term</p>
+          <div class="bg-white rounded-xl border border-slate-200 p-4 shadow-2xs flex items-start justify-between">
+            <div>
+              <span class="text-xs text-slate-500">Today Attendance</span>
+              <p id="hrKpiTodayAtt" class="text-2xl font-extrabold text-emerald-600 mt-1">0 Present</p>
+              <p id="hrKpiTodayAttSub" class="text-[11px] text-slate-400 mt-1">0 late · 0 absent · 0 leave</p>
+            </div>
+            <i data-lucide="calendar-check-2" class="w-6 h-6 text-emerald-600 opacity-80"></i>
           </div>
-          <div class="bg-white rounded-xl border border-indigo-200 p-4 shadow-2xs">
-            <span class="text-[11px] font-bold uppercase tracking-wider text-indigo-600">Est. Monthly Office Payroll</span>
-            <p id="hrKpiMonthlyPayroll" class="text-2xl font-extrabold text-indigo-700 mt-2">0.00 ETB</p>
-            <p class="text-[11px] text-indigo-500 mt-0.5">Salaried staff base + allowances</p>
+          <div class="bg-white rounded-xl border border-slate-200 p-4 shadow-2xs flex items-start justify-between">
+            <div>
+              <span class="text-xs text-slate-500">Pending Leave &amp; Contracts</span>
+              <p id="hrKpiPendingLeave" class="text-2xl font-extrabold text-slate-700 mt-1">0 Leave</p>
+              <p id="hrKpiContractsSub" class="text-[11px] text-slate-400 mt-1">0 contracts expiring in 30d</p>
+            </div>
+            <i data-lucide="calendar-clock" class="w-6 h-6 text-slate-500 opacity-80"></i>
           </div>
-          <div class="bg-white rounded-xl border border-emerald-200 p-4 shadow-2xs">
-            <span class="text-[11px] font-bold uppercase tracking-wider text-emerald-600">Total Payroll &amp; Comm. Paid</span>
-            <p id="hrKpiPayrollPaid" class="text-2xl font-extrabold text-emerald-700 mt-2">0.00 ETB</p>
-            <p class="text-[11px] text-emerald-500 mt-0.5">Synced to Finance WOCHI</p>
+          <div class="bg-white rounded-xl border border-slate-200 p-4 shadow-2xs flex items-start justify-between">
+            <div>
+              <span class="text-xs text-slate-500">Est. Monthly Base &amp; Allowances</span>
+              <p id="hrKpiMonthlyPayroll" class="text-2xl font-extrabold text-cyan-600 mt-1">ETB 0</p>
+              <p id="hrKpiDeptCountSub" class="text-[11px] text-slate-400 mt-1">0 departments</p>
+            </div>
+            <i data-lucide="banknote" class="w-6 h-6 text-cyan-600 opacity-80"></i>
           </div>
         </div>
-        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
-          <div class="bg-white rounded-xl border border-slate-200 p-5 shadow-2xs">
-            <h3 class="text-sm font-bold text-slate-900 mb-1.5">Two-Track Nohada Compensation Model</h3>
-            <p class="text-xs text-slate-600 leading-relaxed"><span class="font-bold text-[#0284c7]">Track 1 (Monthly Salaried):</span> Office accountants, reception &amp; coordinators paid via Monthly Batch Payroll.<br><span class="font-bold text-amber-600">Track 2 (Per-Container Commission):</span> Port transiters &amp; clearance runners paid per container cleared/unloaded (<code class="bg-slate-100 px-1 rounded">Containers × Rate</code>), synced to Finance &amp; optionally to Job Expenses.</p>
-          </div>
-          <div class="bg-white rounded-xl border border-slate-200 p-5 shadow-2xs flex items-center justify-between">
-            <div>
-              <h3 class="text-sm font-bold text-slate-900 mb-1">Pending Leave &amp; Attendance</h3>
-              <p id="hrKpiLeaveAttSummary" class="text-xs text-slate-600">0 pending leave requests · 0 attendance logs</p>
+
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+          <div class="bg-white rounded-xl border border-slate-200 shadow-2xs overflow-hidden">
+            <div class="px-5 py-3.5 border-b border-slate-200 flex items-center justify-between">
+              <h3 class="text-sm font-bold text-slate-900">Department Headcount</h3>
+              <button onclick="switchView('hr-departments')" class="text-xs font-semibold text-[#0d6efd] hover:underline cursor-pointer">Configure</button>
             </div>
-            <div class="flex gap-2">
-              <button onclick="switchView('hr-attendance')" class="px-3 py-1.5 text-xs font-bold bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-lg cursor-pointer">Attendance</button>
-              <button onclick="switchView('hr-leave')" class="px-3 py-1.5 text-xs font-bold bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-lg cursor-pointer">Leave</button>
+            <div class="overflow-x-auto">
+              <table class="w-full text-left border-collapse text-xs">
+                <thead><tr class="bg-slate-50 border-b border-slate-200 text-[11px] font-bold text-slate-700"><th class="py-2.5 px-4">Department</th><th class="py-2.5 px-4">Head</th><th class="py-2.5 px-4 text-right">Staff</th></tr></thead>
+                <tbody id="hrOvDeptBody" class="divide-y divide-slate-100"></tbody>
+              </table>
+            </div>
+          </div>
+
+          <div class="bg-white rounded-xl border border-slate-200 shadow-2xs overflow-hidden">
+            <div class="px-5 py-3.5 border-b border-slate-200 flex items-center justify-between">
+              <h3 class="text-sm font-bold text-slate-900">Contracts Expiring Within 30 Days</h3>
+              <button onclick="switchView('hr-employees')" class="text-xs font-semibold text-[#0d6efd] hover:underline cursor-pointer">View Directory</button>
+            </div>
+            <div class="overflow-x-auto">
+              <table class="w-full text-left border-collapse text-xs">
+                <thead><tr class="bg-slate-50 border-b border-slate-200 text-[11px] font-bold text-slate-700"><th class="py-2.5 px-4">Code</th><th class="py-2.5 px-4">Employee</th><th class="py-2.5 px-4">Department</th><th class="py-2.5 px-4 text-right">End Date</th></tr></thead>
+                <tbody id="hrOvExpiringBody" class="divide-y divide-slate-100"></tbody>
+              </table>
             </div>
           </div>
         </div>
       </div>
 
-      <!-- 2. HR EMPLOYEES -->
-      <div id="view-hr-employees" class="space-y-5 hidden">
+      <!-- 2. HR EMPLOYEES (Exact Dehab EV Care UI + Filters + 3-Tab Modal) -->
+      <div id="view-hr-employees" class="space-y-4 hidden">
         <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div>
-            <h2 class="text-xl font-bold text-[#0f172a]">Employees Directory</h2>
-            <p class="text-xs text-[#64748b]">Manage monthly salaried office staff and per-container commission transiters</p>
+            <h2 class="text-xl font-bold text-[#0f172a]">Employees</h2>
+            <p class="text-xs text-[#64748b]">Manage permanent salaried staff and per-job / contract &amp; commission workers</p>
           </div>
-          <button onclick="openHrModal('employee')" class="inline-flex items-center gap-1.5 bg-[#0284c7] hover:bg-[#0369a1] text-white text-xs font-bold px-3.5 py-2 rounded-xl cursor-pointer"><i data-lucide="user-plus" class="w-3.5 h-3.5"></i> Add Employee</button>
+          <button onclick="openDehabEmployeeModal()" class="inline-flex items-center gap-1.5 bg-[#0d6efd] hover:bg-blue-700 text-white text-xs font-bold px-3.5 py-2 rounded-lg cursor-pointer">+ Add Employee</button>
+        </div>
+        <div class="bg-white rounded-xl border border-slate-200 p-3 shadow-2xs grid grid-cols-1 sm:grid-cols-4 gap-2.5">
+          <input id="hrEmpSearch" oninput="renderDehabEmployeesTable()" placeholder="Search name, code, phone, or job title..." class="border border-slate-300 rounded-lg px-3 py-2 text-xs">
+          <select id="hrEmpDeptFilter" onchange="renderDehabEmployeesTable()" class="border border-slate-300 rounded-lg px-3 py-2 text-xs bg-white"><option value="">All Departments</option></select>
+          <select id="hrEmpTypeFilter" onchange="renderDehabEmployeesTable()" class="border border-slate-300 rounded-lg px-3 py-2 text-xs bg-white">
+            <option value="">All Worker Types</option>
+            <option value="PERMANENT">Permanent</option>
+            <option value="CONTRACT">Contract</option>
+            <option value="DAILY_WORKER">Daily Worker</option>
+            <option value="INTERN">Intern</option>
+          </select>
+          <select id="hrEmpStatusFilter" onchange="renderDehabEmployeesTable()" class="border border-slate-300 rounded-lg px-3 py-2 text-xs bg-white">
+            <option value="">All Status</option>
+            <option value="ACTIVE">Active</option>
+            <option value="ON_LEAVE">On Leave</option>
+            <option value="SUSPENDED">Suspended</option>
+            <option value="TERMINATED">Terminated</option>
+          </select>
         </div>
         <div class="bg-white rounded-xl border border-slate-200 shadow-2xs overflow-hidden">
           <div class="overflow-x-auto"><table class="w-full text-left border-collapse"><thead id="hrEmpHead"></thead><tbody id="hrEmpBody" class="divide-y divide-slate-100 text-xs"></tbody></table></div>
@@ -2362,13 +2424,13 @@
       </div>
 
       <!-- 3. HR CONTRACTS -->
-      <div id="view-hr-contracts" class="space-y-5 hidden">
+      <div id="view-hr-contracts" class="space-y-4 hidden">
         <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div>
-            <h2 class="text-xl font-bold text-[#0f172a]">Employment Contracts</h2>
-            <p class="text-xs text-[#64748b]">Permanent, fixed-term &amp; port commission agreements</p>
+            <h2 class="text-xl font-bold text-[#0f172a]">Contracts</h2>
+            <p class="text-xs text-[#64748b]">Manage permanent, fixed-term, and per-job contracts</p>
           </div>
-          <button onclick="openHrModal('contract')" class="inline-flex items-center gap-1.5 bg-[#0284c7] hover:bg-[#0369a1] text-white text-xs font-bold px-3.5 py-2 rounded-xl cursor-pointer">+ Add Contract</button>
+          <button onclick="openHrModal('contract')" class="inline-flex items-center gap-1.5 bg-[#0d6efd] hover:bg-blue-700 text-white text-xs font-bold px-3.5 py-2 rounded-lg cursor-pointer">+ New Contract</button>
         </div>
         <div class="bg-white rounded-xl border border-slate-200 shadow-2xs overflow-hidden">
           <div class="overflow-x-auto"><table class="w-full text-left border-collapse"><thead id="hrConHead"></thead><tbody id="hrConBody" class="divide-y divide-slate-100 text-xs"></tbody></table></div>
@@ -2376,13 +2438,13 @@
       </div>
 
       <!-- 4. HR GRADES -->
-      <div id="view-hr-grades" class="space-y-5 hidden">
+      <div id="view-hr-grades" class="space-y-4 hidden">
         <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div>
-            <h2 class="text-xl font-bold text-[#0f172a]">Grade &amp; Level Structure</h2>
-            <p class="text-xs text-[#64748b]">Standardized salary bands across Nohada departments</p>
+            <h2 class="text-xl font-bold text-[#0f172a]">Grade &amp; Level</h2>
+            <p class="text-xs text-[#64748b]">Define salary bands and annual leave entitlements by job grade</p>
           </div>
-          <button onclick="openHrModal('grade')" class="inline-flex items-center gap-1.5 bg-[#0284c7] hover:bg-[#0369a1] text-white text-xs font-bold px-3.5 py-2 rounded-xl cursor-pointer">+ Add Grade</button>
+          <button onclick="openHrModal('grade')" class="inline-flex items-center gap-1.5 bg-[#0d6efd] hover:bg-blue-700 text-white text-xs font-bold px-3.5 py-2 rounded-lg cursor-pointer">+ Add Grade</button>
         </div>
         <div class="bg-white rounded-xl border border-slate-200 shadow-2xs overflow-hidden">
           <div class="overflow-x-auto"><table class="w-full text-left border-collapse"><thead id="hrGradeHead"></thead><tbody id="hrGradeBody" class="divide-y divide-slate-100 text-xs"></tbody></table></div>
@@ -2390,127 +2452,159 @@
       </div>
 
       <!-- 5. HR ALLOWANCE TYPES -->
-      <div id="view-hr-allowances" class="space-y-5 hidden">
+      <div id="view-hr-allowances" class="space-y-4 hidden">
         <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div>
             <h2 class="text-xl font-bold text-[#0f172a]">Allowance Types</h2>
             <p class="text-xs text-[#64748b]">Transport, housing, port per-diem &amp; phone allowances</p>
           </div>
-          <button onclick="openHrModal('allowance')" class="inline-flex items-center gap-1.5 bg-[#0284c7] hover:bg-[#0369a1] text-white text-xs font-bold px-3.5 py-2 rounded-xl cursor-pointer">+ Add Allowance Type</button>
+          <button onclick="openHrModal('allowance')" class="inline-flex items-center gap-1.5 bg-[#0d6efd] hover:bg-blue-700 text-white text-xs font-bold px-3.5 py-2 rounded-lg cursor-pointer">+ Add Allowance Type</button>
         </div>
         <div class="bg-white rounded-xl border border-slate-200 shadow-2xs overflow-hidden">
           <div class="overflow-x-auto"><table class="w-full text-left border-collapse"><thead id="hrAllowHead"></thead><tbody id="hrAllowBody" class="divide-y divide-slate-100 text-xs"></tbody></table></div>
         </div>
       </div>
 
-      <!-- 6. HR ATTENDANCE MANAGEMENT -->
-      <div id="view-hr-attendance" class="space-y-5 hidden">
-        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-          <div>
-            <h2 class="text-xl font-bold text-[#0f172a]">Attendance Management</h2>
-            <p class="text-xs text-[#64748b]">Daily office check-in/out &amp; field port attendance (Mojo / Djibouti / Kaliti)</p>
-          </div>
-          <button onclick="openHrModal('attendance')" class="inline-flex items-center gap-1.5 bg-[#0284c7] hover:bg-[#0369a1] text-white text-xs font-bold px-3.5 py-2 rounded-xl cursor-pointer"><i data-lucide="calendar-check" class="w-3.5 h-3.5"></i> Log Daily Attendance</button>
-        </div>
-        <div class="bg-white rounded-xl border border-slate-200 shadow-2xs overflow-hidden">
-          <div class="overflow-x-auto"><table class="w-full text-left border-collapse"><thead id="hrAttHead"></thead><tbody id="hrAttBody" class="divide-y divide-slate-100 text-xs"></tbody></table></div>
-        </div>
-      </div>
-
-      <!-- 7. HR LEAVE MANAGEMENT -->
-      <div id="view-hr-leave" class="space-y-5 hidden">
-        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-          <div>
-            <h2 class="text-xl font-bold text-[#0f172a]">Leave Management</h2>
-            <p class="text-xs text-[#64748b]">Annual, Sick, Emergency &amp; Unpaid leave requests with Manager Approve / Reject</p>
-          </div>
-          <button onclick="openHrModal('leave')" class="inline-flex items-center gap-1.5 bg-[#0284c7] hover:bg-[#0369a1] text-white text-xs font-bold px-3.5 py-2 rounded-xl cursor-pointer"><i data-lucide="calendar-off" class="w-3.5 h-3.5"></i> New Leave Request</button>
-        </div>
-        <div class="bg-white rounded-xl border border-slate-200 shadow-2xs overflow-hidden">
-          <div class="overflow-x-auto"><table class="w-full text-left border-collapse"><thead id="hrLeaveHead"></thead><tbody id="hrLeaveBody" class="divide-y divide-slate-100 text-xs"></tbody></table></div>
-        </div>
-      </div>
-
-      <!-- 8. HR PAYROLL (BATCH) -->
-      <div id="view-hr-payroll-batch" class="space-y-5 hidden">
-        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-          <div>
-            <h2 class="text-xl font-bold text-[#0f172a]">Monthly Payroll (Batch — Office Staff)</h2>
-            <p class="text-xs text-[#64748b]">Run monthly salary batch for Salaried &amp; Hybrid staff — auto-posts WOCHI to Finance</p>
-          </div>
-          <button onclick="openHrModal('payroll')" class="inline-flex items-center gap-1.5 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold px-3.5 py-2 rounded-xl cursor-pointer"><i data-lucide="banknote" class="w-3.5 h-3.5"></i> Run Monthly Batch</button>
-        </div>
-        <div class="bg-white rounded-xl border border-slate-200 shadow-2xs overflow-hidden">
-          <div class="overflow-x-auto"><table class="w-full text-left border-collapse"><thead id="hrPayBatchHead"></thead><tbody id="hrPayBatchBody" class="divide-y divide-slate-100 text-xs"></tbody></table></div>
-        </div>
-      </div>
-
-      <!-- 9. HR PAYROLL (INDIVIDUAL & PER-CONTAINER COMMISSION) -->
-      <div id="view-hr-payroll-individual" class="space-y-5 hidden">
-        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-          <div>
-            <h2 class="text-xl font-bold text-[#0f172a]">Payroll (Individual &amp; Container Commissions)</h2>
-            <p class="text-xs text-[#64748b]">Pay individual bonuses or per-container clearance commissions (<code class="bg-slate-100 px-1 rounded">Containers × Rate</code>) synced to Finance &amp; Job Expenses</p>
-          </div>
-          <button onclick="openHrModal('payroll_individual')" class="inline-flex items-center gap-1.5 bg-amber-600 hover:bg-amber-700 text-white text-xs font-bold px-3.5 py-2 rounded-xl cursor-pointer"><i data-lucide="coins" class="w-3.5 h-3.5"></i> Pay Individual / Commission</button>
-        </div>
-        <div class="bg-white rounded-xl border border-slate-200 shadow-2xs overflow-hidden">
-          <div class="overflow-x-auto"><table class="w-full text-left border-collapse"><thead id="hrPayIndHead"></thead><tbody id="hrPayIndBody" class="divide-y divide-slate-100 text-xs"></tbody></table></div>
-        </div>
-      </div>
-
-      <!-- 10. HR DEPARTMENTS -->
-      <div id="view-hr-departments" class="space-y-5 hidden">
+      <!-- 6. HR DEPARTMENTS (Exact Dehab EV Care UI) -->
+      <div id="view-hr-departments" class="space-y-4 hidden">
         <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div>
             <h2 class="text-xl font-bold text-[#0f172a]">Departments</h2>
-            <p class="text-xs text-[#64748b]">Organize Nohada teams across Customs, Djibouti Port, Transport, Finance &amp; Admin</p>
+            <p class="text-xs text-[#64748b]">Manage company departments and department heads.</p>
           </div>
-          <button onclick="openHrModal('department')" class="inline-flex items-center gap-1.5 bg-[#0284c7] hover:bg-[#0369a1] text-white text-xs font-bold px-3.5 py-2 rounded-xl cursor-pointer"><i data-lucide="network" class="w-3.5 h-3.5"></i> Add Department</button>
+          <div class="flex items-center gap-2">
+            <button onclick="seedStandardDepartments()" class="inline-flex items-center gap-1.5 border border-[#0d6efd] text-[#0d6efd] bg-white hover:bg-sky-50 text-xs font-bold px-3 py-2 rounded-lg cursor-pointer">Load Standard Defaults</button>
+            <button onclick="openHrModal('department')" class="inline-flex items-center gap-1.5 bg-[#0d6efd] hover:bg-blue-700 text-white text-xs font-bold px-3.5 py-2 rounded-lg cursor-pointer">+ New Department</button>
+          </div>
         </div>
         <div class="bg-white rounded-xl border border-slate-200 shadow-2xs overflow-hidden">
+          <div class="px-4 py-3 border-b border-slate-200 font-bold text-xs text-slate-800" id="hrDeptCountHeader">Departments (0)</div>
           <div class="overflow-x-auto"><table class="w-full text-left border-collapse"><thead id="hrDeptHead"></thead><tbody id="hrDeptBody" class="divide-y divide-slate-100 text-xs"></tbody></table></div>
         </div>
       </div>
 
-      <!-- 11. HR OVERTIME (OT) -->
-      <div id="view-hr-overtime" class="space-y-5 hidden">
+      <!-- 7. HR ATTENDANCE TERMINAL (Exact Dehab EV Care UI) -->
+      <div id="view-hr-attendance" class="space-y-4 hidden">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <h2 class="text-xl font-bold text-[#0f172a]">Attendance Terminal</h2>
+          <div class="flex items-center gap-2">
+            <button onclick="alert('Scan employee barcode (e.g. EMP-001) or enter Employee Code to log Check-In / Check-Out. Check-In after 09:00 AM is marked LATE automatically.')" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-cyan-500 text-cyan-700 bg-white hover:bg-cyan-50 text-xs font-semibold cursor-pointer">? How Attendance Works</button>
+            <button onclick="openHrModal('attendance')" class="inline-flex items-center gap-1.5 bg-[#0d6efd] hover:bg-blue-700 text-white text-xs font-bold px-3 py-1.5 rounded-lg cursor-pointer">+ Manual Entry</button>
+          </div>
+        </div>
+
+        <div class="bg-white rounded-xl border border-slate-200 p-3 shadow-2xs space-y-4">
+          <div class="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 pb-2">
+            <div class="flex items-center gap-1">
+              <button onclick="switchAttendanceTab('scanner')" id="attTabScanner" class="px-3 py-1.5 text-xs font-bold rounded-t-lg border border-b-0 border-slate-200 text-[#0d6efd] bg-white cursor-pointer">Barcode Scanner Terminal</button>
+              <button onclick="switchAttendanceTab('rollcall')" id="attTabRollcall" class="px-3 py-1.5 text-xs font-semibold text-slate-600 hover:text-slate-900 cursor-pointer">Daily Roll-Call</button>
+              <button onclick="switchAttendanceTab('summary')" id="attTabSummary" class="px-3 py-1.5 text-xs font-semibold text-slate-600 hover:text-slate-900 cursor-pointer">Monthly Summary</button>
+            </div>
+            <input id="hrAttSearch" oninput="renderAttendanceViews()" placeholder="Search employee / dept..." class="border border-slate-300 rounded-lg px-3 py-1.5 text-xs w-52">
+          </div>
+
+          <div id="attPaneScanner" class="grid grid-cols-1 lg:grid-cols-12 gap-4">
+            <div class="lg:col-span-5 rounded-xl border border-slate-200 overflow-hidden">
+              <div class="bg-[#18181b] text-white p-3.5">
+                <div class="font-bold text-xs">Barcode Scanner Terminal (Check-In / Check-Out)</div>
+                <div class="text-[11px] text-amber-400 mt-1">Check-In: 2:00–3:00 Local (08:00–09:00 AM) · Check-Out: After 10:30 Local (04:30 PM)</div>
+              </div>
+              <div class="p-4 space-y-3">
+                <label class="block text-xs font-semibold text-slate-700">Scan Barcode / Enter Employee Code:</label>
+                <div class="flex gap-2">
+                  <input id="attScanCodeInput" onkeydown="if(event.key==='Enter')scanDehabAttendance()" placeholder="EMP-001 or Full Name" class="flex-1 border border-slate-300 rounded-lg px-3 py-2 text-xs">
+                  <button onclick="scanDehabAttendance()" class="bg-[#0d6efd] hover:bg-blue-700 text-white px-4 py-2 rounded-lg text-xs font-bold cursor-pointer">Scan / Log</button>
+                </div>
+                <p class="text-[11px] text-slate-400">Supports USB/Wireless Barcode Scanners and manual Employee Code entry.</p>
+              </div>
+            </div>
+            <div class="lg:col-span-7 rounded-xl border border-slate-200 overflow-hidden">
+              <div class="px-4 py-2.5 bg-slate-50 border-b border-slate-200 flex justify-between items-center">
+                <span class="text-xs font-bold text-slate-800" id="attTodayLogsTitle">Today Kiosk Scan Logs (0)</span>
+                <span class="text-[11px] text-slate-400">Real-time Kiosk History</span>
+              </div>
+              <div class="overflow-x-auto"><table class="w-full text-left border-collapse"><thead id="hrAttHead"></thead><tbody id="hrAttBody" class="divide-y divide-slate-100 text-xs"></tbody></table></div>
+            </div>
+          </div>
+
+          <div id="attPaneRollcall" class="hidden overflow-x-auto">
+            <table class="w-full text-left border-collapse"><thead id="hrAttRollHead"></thead><tbody id="hrAttRollBody" class="divide-y divide-slate-100 text-xs"></tbody></table>
+          </div>
+
+          <div id="attPaneSummary" class="hidden overflow-x-auto">
+            <table class="w-full text-left border-collapse"><thead id="hrAttSumHead"></thead><tbody id="hrAttSumBody" class="divide-y divide-slate-100 text-xs"></tbody></table>
+          </div>
+        </div>
+      </div>
+
+      <!-- 8. HR OVERTIME (OT) -->
+      <div id="view-hr-overtime" class="space-y-4 hidden">
         <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div>
-            <h2 class="text-xl font-bold text-[#0f172a]">Overtime (OT) Tracking</h2>
-            <p class="text-xs text-[#64748b]">Log overtime hours (1.5× / 2.0× / 2.5×) — automatically added into Monthly Batch Payroll</p>
+            <h2 class="text-xl font-bold text-[#0f172a]">Overtime (OT)</h2>
+            <p class="text-xs text-[#64748b]">Ethiopian Labor Law overtime rates (1.5x, 1.75x, 2.0x, 2.5x)</p>
           </div>
-          <button onclick="openHrModal('overtime')" class="inline-flex items-center gap-1.5 bg-[#0284c7] hover:bg-[#0369a1] text-white text-xs font-bold px-3.5 py-2 rounded-xl cursor-pointer"><i data-lucide="clock" class="w-3.5 h-3.5"></i> Log Overtime</button>
+          <button onclick="openHrModal('overtime')" class="inline-flex items-center gap-1.5 bg-[#0d6efd] hover:bg-blue-700 text-white text-xs font-bold px-3.5 py-2 rounded-lg cursor-pointer">+ Log Overtime</button>
         </div>
         <div class="bg-white rounded-xl border border-slate-200 shadow-2xs overflow-hidden">
           <div class="overflow-x-auto"><table class="w-full text-left border-collapse"><thead id="hrOtHead"></thead><tbody id="hrOtBody" class="divide-y divide-slate-100 text-xs"></tbody></table></div>
         </div>
       </div>
 
-      <!-- 12. HR ABSENCE TRACKING -->
-      <div id="view-hr-absences" class="space-y-5 hidden">
+      <!-- 9. HR ABSENCE TRACKING -->
+      <div id="view-hr-absences" class="space-y-4 hidden">
         <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div>
             <h2 class="text-xl font-bold text-[#0f172a]">Absence Tracking</h2>
-            <p class="text-xs text-[#64748b]">Track unexcused / unpaid absences — deductible days automatically reduce Batch Payroll</p>
+            <p class="text-xs text-[#64748b]">Track excused and unexcused absences with payroll deduction flags</p>
           </div>
-          <button onclick="openHrModal('absence')" class="inline-flex items-center gap-1.5 bg-[#0284c7] hover:bg-[#0369a1] text-white text-xs font-bold px-3.5 py-2 rounded-xl cursor-pointer"><i data-lucide="user-x" class="w-3.5 h-3.5"></i> Record Absence</button>
+          <button onclick="openHrModal('absence')" class="inline-flex items-center gap-1.5 bg-[#0d6efd] hover:bg-blue-700 text-white text-xs font-bold px-3.5 py-2 rounded-lg cursor-pointer">+ Record Absence</button>
         </div>
         <div class="bg-white rounded-xl border border-slate-200 shadow-2xs overflow-hidden">
           <div class="overflow-x-auto"><table class="w-full text-left border-collapse"><thead id="hrAbsHead"></thead><tbody id="hrAbsBody" class="divide-y divide-slate-100 text-xs"></tbody></table></div>
         </div>
       </div>
 
-      <!-- 13. HR SALARY ADVANCES -->
-      <div id="view-hr-advances" class="space-y-5 hidden">
+      <!-- 10. HR LEAVE MANAGEMENT -->
+      <div id="view-hr-leave" class="space-y-4 hidden">
         <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div>
-            <h2 class="text-xl font-bold text-[#0f172a]">Staff Salary Advances</h2>
-            <p class="text-xs text-[#64748b]">Issue salary advances (synced as WOCHI) &amp; auto-deduct monthly installments in Batch Payroll</p>
+            <h2 class="text-xl font-bold text-[#0f172a]">Leave Management</h2>
+            <p class="text-xs text-[#64748b]">Annual, Sick, Emergency &amp; Unpaid leave requests with Manager Approve / Reject</p>
           </div>
-          <button onclick="openHrModal('advance')" class="inline-flex items-center gap-1.5 bg-[#0284c7] hover:bg-[#0369a1] text-white text-xs font-bold px-3.5 py-2 rounded-xl cursor-pointer"><i data-lucide="hand-coins" class="w-3.5 h-3.5"></i> Issue Salary Advance</button>
+          <button onclick="openHrModal('leave')" class="inline-flex items-center gap-1.5 bg-[#0d6efd] hover:bg-blue-700 text-white text-xs font-bold px-3.5 py-2 rounded-lg cursor-pointer">+ New Leave Request</button>
         </div>
         <div class="bg-white rounded-xl border border-slate-200 shadow-2xs overflow-hidden">
+          <div class="overflow-x-auto"><table class="w-full text-left border-collapse"><thead id="hrLeaveHead"></thead><tbody id="hrLeaveBody" class="divide-y divide-slate-100 text-xs"></tbody></table></div>
+        </div>
+      </div>
+
+      <!-- 11. FINANCE — PAYROLL (BATCH / INDIVIDUAL & COMMISSIONS / ADVANCES) -->
+      <div id="view-hr-payroll-batch" class="space-y-4 hidden">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div>
+            <h2 class="text-xl font-bold text-[#0f172a]">Payroll (Batch / Ind.)</h2>
+            <p class="text-xs text-[#64748b]">Ethiopian income tax, 7%/11% pension, overtime, salary advances &amp; per-container commissions</p>
+          </div>
+          <div class="flex flex-wrap items-center gap-2">
+            <button onclick="openHrModal('advance')" class="px-3 py-2 text-xs font-bold bg-white border border-slate-300 hover:bg-slate-50 text-slate-700 rounded-lg cursor-pointer">+ Salary Advance</button>
+            <button onclick="openHrModal('payroll_individual')" class="px-3 py-2 text-xs font-bold bg-amber-600 hover:bg-amber-700 text-white rounded-lg cursor-pointer">+ Individual / Commission</button>
+            <button onclick="openHrModal('payroll')" class="px-3.5 py-2 text-xs font-bold bg-[#0d6efd] hover:bg-blue-700 text-white rounded-lg cursor-pointer">+ Generate Batch Payroll</button>
+          </div>
+        </div>
+
+        <div class="bg-white rounded-xl border border-slate-200 shadow-2xs overflow-hidden">
+          <div class="px-4 py-2.5 bg-slate-50 border-b border-slate-200 font-bold text-xs text-slate-800">Monthly Batch Payroll Runs</div>
+          <div class="overflow-x-auto"><table class="w-full text-left border-collapse"><thead id="hrPayBatchHead"></thead><tbody id="hrPayBatchBody" class="divide-y divide-slate-100 text-xs"></tbody></table></div>
+        </div>
+
+        <div class="bg-white rounded-xl border border-slate-200 shadow-2xs overflow-hidden">
+          <div class="px-4 py-2.5 bg-slate-50 border-b border-slate-200 font-bold text-xs text-slate-800">Individual Payouts &amp; Per-Container Commissions</div>
+          <div class="overflow-x-auto"><table class="w-full text-left border-collapse"><thead id="hrPayIndHead"></thead><tbody id="hrPayIndBody" class="divide-y divide-slate-100 text-xs"></tbody></table></div>
+        </div>
+
+        <div class="bg-white rounded-xl border border-slate-200 shadow-2xs overflow-hidden">
+          <div class="px-4 py-2.5 bg-slate-50 border-b border-slate-200 font-bold text-xs text-slate-800">Staff Salary Advances</div>
           <div class="overflow-x-auto"><table class="w-full text-left border-collapse"><thead id="hrAdvHead"></thead><tbody id="hrAdvBody" class="divide-y divide-slate-100 text-xs"></tbody></table></div>
         </div>
       </div>
