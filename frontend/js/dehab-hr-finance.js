@@ -56,9 +56,10 @@ function renderDehabEmployeesTable() {
         <td class="py-3 px-4">${stBadge}</td>
         <td class="py-3 px-4 text-right whitespace-nowrap">
           <div class="inline-flex items-center gap-1.5">
-            <button onclick="printDehabEmployeeProfile('${e.id}')" title="View / Print Profile" class="p-1.5 text-slate-500 hover:text-[#0284c7] hover:bg-sky-50 rounded cursor-pointer"><i data-lucide="eye" class="w-3.5 h-3.5"></i></button>
-            <button onclick="printDehabIdBadge('${e.id}')" title="ID Badge" class="px-2 py-1 border border-slate-200 text-slate-700 rounded hover:bg-slate-50 text-[11px] font-semibold cursor-pointer">ID Badge</button>
+            <button onclick="openDehabEmployeeProfile('${e.id}')" title="View Profile" class="p-1.5 text-slate-500 hover:text-[#0284c7] hover:bg-sky-50 rounded cursor-pointer"><i data-lucide="eye" class="w-3.5 h-3.5"></i></button>
+            <button onclick="openDehabIdBadge('${e.id}')" title="ID Badge" class="px-2 py-1 border border-slate-200 text-slate-700 rounded hover:bg-slate-50 text-[11px] font-semibold cursor-pointer">ID Badge</button>
             <button onclick="openDehabEmployeeModal('${e.id}')" title="Edit" class="p-1.5 text-slate-500 hover:text-amber-600 hover:bg-amber-50 rounded cursor-pointer"><i data-lucide="pencil" class="w-3.5 h-3.5"></i></button>
+            <button onclick="printDehabEmployeeProfile('${e.id}')" title="Print Profile" class="p-1.5 text-slate-500 hover:text-slate-800 hover:bg-slate-100 rounded cursor-pointer"><i data-lucide="printer" class="w-3.5 h-3.5"></i></button>
             <button onclick="deleteHrItem('employees','${e.id}')" title="Delete" class="p-1.5 text-slate-500 hover:text-rose-600 hover:bg-rose-50 rounded cursor-pointer"><i data-lucide="trash-2" class="w-3.5 h-3.5"></i></button>
           </div>
         </td>
@@ -85,10 +86,10 @@ function openDehabEmployeeModal(empId = null) {
     { code: 'G-1', title: 'Director / Manager' }, { code: 'G-2', title: 'Senior Officer' }, { code: 'G-3', title: 'Officer' }, { code: 'G-4', title: 'Field / Commission' }
   ]);
 
-  const deptOpts = depts.map(d =>
+  const deptOpts = '<option value="">-- Select --</option>' + depts.map(d =>
     `<option value="${d.name}" ${emp && emp.department === d.name ? 'selected' : ''}>${d.name}</option>`
   ).join('');
-  const gradeOpts = grades.map(g =>
+  const gradeOpts = '<option value="">-- Select --</option>' + grades.map(g =>
     `<option value="${g.code}" ${emp && emp.grade === g.code ? 'selected' : ''}>${g.code} — ${g.title}</option>`
   ).join('');
 
@@ -113,43 +114,47 @@ function openDehabEmployeeModal(empId = null) {
     </div>
 
     <div id="dehabEmpTab-job" class="space-y-3 hidden">
-      <div class="grid grid-cols-3 gap-2">
-        <div><label class="block font-bold mb-1">Department</label><select id="dehabEmpDept" class="w-full border border-slate-300 rounded-lg px-2.5 py-2 bg-white">${deptOpts}</select></div>
-        <div><label class="block font-bold mb-1">Grade</label><select id="dehabEmpGrade" class="w-full border border-slate-300 rounded-lg px-2.5 py-2 bg-white">${gradeOpts}</select></div>
-        <div><label class="block font-bold mb-1">Job Title</label><input id="dehabEmpTitle" value="${emp?.roleTitle || ''}" class="w-full border border-slate-300 rounded-lg px-2.5 py-2"></div>
+      <div class="grid grid-cols-2 gap-3">
+        <div><label class="block font-bold mb-1">Job Title *</label><input id="dehabEmpTitle" value="${emp?.roleTitle || ''}" placeholder="e.g. Customs Officer, Port Coordinator" class="w-full border border-slate-300 rounded-lg px-3 py-2"></div>
+        <div><label class="block font-bold mb-1">Worker Type *</label><select id="dehabEmpType" class="w-full border border-slate-300 rounded-lg px-3 py-2 bg-white"><option value="PERMANENT" ${emp?.employmentType === 'PERMANENT' ? 'selected' : ''}>Permanent (Salaried + Pension)</option><option value="COMMISSION" ${emp?.payType === 'COMMISSION' ? 'selected' : ''}>Per-Container Commission</option><option value="DAILY_WORKER" ${emp?.employmentType === 'DAILY_WORKER' ? 'selected' : ''}>Daily Worker</option><option value="CONTRACT" ${emp?.employmentType === 'CONTRACT' ? 'selected' : ''}>Contract</option></select></div>
       </div>
-      <div class="grid grid-cols-3 gap-2">
-        <div><label class="block font-bold mb-1">Worker Type</label><select id="dehabEmpType" class="w-full border border-slate-300 rounded-lg px-2.5 py-2 bg-white"><option value="PERMANENT" ${emp?.employmentType === 'PERMANENT' ? 'selected' : ''}>Permanent</option><option value="CONTRACT" ${emp?.employmentType === 'CONTRACT' ? 'selected' : ''}>Contract</option><option value="DAILY_WORKER" ${emp?.employmentType === 'DAILY_WORKER' ? 'selected' : ''}>Daily Worker</option><option value="INTERN" ${emp?.employmentType === 'INTERN' ? 'selected' : ''}>Intern</option></select></div>
-        <div><label class="block font-bold mb-1">Pay Track</label><select id="dehabEmpPayType" class="w-full border border-slate-300 rounded-lg px-2.5 py-2 bg-white"><option value="SALARIED" ${emp?.payType === 'SALARIED' ? 'selected' : ''}>Salaried (Monthly)</option><option value="COMMISSION" ${emp?.payType === 'COMMISSION' ? 'selected' : ''}>Per-Container Commission</option><option value="BOTH" ${emp?.payType === 'BOTH' ? 'selected' : ''}>Both</option></select></div>
-        <div><label class="block font-bold mb-1">Hire Date</label><input type="date" id="dehabEmpHire" value="${emp?.hireDate || new Date().toISOString().slice(0, 10)}" class="w-full border border-slate-300 rounded-lg px-2.5 py-2"></div>
+      <div class="grid grid-cols-2 gap-3">
+        <div><label class="block font-bold mb-1">Department</label><select id="dehabEmpDept" class="w-full border border-slate-300 rounded-lg px-3 py-2 bg-white">${deptOpts}</select></div>
+        <div><label class="block font-bold mb-1">Grade &amp; Level</label><select id="dehabEmpGrade" class="w-full border border-slate-300 rounded-lg px-3 py-2 bg-white">${gradeOpts}</select></div>
       </div>
-      <div class="grid grid-cols-3 gap-2">
-        <div><label class="block font-bold mb-1">Basic Salary (ETB)</label><input type="number" id="dehabEmpSalary" value="${emp?.basicSalary ?? 0}" class="w-full border border-slate-300 rounded-lg px-2.5 py-2"></div>
-        <div><label class="block font-bold mb-1">Monthly Allowance</label><input type="number" id="dehabEmpAllow" value="${emp?.monthlyAllowance ?? 0}" class="w-full border border-slate-300 rounded-lg px-2.5 py-2"></div>
-        <div><label class="block font-bold mb-1">Comm./Container</label><input type="number" id="dehabEmpComm" value="${emp?.commissionPerContainer ?? 0}" class="w-full border border-slate-300 rounded-lg px-2.5 py-2"></div>
+      <div class="grid grid-cols-3 gap-3">
+        <div><label class="block font-bold mb-1">Base Salary (ETB)</label><input type="number" id="dehabEmpSalary" value="${emp?.basicSalary ?? 0}" class="w-full border border-slate-300 rounded-lg px-3 py-2"></div>
+        <div><label class="block font-bold mb-1">Annual Leave (Days/Yr)</label><input type="number" id="dehabEmpLeaveDays" value="${emp?.annualLeaveEntitlement ?? 25}" class="w-full border border-slate-300 rounded-lg px-3 py-2"></div>
+        <div><label class="block font-bold mb-1">Comm./Container (ETB)</label><input type="number" id="dehabEmpComm" value="${emp?.commissionPerContainer ?? 0}" class="w-full border border-slate-300 rounded-lg px-3 py-2"></div>
       </div>
-      <div class="grid grid-cols-2 gap-2">
-        <div><label class="block font-bold mb-1">TIN Number</label><input id="dehabEmpTin" value="${emp?.tinNumber || ''}" class="w-full border border-slate-300 rounded-lg px-2.5 py-2"></div>
-        <div><label class="block font-bold mb-1">Pension Number</label><input id="dehabEmpPen" value="${emp?.pensionNumber || ''}" class="w-full border border-slate-300 rounded-lg px-2.5 py-2"></div>
+      <div class="grid grid-cols-2 gap-3">
+        <div><label class="block font-bold mb-1">Hire Date</label><input type="date" id="dehabEmpHire" value="${emp?.hireDate || new Date().toISOString().slice(0, 10)}" class="w-full border border-slate-300 rounded-lg px-3 py-2"></div>
+        <div><label class="block font-bold mb-1">Status</label><select id="dehabEmpStatus" class="w-full border border-slate-300 rounded-lg px-3 py-2 bg-white"><option value="ACTIVE" ${(emp?.status || 'ACTIVE') === 'ACTIVE' ? 'selected' : ''}>Active</option><option value="ON_LEAVE" ${emp?.status === 'ON_LEAVE' ? 'selected' : ''}>On Leave</option><option value="INACTIVE" ${emp?.status === 'INACTIVE' ? 'selected' : ''}>Inactive</option></select></div>
       </div>
-      <div class="flex items-center gap-5 pt-1">
-        <label class="flex items-center gap-2 text-xs font-semibold cursor-pointer"><input type="checkbox" id="dehabEmpTaxEx" ${emp?.taxExempt ? 'checked' : ''}> Tax Exempt</label>
-        <label class="flex items-center gap-2 text-xs font-semibold cursor-pointer"><input type="checkbox" id="dehabEmpPenEx" ${emp?.pensionExempt ? 'checked' : ''}> Pension Exempt</label>
+      <div class="flex flex-wrap items-center gap-6 pt-1">
+        <label class="flex items-center gap-2 text-xs font-semibold cursor-pointer"><input type="checkbox" id="dehabEmpTaxEx" ${emp?.taxExempt ? 'checked' : ''} class="accent-[#0d6efd]"> Income Tax Exempt</label>
+        <label class="flex items-center gap-2 text-xs font-semibold cursor-pointer"><input type="checkbox" id="dehabEmpPenEx" ${emp?.pensionExempt ? 'checked' : ''} class="accent-[#0d6efd]"> Pension Exempt (No 7%/11%)</label>
       </div>
     </div>
 
     <div id="dehabEmpTab-bank" class="space-y-3 hidden">
       <div class="grid grid-cols-2 gap-3">
-        <div><label class="block font-bold mb-1">Bank Name</label><input id="dehabEmpBankName" value="${emp?.bankName || ''}" placeholder="e.g. CBE / Awash" class="w-full border border-slate-300 rounded-lg px-3 py-2"></div>
-        <div><label class="block font-bold mb-1">Bank Account / Telebirr</label><input id="dehabEmpBankAcc" value="${emp?.bankAccount || ''}" class="w-full border border-slate-300 rounded-lg px-3 py-2"></div>
-      </div>
-      <div class="grid grid-cols-2 gap-3">
         <div><label class="block font-bold mb-1">Emergency Contact Name</label><input id="dehabEmpEmgName" value="${emp?.emergencyContact || ''}" class="w-full border border-slate-300 rounded-lg px-3 py-2"></div>
         <div><label class="block font-bold mb-1">Emergency Phone</label><input id="dehabEmpEmgPhone" value="${emp?.emergencyPhone || ''}" class="w-full border border-slate-300 rounded-lg px-3 py-2"></div>
+      </div>
+      <div class="grid grid-cols-2 gap-3">
+        <div><label class="block font-bold mb-1">TIN Number</label><input id="dehabEmpTin" value="${emp?.tinNumber || ''}" class="w-full border border-slate-300 rounded-lg px-3 py-2"></div>
+        <div><label class="block font-bold mb-1">Pension Number</label><input id="dehabEmpPen" value="${emp?.pensionNumber || ''}" class="w-full border border-slate-300 rounded-lg px-3 py-2"></div>
+      </div>
+      <div class="grid grid-cols-2 gap-3">
+        <div><label class="block font-bold mb-1">Bank Name</label><input id="dehabEmpBankName" value="${emp?.bankName || ''}" placeholder="e.g. CBE, Awash, Dashen" class="w-full border border-slate-300 rounded-lg px-3 py-2"></div>
+        <div><label class="block font-bold mb-1">Bank Account Number</label><input id="dehabEmpBankAcc" value="${emp?.bankAccount || ''}" class="w-full border border-slate-300 rounded-lg px-3 py-2"></div>
       </div>
     </div>
   `;
 
+  const saveBtn = document.getElementById('hrModalSubmitBtn');
+  if (saveBtn) saveBtn.textContent = 'Save Employee';
   document.getElementById('modalHrForm').classList.remove('hidden');
   refreshIcons();
 }
@@ -168,6 +173,9 @@ function switchDehabEmpTab(tab) {
 }
 
 async function saveDehabEmployee() {
+  const wtVal = document.getElementById('dehabEmpType').value;
+  const commRate = Number(document.getElementById('dehabEmpComm')?.value || 0);
+  const payType = wtVal === 'COMMISSION' ? 'COMMISSION' : (commRate > 0 ? 'BOTH' : 'SALARIED');
   const payload = {
     fullName: document.getElementById('dehabEmpName').value.trim(),
     phone: document.getElementById('dehabEmpPhone').value.trim(),
@@ -178,12 +186,13 @@ async function saveDehabEmployee() {
     department: document.getElementById('dehabEmpDept').value,
     grade: document.getElementById('dehabEmpGrade').value,
     roleTitle: document.getElementById('dehabEmpTitle').value.trim(),
-    employmentType: document.getElementById('dehabEmpType').value,
-    payType: document.getElementById('dehabEmpPayType').value,
+    employmentType: wtVal === 'COMMISSION' ? 'PERMANENT' : wtVal,
+    payType,
     hireDate: document.getElementById('dehabEmpHire').value,
+    status: document.getElementById('dehabEmpStatus')?.value || 'ACTIVE',
+    annualLeaveEntitlement: Number(document.getElementById('dehabEmpLeaveDays')?.value || 25),
     basicSalary: Number(document.getElementById('dehabEmpSalary').value || 0),
-    monthlyAllowance: Number(document.getElementById('dehabEmpAllow').value || 0),
-    commissionPerContainer: Number(document.getElementById('dehabEmpComm').value || 0),
+    commissionPerContainer: commRate,
     tinNumber: document.getElementById('dehabEmpTin').value.trim(),
     pensionNumber: document.getElementById('dehabEmpPen').value.trim(),
     taxExempt: Boolean(document.getElementById('dehabEmpTaxEx').checked),
@@ -193,7 +202,7 @@ async function saveDehabEmployee() {
     emergencyContact: document.getElementById('dehabEmpEmgName').value.trim(),
     emergencyPhone: document.getElementById('dehabEmpEmgPhone').value.trim()
   };
-  if (!payload.fullName) return alert('Full Name is required');
+  if (!payload.fullName || !payload.phone) return alert('Full Name and Phone are required');
 
   const url = dehabEditingEmpId ? `/api/hr/employees/${dehabEditingEmpId}` : '/api/hr/employees';
   const res = await fetch(url, {
@@ -207,28 +216,206 @@ async function saveDehabEmployee() {
   await loadHrData();
 }
 
+function ensureDehabOverlayModal() {
+  let el = document.getElementById('dehabProfileBadgeModal');
+  if (!el) {
+    el = document.createElement('div');
+    el.id = 'dehabProfileBadgeModal';
+    el.className = 'hidden fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4 overflow-y-auto';
+    document.body.appendChild(el);
+  }
+  return el;
+}
+
+function openDehabEmployeeProfile(empId) {
+  const emp = (cachedHrData.employees || []).find(e => e.id === empId);
+  if (!emp) return;
+  const fmt = (v) => Number(v || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  const att = (cachedHrData.attendance || []).filter(a => a.employeeId === emp.id || a.employeeName === emp.fullName).slice(0, 5);
+  const leaves = (cachedHrData.leaveRequests || []).filter(l => l.employeeId === emp.id || l.employeeName === emp.fullName).slice(0, 5);
+  const docs = (cachedHrData.disciplinary || []).filter(d => d.employeeId === emp.id || d.employeeName === emp.fullName).slice(0, 5);
+  const payouts = (cachedHrData.individualPayouts || []).filter(p => p.employeeId === emp.id || p.employeeName === emp.fullName).slice(0, 5);
+
+  const modal = ensureDehabOverlayModal();
+  modal.innerHTML = `
+    <div class="bg-slate-50 rounded-xl shadow-2xl w-full max-w-5xl max-h-[90vh] overflow-y-auto border border-slate-200">
+      <div class="bg-white px-6 py-4 border-b border-slate-200 flex flex-wrap items-center justify-between gap-3 sticky top-0 z-10">
+        <div class="flex items-center gap-3">
+          <div class="w-10 h-10 rounded-lg bg-[#0d6efd] text-white font-extrabold flex items-center justify-center text-base">${(emp.fullName || 'E').charAt(0).toUpperCase()}</div>
+          <div>
+            <h2 class="text-base font-extrabold text-slate-900">${emp.fullName} <span class="text-xs font-mono text-[#0d6efd] ml-1">${emp.employeeCode || 'EMP-001'}</span></h2>
+            <p class="text-xs text-slate-500">${emp.roleTitle || 'Staff'} · ${emp.department || 'General'} · Bank Details: <strong class="text-slate-700">${emp.bankName || '—'} — ${emp.bankAccount || '—'}</strong></p>
+          </div>
+        </div>
+        <div class="flex items-center gap-2">
+          <button onclick="openDehabIdBadge('${emp.id}')" class="px-3 py-1.5 border border-slate-300 bg-white hover:bg-slate-50 rounded-lg text-xs font-bold cursor-pointer">ID Badge</button>
+          <button onclick="printDehabEmployeeProfile('${emp.id}')" class="px-3 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg text-xs font-bold cursor-pointer">Print</button>
+          <button onclick="document.getElementById('dehabProfileBadgeModal').classList.add('hidden')" class="px-3 py-1.5 bg-slate-200 hover:bg-slate-300 text-slate-800 rounded-lg text-xs font-bold cursor-pointer">Close</button>
+        </div>
+      </div>
+
+      <div class="p-6 space-y-4 text-xs">
+        <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 bg-white p-4 rounded-xl border border-slate-200">
+          <div><span class="text-slate-400 block">Phone</span><strong class="text-slate-800">${emp.phone || '—'}</strong></div>
+          <div><span class="text-slate-400 block">TIN / Pension</span><strong class="text-slate-800">${emp.tinNumber || '—'} / ${emp.pensionNumber || '—'}</strong></div>
+          <div><span class="text-slate-400 block">Base Salary</span><strong class="text-emerald-700">ETB ${fmt(emp.basicSalary)}</strong></div>
+          <div><span class="text-slate-400 block">Emergency Contact</span><strong class="text-slate-800">${emp.emergencyContact || '—'} (${emp.emergencyPhone || '—'})</strong></div>
+        </div>
+
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+          <div class="bg-white rounded-xl border border-slate-200 overflow-hidden">
+            <div class="px-4 py-3 border-b border-slate-200 flex items-center justify-between">
+              <h3 class="font-bold text-slate-900">Recent Attendance</h3>
+              <button onclick="document.getElementById('dehabProfileBadgeModal').classList.add('hidden');switchView('hr-attendance')" class="text-[#0d6efd] font-semibold hover:underline cursor-pointer">Open Attendance</button>
+            </div>
+            <table class="w-full text-left border-collapse">
+              <thead><tr class="bg-slate-50 border-b border-slate-200 text-[11px] font-bold text-slate-600"><th class="py-2 px-3">Date</th><th class="py-2 px-3">Status</th><th class="py-2 px-3">Time</th><th class="py-2 px-3 text-right">OT</th></tr></thead>
+              <tbody class="divide-y divide-slate-100">
+                ${att.length === 0 ? '<tr><td colspan="4" class="py-5 text-center text-slate-400">No attendance records yet.</td></tr>' : att.map(a => `<tr><td class="py-2 px-3">${a.date}</td><td class="py-2 px-3"><span class="px-2 py-0.5 rounded bg-slate-100 font-bold text-[10px]">${a.status}</span></td><td class="py-2 px-3">${a.checkIn || '—'}–${a.checkOut || ''}</td><td class="py-2 px-3 text-right">-</td></tr>`).join('')}
+              </tbody>
+            </table>
+          </div>
+
+          <div class="bg-white rounded-xl border border-slate-200 overflow-hidden">
+            <div class="px-4 py-3 border-b border-slate-200 flex items-center justify-between">
+              <h3 class="font-bold text-slate-900">Leave History</h3>
+              <button onclick="document.getElementById('dehabProfileBadgeModal').classList.add('hidden');switchView('hr-leave')" class="text-[#0d6efd] font-semibold hover:underline cursor-pointer">Open Leave</button>
+            </div>
+            <table class="w-full text-left border-collapse">
+              <thead><tr class="bg-slate-50 border-b border-slate-200 text-[11px] font-bold text-slate-600"><th class="py-2 px-3">Request #</th><th class="py-2 px-3">Type</th><th class="py-2 px-3">Dates</th><th class="py-2 px-3">Days</th><th class="py-2 px-3">Status</th></tr></thead>
+              <tbody class="divide-y divide-slate-100">
+                ${leaves.length === 0 ? '<tr><td colspan="5" class="py-5 text-center text-slate-400">No leave requests yet.</td></tr>' : leaves.map((l, idx) => `<tr><td class="py-2 px-3 font-bold">LV-${idx + 1}</td><td class="py-2 px-3">${l.leaveType}</td><td class="py-2 px-3">${l.startDate}</td><td class="py-2 px-3">${l.days}</td><td class="py-2 px-3">${l.status}</td></tr>`).join('')}
+              </tbody>
+            </table>
+          </div>
+
+          <div class="bg-white rounded-xl border border-slate-200 overflow-hidden">
+            <div class="px-4 py-3 border-b border-slate-200 flex items-center justify-between">
+              <h3 class="font-bold text-slate-900">Documents &amp; Licenses</h3>
+              <button onclick="document.getElementById('dehabProfileBadgeModal').classList.add('hidden');switchView('hr-disciplinary')" class="text-[#0d6efd] font-semibold hover:underline cursor-pointer">Manage Docs</button>
+            </div>
+            <table class="w-full text-left border-collapse">
+              <thead><tr class="bg-slate-50 border-b border-slate-200 text-[11px] font-bold text-slate-600"><th class="py-2 px-3">Type</th><th class="py-2 px-3">Title</th><th class="py-2 px-3">Expiry</th></tr></thead>
+              <tbody class="divide-y divide-slate-100">
+                ${docs.length === 0 ? '<tr><td colspan="3" class="py-5 text-center text-slate-400">No documents attached yet.</td></tr>' : docs.map(d => `<tr><td class="py-2 px-3">${d.recordType}</td><td class="py-2 px-3 font-semibold">${d.title}</td><td class="py-2 px-3">${d.expiryDate || d.incidentDate || '—'}</td></tr>`).join('')}
+              </tbody>
+            </table>
+          </div>
+
+          <div class="bg-white rounded-xl border border-slate-200 overflow-hidden">
+            <div class="px-4 py-3 border-b border-slate-200 flex items-center justify-between">
+              <h3 class="font-bold text-slate-900">Recent Payslips &amp; Disciplinary</h3>
+              <button onclick="document.getElementById('dehabProfileBadgeModal').classList.add('hidden');switchView('hr-payroll-batch')" class="text-[#0d6efd] font-semibold hover:underline cursor-pointer">Open Finance Payroll</button>
+            </div>
+            <table class="w-full text-left border-collapse">
+              <thead><tr class="bg-slate-50 border-b border-slate-200 text-[11px] font-bold text-slate-600"><th class="py-2 px-3">Period / Log</th><th class="py-2 px-3">Details</th><th class="py-2 px-3 text-right">Net / Date</th></tr></thead>
+              <tbody class="divide-y divide-slate-100">
+                ${payouts.length === 0 ? '<tr><td colspan="3" class="py-5 text-center text-slate-400">No payroll slips or disciplinary records yet.</td></tr>' : payouts.map(p => `<tr><td class="py-2 px-3 font-bold">${p.payoutType}</td><td class="py-2 px-3">${p.notes || p.jobRef || '—'}</td><td class="py-2 px-3 text-right font-bold text-emerald-700">${fmt(p.totalPay)} ETB</td></tr>`).join('')}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </div>
+  `;
+  modal.classList.remove('hidden');
+}
+
+function generateBarcodeBarsHtml(code) {
+  const str = String(code || 'EMP-001');
+  let bars = '';
+  for (let i = 0; i < str.length; i++) {
+    const c = str.charCodeAt(i);
+    const w1 = (c % 3) + 1;
+    const w2 = ((c >> 2) % 2) + 1;
+    const w3 = ((c >> 4) % 3) + 1;
+    bars += `<span style="display:inline-block;height:44px;background:#0f172a;width:${w1}px;margin-right:2px"></span>`;
+    bars += `<span style="display:inline-block;height:44px;background:#0f172a;width:${w2}px;margin-right:1px"></span>`;
+    bars += `<span style="display:inline-block;height:44px;background:#0f172a;width:${w3}px;margin-right:2px"></span>`;
+  }
+  return bars;
+}
+
+function openDehabIdBadge(empId) {
+  const emp = (cachedHrData.employees || []).find(e => e.id === empId);
+  if (!emp) return;
+  const code = emp.employeeCode || 'EMP-001';
+  const modal = ensureDehabOverlayModal();
+  modal.innerHTML = `
+    <div class="bg-slate-100 rounded-xl shadow-2xl w-full max-w-3xl overflow-hidden border border-slate-200">
+      <div class="bg-white px-5 py-3 border-b border-slate-200 flex flex-wrap items-center justify-between gap-2">
+        <button onclick="document.getElementById('dehabProfileBadgeModal').classList.add('hidden')" class="px-3 py-1.5 border border-slate-300 rounded-lg text-xs font-semibold text-slate-700 hover:bg-slate-50 cursor-pointer">&larr; Back</button>
+        <div class="inline-flex rounded-lg border border-[#0d6efd] overflow-hidden text-xs font-bold">
+          <button onclick="openDehabEmployeeProfile('${emp.id}')" class="px-3 py-1.5 bg-white text-[#0d6efd] hover:bg-sky-50 cursor-pointer">A4 Employee File</button>
+          <button class="px-3 py-1.5 bg-[#0d6efd] text-white">Barcode ID Card Badge</button>
+        </div>
+        <button onclick="printDehabIdBadge('${emp.id}')" class="px-3.5 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg text-xs font-bold cursor-pointer">Print Document</button>
+      </div>
+      <div class="p-8 flex flex-col items-center justify-center text-center">
+        <h3 class="text-base font-extrabold text-slate-900">Employee Official Barcode ID Badge</h3>
+        <p class="text-xs text-slate-500 mt-1 mb-5">Standard 86mm x 54mm Badge for Attendance Barcode Scanners</p>
+
+        <div class="w-[325px] bg-white rounded-xl border border-slate-300 shadow-lg overflow-hidden text-left">
+          <div class="bg-[#0f172a] text-white px-4 py-2.5 flex items-center justify-between">
+            <span class="text-[11px] font-extrabold tracking-wider">NOHADA TRADING ERP</span>
+            <span class="text-[9px] text-slate-300 font-semibold">STAFF ID</span>
+          </div>
+          <div class="p-4">
+            <div class="flex items-center gap-3 mb-3">
+              <div class="w-11 h-11 rounded-lg bg-[#0f172a] text-white font-extrabold text-lg flex items-center justify-center">${(emp.fullName || 'E').charAt(0).toUpperCase()}</div>
+              <div>
+                <div class="text-sm font-extrabold text-slate-900 leading-tight">${emp.fullName}</div>
+                <div class="text-[11px] font-bold text-[#0d6efd]">${emp.roleTitle || 'Staff'}</div>
+                <div class="text-[10px] text-slate-500">Dept: ${emp.department || 'Operations'}</div>
+              </div>
+            </div>
+            <div class="border border-slate-200 rounded-lg p-2.5 bg-slate-50 text-center">
+              <div class="flex items-center justify-center">${generateBarcodeBarsHtml(code)}</div>
+              <div class="font-mono text-[11px] font-bold tracking-widest text-slate-800 mt-1">${code}</div>
+            </div>
+          </div>
+        </div>
+
+        <button onclick="printDehabIdBadge('${emp.id}')" class="mt-6 px-5 py-2.5 bg-[#0d6efd] hover:bg-blue-700 text-white rounded-lg text-xs font-bold shadow-sm cursor-pointer">Print Barcode ID Badge</button>
+      </div>
+    </div>
+  `;
+  modal.classList.remove('hidden');
+}
+
 function printDehabIdBadge(empId) {
   const emp = (cachedHrData.employees || []).find(e => e.id === empId);
   if (!emp) return;
-  const win = window.open('', '_blank', 'width=420,height=520');
+  const code = emp.employeeCode || 'EMP-001';
+  const win = window.open('', '_blank', 'width=440,height=520');
   win.document.write(`
-    <html><head><title>ID Badge — ${emp.employeeCode || emp.fullName}</title>
+    <html><head><title>ID Badge — ${code}</title>
     <style>
       body{font-family:Arial,sans-serif;display:flex;justify-content:center;align-items:center;min-height:100vh;background:#f1f5f9;margin:0}
-      .card{width:300px;background:#fff;border:2px solid #0d6efd;border-radius:14px;overflow:hidden;text-align:center;box-shadow:0 10px 25px rgba(0,0,0,.1)}
-      .hdr{background:#0f172a;color:#fff;padding:14px;font-weight:bold;font-size:14px}
-      .bdy{padding:20px}
-      .code{font-family:monospace;font-size:20px;letter-spacing:3px;border:1px dashed #94a3b8;padding:8px;margin-top:14px;background:#f8fafc;font-weight:bold}
+      .card{width:325px;background:#fff;border:1px solid #cbd5e1;border-radius:12px;overflow:hidden;box-shadow:0 10px 25px rgba(0,0,0,.1)}
+      .hdr{background:#0f172a;color:#fff;padding:10px 14px;font-weight:bold;font-size:11px;display:flex;justify-content:space-between}
+      .bdy{padding:16px}
+      .row{display:flex;align-items:center;gap:12px;margin-bottom:12px}
+      .av{width:42px;height:42px;border-radius:8px;background:#0f172a;color:#fff;display:flex;align-items:center;justify-content:center;font-weight:bold;font-size:18px}
+      .barbox{border:1px solid #e2e8f0;border-radius:8px;padding:10px;text-align:center;background:#f8fafc}
       @media print{body{background:#fff}button{display:none}}
     </style></head><body>
     <div class="card">
-      <div class="hdr">NOHADA TRADING ERP · STAFF ID</div>
+      <div class="hdr"><span>NOHADA TRADING ERP</span><span>STAFF ID</span></div>
       <div class="bdy">
-        <div style="font-size:18px;font-weight:bold;color:#0f172a">${emp.fullName}</div>
-        <div style="font-size:12px;color:#0d6efd;font-weight:bold;margin-top:4px">${emp.roleTitle || 'Staff'}</div>
-        <div style="font-size:12px;color:#64748b;margin-top:2px">${emp.department || ''}</div>
-        <div class="code">||| ${emp.employeeCode || 'EMP-001'} |||</div>
-        <button onclick="window.print()" style="margin-top:16px;padding:8px 16px;background:#0d6efd;color:#fff;border:none;border-radius:6px;cursor:pointer;font-weight:bold">Print Badge</button>
+        <div class="row">
+          <div class="av">${(emp.fullName || 'E').charAt(0).toUpperCase()}</div>
+          <div>
+            <div style="font-size:14px;font-weight:bold;color:#0f172a">${emp.fullName}</div>
+            <div style="font-size:11px;color:#0d6efd;font-weight:bold">${emp.roleTitle || 'Staff'}</div>
+            <div style="font-size:10px;color:#64748b">Dept: ${emp.department || ''}</div>
+          </div>
+        </div>
+        <div class="barbox">
+          <div>${generateBarcodeBarsHtml(code)}</div>
+          <div style="font-family:monospace;font-size:11px;font-weight:bold;letter-spacing:2px;margin-top:4px">${code}</div>
+        </div>
+        <div style="text-align:center"><button onclick="window.print()" style="margin-top:14px;padding:8px 16px;background:#0d6efd;color:#fff;border:none;border-radius:6px;cursor:pointer;font-weight:bold">Print Barcode ID Badge</button></div>
       </div>
     </div></body></html>
   `);

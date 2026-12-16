@@ -3071,18 +3071,20 @@ app.delete('/api/hr/employees/:id', (req, res) => {
 app.post('/api/hr/contracts', (req, res) => {
   const db = readDB();
   ensureHrCollections(db);
-  const { contractNumber, employeeName, contractType, startDate, endDate, salaryEtb, status } = req.body || {};
+  const { contractNumber, employeeId, employeeName, contractType, startDate, endDate, salaryEtb, status, notes } = req.body || {};
   if (!employeeName) return res.status(400).json({ error: 'Employee name is required' });
 
   const c = {
     id: `ctr-hr-${Date.now()}`,
     contractNumber: String(contractNumber || `CTR-${String(db.hr.contracts.length + 1).padStart(3, '0')}`).trim(),
+    employeeId: String(employeeId || '').trim(),
     employeeName: String(employeeName).trim(),
     contractType: String(contractType || 'Permanent').trim(),
     startDate: startDate || new Date().toISOString().split('T')[0],
     endDate: endDate || '',
     salaryEtb: Number(salaryEtb || 0),
-    status: String(status || 'ACTIVE').toUpperCase()
+    status: String(status || 'ACTIVE').toUpperCase(),
+    notes: String(notes || '').trim()
   };
   db.hr.contracts.unshift(c);
   writeDB(db);
@@ -3100,17 +3102,18 @@ app.delete('/api/hr/contracts/:id', (req, res) => {
 app.post('/api/hr/grades', (req, res) => {
   const db = readDB();
   ensureHrCollections(db);
-  const { code, title, level, minSalary, maxSalary, annualLeaveDays } = req.body || {};
+  const { code, title, level, minSalary, maxSalary, annualLeaveDays, description } = req.body || {};
   if (!code || !title) return res.status(400).json({ error: 'Grade code and title are required' });
 
   const g = {
     id: `grd-${Date.now()}`,
     code: String(code).trim(),
     title: String(title).trim(),
-    level: String(level || 'Level 1').trim(),
+    level: String(level || '1').trim(),
     minSalary: Number(minSalary || 0),
     maxSalary: Number(maxSalary || 0),
-    annualLeaveDays: Number(annualLeaveDays || 25)
+    annualLeaveDays: Number(annualLeaveDays || 25),
+    description: String(description || '').trim()
   };
   db.hr.grades.push(g);
   writeDB(db);
@@ -3129,7 +3132,8 @@ app.put('/api/hr/grades/:id', (req, res) => {
     level: b.level !== undefined ? String(b.level).trim() : g.level,
     minSalary: b.minSalary !== undefined ? Number(b.minSalary) : g.minSalary,
     maxSalary: b.maxSalary !== undefined ? Number(b.maxSalary) : g.maxSalary,
-    annualLeaveDays: b.annualLeaveDays !== undefined ? Number(b.annualLeaveDays) : g.annualLeaveDays
+    annualLeaveDays: b.annualLeaveDays !== undefined ? Number(b.annualLeaveDays) : g.annualLeaveDays,
+    description: b.description !== undefined ? String(b.description).trim() : g.description
   });
   writeDB(db);
   res.json({ success: true, grade: g });
@@ -3146,14 +3150,19 @@ app.delete('/api/hr/grades/:id', (req, res) => {
 app.post('/api/hr/allowances', (req, res) => {
   const db = readDB();
   ensureHrCollections(db);
-  const { name, defaultAmount, taxable } = req.body || {};
+  const { code, name, calculationType, defaultAmount, customerName, employeeName, taxable, description } = req.body || {};
   if (!name) return res.status(400).json({ error: 'Allowance name is required' });
 
   const a = {
     id: `alw-${Date.now()}`,
+    code: String(code || String(name).trim().slice(0, 3).toUpperCase()).trim(),
     name: String(name).trim(),
+    calculationType: String(calculationType || 'FIXED').toUpperCase(),
     defaultAmount: Number(defaultAmount || 0),
-    taxable: Boolean(taxable)
+    customerName: String(customerName || '').trim(),
+    employeeName: String(employeeName || '').trim(),
+    taxable: taxable !== undefined ? Boolean(taxable) : true,
+    description: String(description || '').trim()
   };
   db.hr.allowances.push(a);
   writeDB(db);
