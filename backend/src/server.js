@@ -2369,7 +2369,7 @@ app.post('/api/reception/:id/convert-to-job', (req, res) => {
       tin: 'PENDING-TIN',
       customerRep: entry.fullName
     },
-    assignedStaff: 'Imran (Director / Admin)',
+    assignedStaff: (req.body && req.body.assignedStaff) ? req.body.assignedStaff : (req.user ? (req.user.displayName || req.user.username) : 'Imran (Director / Admin)'),
     status: 'Opened at Reception',
     statusStep: 1,
     operationPort: 'MOJ',

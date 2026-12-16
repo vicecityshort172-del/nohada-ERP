@@ -2638,18 +2638,75 @@ function switchPayrollSubTab(tab) {
   });
 }
 
+function calcEthTaxClient(taxable) {
+  const t = Number(taxable || 0);
+  if (t <= 600) return 0;
+  if (t <= 1650) return Math.max(0, t * 0.10 - 60);
+  if (t <= 3200) return Math.max(0, t * 0.15 - 142.5);
+  if (t <= 5250) return Math.max(0, t * 0.20 - 302.5);
+  if (t <= 7800) return Math.max(0, t * 0.25 - 565);
+  if (t <= 10900) return Math.max(0, t * 0.30 - 955);
+  return Math.max(0, t * 0.35 - 1500);
+}
+
 function switchGenPayrollTab(tab) {
-  ['batch', 'individual'].forEach(t => {
+  ['batch', 'office_ind', 'individual'].forEach(t => {
     document.getElementById(`genPayPane-${t}`)?.classList.toggle('hidden', t !== tab);
     const btn = document.getElementById(`genPayTabBtn-${t}`);
     if (btn) {
       btn.className = t === tab
-        ? 'px-3 py-2 font-bold border-b-2 border-[#0284c7] text-[#0284c7] cursor-pointer'
-        : 'px-3 py-2 font-semibold text-slate-500 cursor-pointer';
+        ? 'px-3 py-2 font-bold border-b-2 border-[#0284c7] text-[#0284c7] cursor-pointer whitespace-nowrap'
+        : 'px-3 py-2 font-semibold text-slate-500 hover:text-slate-800 cursor-pointer whitespace-nowrap';
     }
   });
   const kindEl = document.getElementById('hrModalKind');
-  if (kindEl) kindEl.value = tab === 'individual' ? 'payroll_individual' : 'payroll';
+  if (kindEl) {
+    kindEl.value = tab === 'individual' ? 'payroll_individual' : (tab === 'office_ind' ? 'payroll_office_individual' : 'payroll');
+  }
+}
+
+function onSelectOfficePayEmployee() {
+  const sel = document.getElementById('hrOffIndEmp');
+  if (!sel) return;
+  const emp = (cachedHrData.employees || []).find(e => e.id === sel.value);
+  if (!emp) return;
+  const accEl = document.getElementById('hrOffIndAccountInfo');
+  if (accEl) {
+    accEl.textContent = `${emp.bankName || 'Bank not set'} · Acc: ${emp.bankAccount || '—'} · Dept: ${emp.department || 'Office'}`;
+  }
+  if (document.getElementById('hrOffIndBase')) document.getElementById('hrOffIndBase').value = Number(emp.basicSalary || 0);
+  if (document.getElementById('hrOffIndAllow')) document.getElementById('hrOffIndAllow').value = Number(emp.monthlyAllowance || 0);
+  if (document.getElementById('hrOffIndOtBonus')) document.getElementById('hrOffIndOtBonus').value = 0;
+  if (document.getElementById('hrOffIndDed')) document.getElementById('hrOffIndDed').value = 0;
+  recalcIndividualOfficePayroll();
+}
+
+function recalcIndividualOfficePayroll() {
+  const sel = document.getElementById('hrOffIndEmp');
+  const emp = sel ? (cachedHrData.employees || []).find(e => e.id === sel.value) : null;
+  const base = Number(document.getElementById('hrOffIndBase')?.value || 0);
+  const allow = Number(document.getElementById('hrOffIndAllow')?.value || 0);
+  const otBonus = Number(document.getElementById('hrOffIndOtBonus')?.value || 0);
+  const extraDed = Number(document.getElementById('hrOffIndDed')?.value || 0);
+
+  const gross = base + allow + otBonus;
+  const taxable = Math.max(0, base + otBonus);
+  const tax = emp?.taxExempt ? 0 : Math.round(calcEthTaxClient(taxable) * 100) / 100;
+  const pen7 = emp?.pensionExempt ? 0 : Math.round(base * 0.07 * 100) / 100;
+  const pen11 = emp?.pensionExempt ? 0 : Math.round(base * 0.11 * 100) / 100;
+  const totalDed = Math.round((tax + pen7 + extraDed) * 100) / 100;
+  const netPay = Math.max(0, Math.round((gross - totalDed) * 100) / 100);
+
+  const fmt = (v) => Number(v || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  if (document.getElementById('hrOffIndGross')) document.getElementById('hrOffIndGross').textContent = `${fmt(gross)} ETB`;
+  if (document.getElementById('hrOffIndTax')) document.getElementById('hrOffIndTax').textContent = `${fmt(tax)} ETB`;
+  if (document.getElementById('hrOffIndPen7')) document.getElementById('hrOffIndPen7').textContent = `${fmt(pen7)} ETB`;
+  if (document.getElementById('hrOffIndPen11')) document.getElementById('hrOffIndPen11').textContent = `${fmt(pen11)} ETB`;
+  if (document.getElementById('hrOffIndNet')) document.getElementById('hrOffIndNet').textContent = `${fmt(netPay)} ETB`;
+  if (document.getElementById('hrOffIndFormula')) {
+    document.getElementById('hrOffIndFormula').innerHTML =
+      `<strong>Formula:</strong> Gross (${fmt(base)} Base + ${fmt(allow)} Allow + ${fmt(otBonus)} OT/Bonus = <strong>${fmt(gross)}</strong>) &minus; [Tax (${fmt(tax)}) + 7% Pen (${fmt(pen7)}) + Ded (${fmt(extraDed)})] = <strong class="text-emerald-700">${fmt(netPay)} ETB Net Pay</strong>`;
+  }
 }
 
 function recalcCommissionTotal() {
@@ -2786,18 +2843,24 @@ function openHrModal(kind) {
       <div><label class="block font-bold mb-1">Reason</label><input id="hrLvReason" class="w-full border border-slate-300 rounded-lg px-3 py-2" placeholder="Optional reason"></div>
     `;
   } else if (kind === 'payroll') {
-    titleEl.textContent = 'Generate Payroll (Batch / Individual Commission)';
+    titleEl.textContent = 'Generate Payroll';
     const curMonth = new Date().toISOString().slice(0, 7);
     const jobOpts = '<option value="">-- Optional Job File Ref --</option>' + (currentJobs || []).map(j => `<option value="${j.fileRefNumber}">${j.fileRefNumber} — ${j.consignee?.name || j.customerName || ''}</option>`).join('');
+    const officeStaff = (cachedHrData.employees || []).filter(e => (e.status || 'ACTIVE').toUpperCase() === 'ACTIVE' && (e.payType || 'SALARIED').toUpperCase() !== 'COMMISSION');
+    const officeEmpOpts = officeStaff.map(e => `<option value="${e.id}" data-name="${escapeHtml(e.fullName)}">${escapeHtml(e.employeeCode || 'EMP')} — ${escapeHtml(e.fullName)} (${escapeHtml(e.bankAccount || 'No Acc')})</option>`).join('');
     fieldsEl.innerHTML = `
-      <div class="flex border-b border-slate-200 gap-2 mb-3 text-xs">
-        <button type="button" onclick="switchGenPayrollTab('batch')" id="genPayTabBtn-batch" class="px-3 py-2 font-bold border-b-2 border-[#0284c7] text-[#0284c7] cursor-pointer">1. Monthly Batch (Office)</button>
-        <button type="button" onclick="switchGenPayrollTab('individual')" id="genPayTabBtn-individual" class="px-3 py-2 font-semibold text-slate-500 cursor-pointer">2. Individual / Container Commission</button>
+      <div class="flex border-b border-slate-200 gap-2 mb-3 text-xs overflow-x-auto">
+        <button type="button" onclick="switchGenPayrollTab('batch')" id="genPayTabBtn-batch" class="px-3 py-2 font-bold border-b-2 border-[#0284c7] text-[#0284c7] cursor-pointer whitespace-nowrap">1. Monthly Batch (Office)</button>
+        <button type="button" onclick="switchGenPayrollTab('office_ind')" id="genPayTabBtn-office_ind" class="px-3 py-2 font-semibold text-slate-500 hover:text-slate-800 cursor-pointer whitespace-nowrap">2. Individual Office Payroll</button>
+        <button type="button" onclick="switchGenPayrollTab('individual')" id="genPayTabBtn-individual" class="px-3 py-2 font-semibold text-slate-500 hover:text-slate-800 cursor-pointer whitespace-nowrap">3. Container Commission</button>
       </div>
 
       <div id="genPayPane-batch" class="space-y-3">
         <div class="bg-sky-50 border border-sky-200 rounded-lg p-3 text-sky-900">
           Salaried Staff: <strong>${cachedHrData.overview?.salariedEmployees || 0}</strong> · Est. Monthly Gross: <strong>${Number(cachedHrData.overview?.totalMonthlyPayroll || 0).toLocaleString()} ETB</strong>
+        </div>
+        <div class="bg-slate-50 border border-slate-200 rounded-lg p-2.5 text-[11px] text-slate-600">
+          <strong>Batch Formula:</strong> Gross (Base + Allowance + OT + Bonus) &minus; [Income Tax + 7% Pension + Advances/Loans/Absences] = <strong>Net Pay</strong> (+11% Employer Pension)
         </div>
         <div class="grid grid-cols-2 gap-2">
           <div><label class="block font-bold mb-1">Payroll Month</label><input type="month" id="hrPayMonth" value="${curMonth}" class="w-full border border-slate-300 rounded-lg px-3 py-2"></div>
@@ -2807,6 +2870,34 @@ function openHrModal(kind) {
         <div class="flex items-center gap-2 bg-emerald-50 border border-emerald-200 rounded-lg p-2.5">
           <input type="checkbox" id="hrPaySync" checked class="w-4 h-4 accent-emerald-600">
           <label for="hrPaySync" class="font-semibold text-emerald-900 cursor-pointer">Auto-post Batch Payroll as WOCHI in Finance Ledger</label>
+        </div>
+      </div>
+
+      <div id="genPayPane-office_ind" class="space-y-3 hidden">
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+          <div><label class="block font-bold mb-1">Office Employee *</label><select id="hrOffIndEmp" onchange="onSelectOfficePayEmployee()" class="w-full border border-slate-300 rounded-lg px-3 py-2 bg-white">${officeEmpOpts || '<option value="">No salaried office staff</option>'}</select></div>
+          <div><label class="block font-bold mb-1">Payroll Month</label><input type="month" id="hrOffIndMonth" value="${curMonth}" class="w-full border border-slate-300 rounded-lg px-3 py-2"></div>
+        </div>
+        <div class="px-3 py-2 rounded-lg bg-slate-50 border border-slate-200 text-[11px] text-slate-700 font-semibold">
+          Employee Account: <span id="hrOffIndAccountInfo" class="text-[#0284c7]">Select an employee</span>
+        </div>
+        <div class="grid grid-cols-2 sm:grid-cols-4 gap-2">
+          <div><label class="block font-bold mb-1">Base Salary</label><input type="number" id="hrOffIndBase" value="0" oninput="recalcIndividualOfficePayroll()" class="w-full border border-slate-300 rounded-lg px-2.5 py-2"></div>
+          <div><label class="block font-bold mb-1">Allowance</label><input type="number" id="hrOffIndAllow" value="0" oninput="recalcIndividualOfficePayroll()" class="w-full border border-slate-300 rounded-lg px-2.5 py-2"></div>
+          <div><label class="block font-bold mb-1">OT / Bonus</label><input type="number" id="hrOffIndOtBonus" value="0" oninput="recalcIndividualOfficePayroll()" class="w-full border border-slate-300 rounded-lg px-2.5 py-2"></div>
+          <div><label class="block font-bold mb-1">Extra Ded.</label><input type="number" id="hrOffIndDed" value="0" oninput="recalcIndividualOfficePayroll()" class="w-full border border-slate-300 rounded-lg px-2.5 py-2"></div>
+        </div>
+        <div class="grid grid-cols-2 sm:grid-cols-5 gap-2 text-[11px] bg-white border border-slate-200 rounded-lg p-2.5">
+          <div><span class="text-slate-400 block">Gross Pay</span><strong id="hrOffIndGross" class="text-slate-900">0.00 ETB</strong></div>
+          <div><span class="text-slate-400 block">Income Tax</span><strong id="hrOffIndTax" class="text-rose-600">0.00 ETB</strong></div>
+          <div><span class="text-slate-400 block">Emp Pen (7%)</span><strong id="hrOffIndPen7" class="text-rose-600">0.00 ETB</strong></div>
+          <div><span class="text-slate-400 block">Co. Pen (11%)</span><strong id="hrOffIndPen11" class="text-slate-600">0.00 ETB</strong></div>
+          <div><span class="text-slate-400 block">Net Pay</span><strong id="hrOffIndNet" class="text-emerald-700 font-extrabold">0.00 ETB</strong></div>
+        </div>
+        <div id="hrOffIndFormula" class="px-3 py-2 rounded-lg bg-sky-50 border border-sky-200 text-[11px] text-slate-700"></div>
+        <div class="grid grid-cols-2 gap-2 items-center">
+          <div><label class="block font-bold mb-1">Paid From Account</label><select id="hrOffIndAcc" class="w-full border border-slate-300 rounded-lg px-3 py-2 bg-white"><option>Company Bank / Telebirr</option><option>Abmehut Telebirr</option><option>Office Cash Box</option></select></div>
+          <label class="flex items-center gap-2 font-semibold text-emerald-900 cursor-pointer pt-4"><input type="checkbox" id="hrOffIndSyncFin" checked class="w-4 h-4 accent-emerald-600"> Auto-post as WOCHI in Finance</label>
         </div>
       </div>
 
@@ -2829,6 +2920,7 @@ function openHrModal(kind) {
       </div>
     `;
     setTimeout(() => {
+      onSelectOfficePayEmployee();
       const sel = document.getElementById('hrIndEmp');
       if (sel && sel.options[sel.selectedIndex]) {
         document.getElementById('hrIndRate').value = sel.options[sel.selectedIndex].dataset.rate || 0;
@@ -3024,6 +3116,32 @@ async function submitHrForm() {
       deductionsEtb: Number(document.getElementById('hrPayDed').value || 0),
       accountSource: document.getElementById('hrPayAcc').value,
       syncToFinance: Boolean(document.getElementById('hrPaySync').checked)
+    };
+  } else if (kind === 'payroll_office_individual') {
+    const sel = document.getElementById('hrOffIndEmp');
+    const emp = sel ? (cachedHrData.employees || []).find(e => e.id === sel.value) : null;
+    const base = Number(document.getElementById('hrOffIndBase')?.value || 0);
+    const allow = Number(document.getElementById('hrOffIndAllow')?.value || 0);
+    const otBonus = Number(document.getElementById('hrOffIndOtBonus')?.value || 0);
+    const extraDed = Number(document.getElementById('hrOffIndDed')?.value || 0);
+    const month = document.getElementById('hrOffIndMonth')?.value || new Date().toISOString().slice(0, 7);
+    const gross = base + allow + otBonus;
+    const tax = emp?.taxExempt ? 0 : Math.round(calcEthTaxClient(Math.max(0, base + otBonus)) * 100) / 100;
+    const pen7 = emp?.pensionExempt ? 0 : Math.round(base * 0.07 * 100) / 100;
+    const netPay = Math.max(0, Math.round((gross - tax - pen7 - extraDed) * 100) / 100);
+    url = '/api/hr/payroll/individual';
+    payload = {
+      employeeId: sel?.value || '',
+      employeeName: sel?.options[sel.selectedIndex]?.dataset?.name || emp?.fullName || '',
+      payoutType: 'MONTHLY_SALARY',
+      jobRef: month,
+      containerCount: 1,
+      ratePerContainer: netPay,
+      totalPay: netPay,
+      accountSource: document.getElementById('hrOffIndAcc')?.value || 'Company Bank / Telebirr',
+      syncToFinance: Boolean(document.getElementById('hrOffIndSyncFin')?.checked),
+      syncToJobExpenses: false,
+      notes: `${month} · Base ${base}, Allow ${allow}, OT ${otBonus}, Tax -${tax}, 7%Pen -${pen7}, Ded -${extraDed} · Acc: ${emp?.bankAccount || '—'}`
     };
   } else if (kind === 'payroll_individual') {
     const sel = document.getElementById('hrIndEmp');
@@ -6882,6 +7000,29 @@ async function convertReceptionToJobFile(targetId) {
   }
 }
 
+function populateAssignedStaffDropdown() {
+  const staffSelect = document.getElementById('njStaff');
+  if (!staffSelect) return;
+
+  const defaultUsers = [
+    { username: 'admin', displayName: 'Imran (Director / Admin)', role: 'ADMIN' },
+    { username: 'reception', displayName: 'Reception Desk Team', role: 'RECEPTION' },
+    { username: 'operations', displayName: 'Sofia (Operations & Clearing)', role: 'OPERATIONS' },
+    { username: 'hr', displayName: 'HR & Workforce Manager', role: 'HR' },
+    { username: 'finance', displayName: 'Semira / Hayat (Finance)', role: 'FINANCE' },
+    { username: 'transport', displayName: 'Inland Transport Fleet Team', role: 'TRANSPORT' }
+  ];
+
+  const userList = (systemUsersData && systemUsersData.length > 0) ? systemUsersData : defaultUsers;
+  const currentStaffName = currentStaffUser?.displayName || currentStaffUser?.username || 'Imran (Director / Admin)';
+
+  staffSelect.innerHTML = userList.map(u => {
+    const val = u.displayName || u.username;
+    const isSelected = currentStaffUser && (u.username.toLowerCase() === currentStaffUser.username.toLowerCase() || u.displayName === currentStaffName);
+    return `<option value="${escapeHtml(val)}" ${isSelected ? 'selected' : ''}>${escapeHtml(val)} (${u.role || 'STAFF'})</option>`;
+  }).join('');
+}
+
 function resetNewJobForm() {
   const fields = [
     'njFileRef', 'njDecNumber', 'njConsignee', 'njCustomerName', 'njTin', 'njPhone', 'njAddress', 'njRep',
@@ -6908,7 +7049,6 @@ function resetNewJobForm() {
 
   // Reset dropdowns to defaults
   const selects = {
-    'njStaff': 'Imran (0911525317)',
     'njDivision': 'ABM',
     'njDjAgent': 'DJIBODDA TRANSIT',
     'njMark': 'CY/TO CY',
@@ -6923,6 +7063,8 @@ function resetNewJobForm() {
     const el = document.getElementById(id);
     if (el) el.value = val;
   });
+
+  populateAssignedStaffDropdown();
 
   // Reset free days
   const freeDays = document.getElementById('njFreeDays');
