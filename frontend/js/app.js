@@ -5400,8 +5400,22 @@ async function submitNewReceptionEntry() {
   }
 }
 
+function findReceptionEntry(id) {
+  if (!id) return activeReceptionEntry;
+  const clean = (id || '').replace(/-/g, '/').toLowerCase();
+  const raw = (id || '').toLowerCase();
+  return (receptionEntries || []).find(e =>
+    (e.id || '').toLowerCase() === clean ||
+    (e.id || '').toLowerCase() === raw ||
+    (e.id || '').replace(/\//g, '-').toLowerCase() === raw ||
+    (e.bookingRef || '').toLowerCase() === clean ||
+    (e.bookingRef || '').toLowerCase() === raw ||
+    (e.bookingRef || '').replace(/\//g, '-').toLowerCase() === raw
+  ) || activeReceptionEntry;
+}
+
 function openReceptionDetails(id) {
-  const entry = receptionEntries.find(e => e.id === id);
+  const entry = findReceptionEntry(id);
   if (!entry) return;
   activeReceptionEntry = entry;
 
@@ -5435,9 +5449,9 @@ function openReceptionDetails(id) {
 }
 
 function previewImageDocByCode(entryId, docCode) {
-  const entry = (receptionEntries || []).find(e => e.id === entryId) || activeReceptionEntry;
+  const entry = findReceptionEntry(entryId);
   if (!entry) return;
-  const doc = (entry.documents || []).find(d => d.code === docCode);
+  const doc = (entry.documents || []).find(d => d.code === docCode || (d.code || '').toUpperCase() === (docCode || '').toUpperCase());
   if (!doc || !doc.fileUrl) {
     alert('No document file uploaded yet.');
     return;
@@ -5463,9 +5477,9 @@ function previewImageDocByCode(entryId, docCode) {
 }
 
 function downloadDocByCode(entryId, docCode) {
-  const entry = (receptionEntries || []).find(e => e.id === entryId) || activeReceptionEntry;
+  const entry = findReceptionEntry(entryId);
   if (!entry) return;
-  const doc = (entry.documents || []).find(d => d.code === docCode);
+  const doc = (entry.documents || []).find(d => d.code === docCode || (d.code || '').toUpperCase() === (docCode || '').toUpperCase());
   if (!doc || !doc.fileUrl) return;
 
   const a = document.createElement('a');
@@ -5478,7 +5492,7 @@ function downloadDocByCode(entryId, docCode) {
 
 function renderReceptionDocsList(entry) {
   const docs = entry.documents || [];
-  const uploadedCount = docs.filter(d => (d.status || '').toUpperCase() === 'UPLOADED' || (d.fileUrl && d.fileUrl.trim().length > 0)).length;
+  const uploadedCount = docs.filter(d => (d.status || '').toUpperCase() === 'UPLOADED' || (d.fileUrl && d.fileUrl.trim().length > 0) || (d.fileName && d.fileName.trim().length > 0)).length;
 
   const badge = document.getElementById('recDetailDocProgressBadge');
   if (badge) badge.textContent = `${uploadedCount}/10 Uploaded`;
@@ -5486,9 +5500,11 @@ function renderReceptionDocsList(entry) {
   const container = document.getElementById('recDetailDocsList');
   if (!container) return;
 
+  const safeId = (entry.id || '').replace(/\//g, '-');
+
   container.innerHTML = CHECKLIST_DOC_NAMES.map(dMeta => {
     const doc = docs.find(d => d.code === dMeta.code || (d.code || '').toUpperCase() === (dMeta.code || '').toUpperCase()) || { ...dMeta, status: 'PENDING', fileUrl: '' };
-    const isUploaded = (doc.status || '').toUpperCase() === 'UPLOADED' || (doc.fileUrl && doc.fileUrl.trim().length > 0);
+    const isUploaded = (doc.status || '').toUpperCase() === 'UPLOADED' || (doc.fileUrl && doc.fileUrl.trim().length > 0) || (doc.fileName && doc.fileName.trim().length > 0);
 
     const isImage = isUploaded && (
       (doc.fileUrl && doc.fileUrl.startsWith('data:image/')) ||
@@ -5523,12 +5539,12 @@ function renderReceptionDocsList(entry) {
         <div class="flex items-center gap-2 self-end sm:self-center">
           ${isUploaded ? (
             isImage ? `
-              <button onclick="previewImageDocByCode('${entry.id}', '${doc.code}')" class="px-2.5 py-1.5 rounded-lg bg-[#0284c7] hover:bg-[#0369a1] text-white font-bold text-[11px] flex items-center gap-1 transition shadow-xs cursor-pointer">
+              <button onclick="previewImageDocByCode('${safeId}', '${doc.code}')" class="px-2.5 py-1.5 rounded-lg bg-[#0284c7] hover:bg-[#0369a1] text-white font-bold text-[11px] flex items-center gap-1 transition shadow-xs cursor-pointer">
                 <i data-lucide="eye" class="w-3.5 h-3.5"></i>
                 <span>View Image</span>
               </button>
             ` : `
-              <button onclick="downloadDocByCode('${entry.id}', '${doc.code}')" class="px-2.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-[11px] flex items-center gap-1 transition shadow-xs cursor-pointer">
+              <button onclick="downloadDocByCode('${safeId}', '${doc.code}')" class="px-2.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-[11px] flex items-center gap-1 transition shadow-xs cursor-pointer">
                 <i data-lucide="download" class="w-3.5 h-3.5"></i>
                 <span>Download File</span>
               </button>
@@ -5537,7 +5553,7 @@ function renderReceptionDocsList(entry) {
           <label class="px-2.5 py-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 font-bold text-[11px] flex items-center gap-1 cursor-pointer transition">
             <i data-lucide="upload" class="w-3.5 h-3.5 text-slate-500"></i>
             <span>${isUploaded ? 'Replace' : 'Upload'}</span>
-            <input type="file" accept=".pdf,.jpg,.jpeg,.png,.webp,.gif" onchange="uploadSingleReceptionDoc('${entry.id}', '${doc.code}', event)" class="hidden">
+            <input type="file" accept=".pdf,.jpg,.jpeg,.png,.webp,.gif" onchange="uploadSingleReceptionDoc('${safeId}', '${doc.code}', event)" class="hidden">
           </label>
         </div>
       </div>
@@ -5550,17 +5566,19 @@ function renderReceptionDocsList(entry) {
 async function updateReceptionStatus(newStatus) {
   if (!activeReceptionEntry) return;
   const notes = document.getElementById('recDetailNotes')?.value || '';
+  const safeId = (activeReceptionEntry.id || '').replace(/\//g, '-');
 
   try {
-    const res = await fetch(`/api/reception/${activeReceptionEntry.id}/status`, {
+    const res = await fetch(`/api/reception/${safeId}/status`, {
       method: 'PUT',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ status: newStatus, statusNotes: notes })
     });
     const data = await res.json();
-    if (data.success) {
-      activeReceptionEntry.status = newStatus;
-      activeReceptionEntry.statusNotes = notes;
+    if (data.success && data.entry) {
+      activeReceptionEntry = data.entry;
+      const idx = (receptionEntries || []).findIndex(e => e.id === activeReceptionEntry.id);
+      if (idx !== -1) receptionEntries[idx] = data.entry;
 
       const statusPill = document.getElementById('recDetailStatusPill');
       if (statusPill) {
@@ -5572,6 +5590,8 @@ async function updateReceptionStatus(newStatus) {
 
       loadReceptionView();
       alert(`Status updated to ${newStatus}`);
+    } else {
+      alert(data.error || 'Failed to update status.');
     }
   } catch (err) {
     alert('Failed to update status: ' + err.message);
@@ -5581,9 +5601,10 @@ async function updateReceptionStatus(newStatus) {
 async function saveReceptionStatusNotes() {
   if (!activeReceptionEntry) return;
   const notes = document.getElementById('recDetailNotes')?.value || '';
+  const safeId = (activeReceptionEntry.id || '').replace(/\//g, '-');
 
   try {
-    const res = await fetch(`/api/reception/${activeReceptionEntry.id}/status`, {
+    const res = await fetch(`/api/reception/${safeId}/status`, {
       method: 'PUT',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ status: activeReceptionEntry.status, statusNotes: notes })
@@ -5591,6 +5612,8 @@ async function saveReceptionStatusNotes() {
     const data = await res.json();
     if (data.success) {
       alert('Status notes saved successfully.');
+    } else {
+      alert(data.error || 'Failed to save notes.');
     }
   } catch (err) {
     alert('Failed to save notes: ' + err.message);
@@ -5601,11 +5624,12 @@ async function uploadSingleReceptionDoc(entryId, docCode, event) {
   const file = event.target.files && event.target.files[0];
   if (!file) return;
 
+  const safeId = (entryId || '').replace(/\//g, '-');
   const reader = new FileReader();
   reader.onload = async function(e) {
     const dataUrl = e.target.result;
     try {
-      const res = await fetch(`/api/reception/${entryId}/document`, {
+      const res = await fetch(`/api/reception/${safeId}/document`, {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -5616,11 +5640,16 @@ async function uploadSingleReceptionDoc(entryId, docCode, event) {
         })
       });
       const data = await res.json();
-      if (data.success) {
+      if (data.success && data.entry) {
         activeReceptionEntry = data.entry;
+        const idx = (receptionEntries || []).findIndex(e => e.id === activeReceptionEntry.id);
+        if (idx !== -1) receptionEntries[idx] = data.entry;
+
         renderReceptionDocsList(data.entry);
         loadReceptionView();
         alert(`Document uploaded successfully: ${file.name}`);
+      } else {
+        alert(data.error || 'Failed to upload document.');
       }
     } catch (err) {
       alert('Failed to upload document: ' + err.message);

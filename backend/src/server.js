@@ -2173,13 +2173,28 @@ app.post('/api/reception', (req, res) => {
   res.status(201).json({ success: true, message: 'Reception entry created successfully', entry: newEntry });
 });
 
+function findReceptionEntryById(dbList, idParam) {
+  if (!idParam) return null;
+  const cleanId = String(idParam).replace(/-/g, '/').toLowerCase();
+  const rawId = String(idParam).toLowerCase();
+
+  return (dbList || []).find(r =>
+    (r.id || '').toLowerCase() === cleanId ||
+    (r.id || '').toLowerCase() === rawId ||
+    (r.id || '').replace(/\//g, '-').toLowerCase() === rawId ||
+    (r.bookingRef || '').toLowerCase() === cleanId ||
+    (r.bookingRef || '').toLowerCase() === rawId ||
+    (r.bookingRef || '').replace(/\//g, '-').toLowerCase() === rawId
+  );
+}
+
 // Update Reception Entry Status (Pending / Approved / Rejected)
 app.put('/api/reception/:id/status', (req, res) => {
   const db = readDB();
   initReceptionData(db);
 
   const { status, statusNotes } = req.body;
-  const entry = db.reception.find(r => r.id === req.params.id);
+  const entry = findReceptionEntryById(db.reception, req.params.id);
 
   if (!entry) {
     return res.status(404).json({ error: 'Reception entry not found' });
@@ -2199,7 +2214,7 @@ app.put('/api/reception/:id/document', (req, res) => {
   initReceptionData(db);
 
   const { docCode, fileUrl, fileName, status } = req.body;
-  const entry = db.reception.find(r => r.id === req.params.id || r.bookingRef === req.params.id);
+  const entry = findReceptionEntryById(db.reception, req.params.id);
 
   if (!entry) {
     return res.status(404).json({ error: 'Reception entry not found' });
@@ -2207,7 +2222,6 @@ app.put('/api/reception/:id/document', (req, res) => {
 
   let doc = (entry.documents || []).find(d => d.code === docCode || (d.code || '').toUpperCase() === (docCode || '').toUpperCase());
   if (!doc) {
-    // If documents array is missing or document not found, append/create it
     if (!entry.documents) entry.documents = defaultChecklistDocuments();
     doc = entry.documents.find(d => d.code === docCode || (d.code || '').toUpperCase() === (docCode || '').toUpperCase());
   }
