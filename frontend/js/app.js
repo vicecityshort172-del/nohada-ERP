@@ -422,6 +422,24 @@ function renderJobsTable(jobs) {
 // -----------------------------------------------------------------------------
 // 3. MASTER JOB COCKPIT (ABM00240/26 - Bilal Sadik Focus)
 // -----------------------------------------------------------------------------
+async function populateCockpitJobSwitcher(selectedId) {
+  const sel = document.getElementById('cockpitJobSwitcher');
+  if (!sel) return;
+  try {
+    let jobs = Array.isArray(currentJobs) && currentJobs.length ? currentJobs : [];
+    if (!jobs.length) {
+      const res = await fetch('/api/jobs');
+      if (res.ok) jobs = await res.json();
+    }
+    sel.innerHTML = '<option value="">Switch File Ref No...</option>' + jobs.map(j =>
+      `<option value="${j.id}">${j.fileRefNumber} — ${j.consignee?.name || j.customerName || 'N/A'}</option>`
+    ).join('');
+    if (selectedId) sel.value = selectedId;
+  } catch (err) {
+    console.error('Error populating cockpitJobSwitcher:', err);
+  }
+}
+
 async function loadJobCockpit(jobId = 'ABM00240-26') {
   try {
     const res = await fetch(`/api/jobs/${jobId}`);
@@ -432,6 +450,7 @@ async function loadJobCockpit(jobId = 'ABM00240-26') {
 
     // Switch view
     switchView('cockpit');
+    populateCockpitJobSwitcher(job.id);
 
     // Update sidebar cockpit label
     const cockpitLabel = document.getElementById('sidebarCockpitText');
@@ -4148,9 +4167,221 @@ async function loadDjSheet() {
     if (res.ok) {
       cachedDjJobs = await res.json();
       renderDjSheetTable();
+      const sel = document.getElementById('djJobRefSelect');
+      if (sel) {
+        const prevVal = sel.value;
+        sel.innerHTML = '<option value="">— Select File Ref No. —</option>' + cachedDjJobs.map(j =>
+          `<option value="${j.id}">${j.fileRefNumber} — ${j.consignee?.name || j.customerName || 'N/A'} (${j.operationPort || 'MOJ'})</option>`
+        ).join('');
+        const preferred = (prevVal && cachedDjJobs.some(j => j.id === prevVal))
+          ? prevVal
+          : (activeCockpitJob?.id && cachedDjJobs.some(j => j.id === activeCockpitJob.id)
+              ? activeCockpitJob.id
+              : (cachedDjJobs[0]?.id || ''));
+        if (preferred) {
+          sel.value = preferred;
+          await loadDjShipmentForRef(preferred);
+        } else {
+          await loadDjShipmentForRef('');
+        }
+      }
     }
   } catch (err) {
     console.error('Error loading DJ sheet:', err);
+  }
+}
+
+function setSelectOrOtherValue(selectId, otherId, value, defaultVal) {
+  const sel = document.getElementById(selectId);
+  const otherEl = document.getElementById(otherId);
+  if (!sel) return;
+  const val = value || defaultVal || '';
+  const hasOpt = Array.from(sel.options).some(o => o.value === val);
+  if (hasOpt) {
+    sel.value = val;
+    if (otherEl) { otherEl.classList.add('hidden'); otherEl.value = ''; }
+  } else if (val) {
+    sel.value = 'Other';
+    if (otherEl) { otherEl.classList.remove('hidden'); otherEl.value = val; }
+  } else {
+    sel.value = defaultVal || sel.options[0]?.value || '';
+    if (otherEl) { otherEl.classList.add('hidden'); otherEl.value = ''; }
+  }
+}
+
+async function loadDjShipmentForRef(jobId) {
+  const bar = document.getElementById('djSelectedConsigneeBar');
+  const clearIds = ['njBl', 'njPermitNo', 'njExporter', 'njExchangeRate', 'njCargoDesc', 'njPkgQty', 'njGrossWeight', 'njCbm', 'njContainer', 'njContainerOpeningNo', 'njSeal', 'njArrivalDate', 'njTillDate', 'njVessel', 'njVoyage', 'njTransportDoct'];
+  const extraList = document.getElementById('njExtraContainersList');
+
+  if (!jobId) {
+    if (bar) bar.textContent = 'Select a File Ref No. above to view Consignee & edit Shipment Details';
+    clearIds.forEach(id => { const el = document.getElementById(id); if (el) el.value = ''; });
+    if (document.getElementById('njFreeDays')) document.getElementById('njFreeDays').value = '14';
+    if (extraList) extraList.innerHTML = '';
+    return;
+  }
+
+  let job = cachedDjJobs.find(j => j.id === jobId);
+  try {
+    const res = await fetch(`/api/jobs/${jobId}`);
+    if (res.ok) job = await res.json();
+  } catch (e) { /* fallback to cachedDjJobs */ }
+  if (!job) return;
+
+  if (bar) {
+    const cName = job.consignee?.name || job.customerName || 'N/A';
+    const cTin = job.consignee?.tin || '—';
+    const cPhone = job.consignee?.phone || '—';
+    const port = job.operationPort || 'MOJ';
+    const agent = job.djAgent || 'DJIBODDA TRANSIT';
+    bar.innerHTML = `<strong>${cName}</strong> · TIN: ${cTin} · Tel: ${cPhone} · Port: <strong>${port}</strong> · Agent: ${agent}`;
+  }
+
+  const setVal = (id, v) => { const el = document.getElementById(id); if (el) el.value = v ?? ''; };
+  setVal('njBl', job.blNumber && job.blNumber !== 'PENDING' ? job.blNumber : '');
+  setVal('njPermitNo', job.permitNo || '');
+  setSelectOrOtherValue('njMark', 'njMarkOther', job.mark, 'CY/TO CY');
+  setSelectOrOtherValue('njShippingLine', 'njShippingLineOther', job.shippingLine, 'CMA CGM');
+  setSelectOrOtherValue('njDeliveryTerms', 'njDeliveryTermsOther', job.deliveryTerms, 'FOB');
+  setVal('njExporter', job.exporterName || '');
+  setVal('njExchangeRate', job.exchangeRate || '');
+  setVal('njCargoDesc', job.cargoDescription || '');
+  setVal('njPkgQty', job.packageQty || '');
+  setVal('njGrossWeight', job.grossWeightKg || '');
+  setVal('njCbm', job.cbm || '');
+  setVal('njContainer', job.containerNumber && job.containerNumber !== 'PENDING' ? job.containerNumber : '');
+  setVal('njContainerOpeningNo', job.containerOpeningNo || '');
+  setVal('njContainerType', job.containerType || "1*20' GP");
+  setVal('njSeal', job.sealNumber || '');
+  setVal('njArrivalDate', job.arrivalDate || '');
+  setVal('njFreeDays', job.freeDaysRemaining ?? 14);
+  setVal('njTillDate', job.tillDate || '');
+  setVal('njVessel', job.vesselName || '');
+  setVal('njVoyage', job.voyageNumber || '');
+  setVal('njTransportDoct', job.transportDoct || '');
+
+  if (extraList) {
+    extraList.innerHTML = '';
+    const extra = Array.isArray(job.containers) ? job.containers.slice(1) : [];
+    extra.forEach(c => {
+      if (typeof addExtraContainerRow === 'function') addExtraContainerRow();
+      const rows = extraList.querySelectorAll('.nj-extra-ctr-row');
+      const lastRow = rows[rows.length - 1];
+      if (lastRow) {
+        const numIn = lastRow.querySelector('.nj-ctr-num');
+        const typeIn = lastRow.querySelector('.nj-ctr-type');
+        const sealIn = lastRow.querySelector('.nj-ctr-seal');
+        if (numIn) numIn.value = c.containerNumber || '';
+        if (typeIn && c.containerType) typeIn.value = c.containerType;
+        if (sealIn) sealIn.value = c.sealNumber || '';
+      }
+    });
+  }
+}
+
+async function saveDjShipmentDetails() {
+  const jobId = document.getElementById('djJobRefSelect')?.value;
+  if (!jobId) {
+    alert('⚠️ Please select a File Ref No. first.');
+    return;
+  }
+
+  const blNumber = (document.getElementById('njBl')?.value || '').trim();
+  const containerNumber = (document.getElementById('njContainer')?.value || '').trim();
+  const permitNo = (document.getElementById('njPermitNo')?.value || '').trim();
+
+  let mark = document.getElementById('njMark')?.value || 'CY/TO CY';
+  if (mark === 'Other') mark = (document.getElementById('njMarkOther')?.value || '').trim() || 'Custom Mark';
+
+  let shippingLine = document.getElementById('njShippingLine')?.value || 'CMA CGM';
+  if (shippingLine === 'Other') shippingLine = (document.getElementById('njShippingLineOther')?.value || '').trim() || 'Other Shipping Line';
+
+  let deliveryTerms = document.getElementById('njDeliveryTerms')?.value || 'FOB';
+  if (deliveryTerms === 'Other') deliveryTerms = (document.getElementById('njDeliveryTermsOther')?.value || '').trim() || 'Custom Terms';
+
+  const exporterName = (document.getElementById('njExporter')?.value || '').trim();
+  const exchangeRate = document.getElementById('njExchangeRate')?.value || '';
+  const cargoDescription = (document.getElementById('njCargoDesc')?.value || '').trim();
+  const packageQty = document.getElementById('njPkgQty')?.value || '';
+  const grossWeightKg = document.getElementById('njGrossWeight')?.value || '';
+  const cbm = document.getElementById('njCbm')?.value || '';
+  const containerOpeningNo = (document.getElementById('njContainerOpeningNo')?.value || '').trim();
+  const containerType = document.getElementById('njContainerType')?.value || "1*20' GP";
+  const sealNumber = (document.getElementById('njSeal')?.value || '').trim();
+  const arrivalDate = document.getElementById('njArrivalDate')?.value || '';
+  const tillDate = document.getElementById('njTillDate')?.value || '';
+  const freeDaysRemaining = document.getElementById('njFreeDays')?.value || '14';
+  const vesselName = (document.getElementById('njVessel')?.value || '').trim();
+  const voyageNumber = (document.getElementById('njVoyage')?.value || '').trim();
+  const transportDoct = (document.getElementById('njTransportDoct')?.value || '').trim();
+
+  const containers = [];
+  if (containerNumber) {
+    containers.push({
+      containerNumber,
+      containerType,
+      sealNumber,
+      arrivalDate: arrivalDate || null,
+      freeDays: Number(freeDaysRemaining) || 14
+    });
+  }
+  document.querySelectorAll('#njExtraContainersList .nj-extra-ctr-row').forEach(row => {
+    const num = (row.querySelector('.nj-ctr-num')?.value || '').trim();
+    if (num) {
+      containers.push({
+        containerNumber: num,
+        containerType: row.querySelector('.nj-ctr-type')?.value || '20GP',
+        sealNumber: (row.querySelector('.nj-ctr-seal')?.value || '').trim(),
+        arrivalDate: arrivalDate || null,
+        freeDays: Number(freeDaysRemaining) || 14
+      });
+    }
+  });
+
+  try {
+    const res = await fetch(`/api/jobs/${jobId}`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        blNumber: blNumber || 'PENDING',
+        permitNo,
+        mark,
+        shippingLine,
+        deliveryTerms,
+        exporterName,
+        exchangeRate: exchangeRate ? Number(exchangeRate) : null,
+        cargoDescription,
+        packageQty: Number(packageQty) || 0,
+        grossWeightKg: Number(grossWeightKg) || 0,
+        cbm: Number(cbm) || 0,
+        containerOpeningNo,
+        containerNumber: containerNumber || (containers[0]?.containerNumber || 'PENDING'),
+        containerType,
+        sealNumber,
+        containers,
+        arrivalDate: arrivalDate || null,
+        tillDate: tillDate || null,
+        freeDaysRemaining: Number(freeDaysRemaining) || 14,
+        vesselName,
+        voyageNumber,
+        transportDoct
+      })
+    });
+    if (res.ok) {
+      alert('✅ Shipment, Cargo & Container Details saved to File Ref No.!');
+      await loadDjSheet();
+      await loadDashboardData();
+      if (activeCockpitJob && activeCockpitJob.id === jobId) {
+        await loadJobCockpit(jobId);
+      }
+    } else {
+      const err = await res.json();
+      alert(`Error: ${err.error || 'Failed to save shipment details'}`);
+    }
+  } catch (err) {
+    console.error('Error saving DJ shipment details:', err);
+    alert('Network error while saving shipment details.');
   }
 }
 
@@ -5760,15 +5991,11 @@ async function submitNewJobFromPage() {
   const consigneeEl = document.getElementById('njConsignee');
   const tinEl = document.getElementById('njTin');
   const phoneEl = document.getElementById('njPhone');
-  const blEl = document.getElementById('njBl');
-  const containerEl = document.getElementById('njContainer');
   const portOtherEl = document.getElementById('njPortOther');
 
   const consigneeName = (consigneeEl?.value || '').trim();
   const consigneeTin = (tinEl?.value || '').trim();
   const consigneePhone = (phoneEl?.value || '').trim();
-  const blNumber = (blEl?.value || '').trim();
-  const containerNumber = (containerEl?.value || '').trim();
 
   let operationPort = document.querySelector('input[name="njPort"]:checked')?.value || 'MOJ';
   if (operationPort === 'OTHER') {
@@ -5791,8 +6018,6 @@ async function submitNewJobFromPage() {
   if (!consigneeName) { markFieldInvalid(consigneeEl, 'Consignee Name is required *'); firstInvalid = firstInvalid || consigneeEl; }
   if (!consigneeTin) { markFieldInvalid(tinEl, 'TIN Number is required *'); firstInvalid = firstInvalid || tinEl; }
   if (!consigneePhone) { markFieldInvalid(phoneEl, 'Phone Number is required *'); firstInvalid = firstInvalid || phoneEl; }
-  if (!blNumber) { markFieldInvalid(blEl, 'Bill of Lading (B/L) Number is required *'); firstInvalid = firstInvalid || blEl; }
-  if (!containerNumber) { markFieldInvalid(containerEl, 'Container #1 Number is required *'); firstInvalid = firstInvalid || containerEl; }
 
   if (depositAmtNum > 0 && !pendingAttachments.newjobDeposit) {
     markFieldInvalid(depositAttachmentEl, 'Bank Receipt / Payment Screenshot is required when Deposit Amount > 0 *');
@@ -5818,64 +6043,6 @@ async function submitNewJobFromPage() {
   const openingDate = document.getElementById('njOpeningDate')?.value || '';
   const consigneeAddress = (document.getElementById('njAddress')?.value || '').trim();
   const consigneeRep = (document.getElementById('njRep')?.value || '').trim();
-  const permitNo = (document.getElementById('njPermitNo')?.value || '').trim();
-
-  let mark = document.getElementById('njMark')?.value || 'CY/TO CY';
-  if (mark === 'Other') {
-    mark = (document.getElementById('njMarkOther')?.value || '').trim() || 'Custom Mark';
-  }
-
-  const exporterName = (document.getElementById('njExporter')?.value || '').trim();
-  const exchangeRate = document.getElementById('njExchangeRate')?.value || '';
-
-  let shippingLine = document.getElementById('njShippingLine')?.value || 'CMA CGM';
-  if (shippingLine === 'Other') {
-    const customShip = (document.getElementById('njShippingLineOther')?.value || '').trim();
-    shippingLine = customShip || 'Other Shipping Line';
-  }
-
-  let deliveryTerms = document.getElementById('njDeliveryTerms')?.value || 'FOB';
-  if (deliveryTerms === 'Other') {
-    deliveryTerms = (document.getElementById('njDeliveryTermsOther')?.value || '').trim() || 'Custom Terms';
-  }
-
-  const cargoDescription = (document.getElementById('njCargoDesc')?.value || '').trim();
-  const packageQty = document.getElementById('njPkgQty')?.value || '';
-  const grossWeightKg = document.getElementById('njGrossWeight')?.value || '';
-  const cbm = document.getElementById('njCbm')?.value || '';
-  const containerOpeningNo = (document.getElementById('njContainerOpeningNo')?.value || '').trim();
-  const containerType = document.getElementById('njContainerType')?.value || "1*20' GP";
-  const sealNumber = (document.getElementById('njSeal')?.value || '').trim();
-  const arrivalDate = document.getElementById('njArrivalDate')?.value || '';
-  const tillDate = document.getElementById('njTillDate')?.value || '';
-  const freeDaysRemaining = document.getElementById('njFreeDays')?.value || '14';
-  const vesselName = (document.getElementById('njVessel')?.value || '').trim();
-  const voyageNumber = (document.getElementById('njVoyage')?.value || '').trim();
-  const transportDoct = (document.getElementById('njTransportDoct')?.value || '').trim();
-
-  // Build containers array from primary + extra rows
-  const containers = [];
-  if (containerNumber) {
-    containers.push({
-      containerNumber,
-      containerType,
-      sealNumber,
-      arrivalDate: arrivalDate || null,
-      freeDays: Number(freeDaysRemaining) || 14
-    });
-  }
-  document.querySelectorAll('#njExtraContainersList .nj-extra-ctr-row').forEach(row => {
-    const num = (row.querySelector('.nj-ctr-num')?.value || '').trim();
-    if (num) {
-      containers.push({
-        containerNumber: num,
-        containerType: row.querySelector('.nj-ctr-type')?.value || '20GP',
-        sealNumber: (row.querySelector('.nj-ctr-seal')?.value || '').trim(),
-        arrivalDate: arrivalDate || null,
-        freeDays: Number(freeDaysRemaining) || 14
-      });
-    }
-  });
 
   const initialDepositType = document.getElementById('njDepositType')?.value || '';
   let initialDepositBank = document.getElementById('njDepositBank')?.value || '';
@@ -5900,31 +6067,12 @@ async function submitNewJobFromPage() {
         consigneePhone,
         consigneeAddress,
         consigneeRep,
-        exporterName,
-        blNumber,
-        permitNo,
-        containerOpeningNo,
-        mark,
+        blNumber: 'PENDING',
         operationPort,
         assignedStaff,
-        shippingLine,
-        deliveryTerms,
-        cargoDescription,
-        packageQty: Number(packageQty) || 100,
-        grossWeightKg: Number(grossWeightKg) || 0,
-        cbm: Number(cbm) || 0,
-        containerNumber: containerNumber || (containers[0]?.containerNumber || 'PENDING'),
-        containerType,
-        sealNumber,
-        containers,
+        containerNumber: 'PENDING',
+        containers: [],
         openingDate: openingDate || null,
-        arrivalDate: arrivalDate || null,
-        tillDate: tillDate || null,
-        exchangeRate: exchangeRate ? Number(exchangeRate) : null,
-        transportDoct,
-        freeDaysRemaining: Number(freeDaysRemaining) || 14,
-        vesselName,
-        voyageNumber,
         initialDepositAmount: initialDepositCategory ? initialDepositAmount : '',
         initialDepositBank: initialDepositCategory ? initialDepositBank : '',
         initialDepositType: initialDepositCategory ? initialDepositType : '',
@@ -5936,7 +6084,8 @@ async function submitNewJobFromPage() {
     if (res.ok) {
       const data = await res.json();
       clearAttachment('newjobDeposit');
-      alert(`✅ Blue File Jacket "${data.job.fileRefNumber}" opened successfully!\n\nConsignee: ${consigneeName}\nPort: ${operationPort}\nContainers: ${containers.length || 1}\nB/L: ${blNumber}`);
+      resetNewJobForm();
+      alert(`✅ Blue File Jacket "${data.job.fileRefNumber}" opened successfully!\n\nConsignee: ${consigneeName}\nPort: ${operationPort}\n\nNext: Djibouti & Customs can now enter Shipment, Cargo & Container details using File Ref No. "${data.job.fileRefNumber}".`);
       await loadDashboardData();
       await loadJobCockpit(data.job.id);
     } else {
