@@ -2063,6 +2063,9 @@ function switchView(viewName) {
   } else if (viewName === 'roles') {
     breadcrumb.textContent = 'Custom Roles & Permissions Management';
     loadRolesView();
+  } else if (viewName === 'chat') {
+    breadcrumb.textContent = 'Inter-Office Internal Staff Messenger';
+    loadChatView();
   } else if (viewName.startsWith('hr-')) {
     const hrTitles = {
       'hr-overview': 'HR — Overview & Workforce Summary',
@@ -3392,15 +3395,15 @@ function applyStaffSessionUI() {
 
   const roleCode = (currentStaffUser.role || 'ADMIN').toUpperCase();
 
-  // 5 Strict Department Roles (RECEPTION, OPERATIONS, HR, FINANCE, TRANSPORT) + ADMIN
+  // 5 Strict Department Roles (RECEPTION, OPERATIONS, HR, FINANCE, TRANSPORT) + ADMIN + CHAT ACCESS FOR ALL
   const roleAllowedNavs = {
     ADMIN: null, // Full access
-    RECEPTION: ['nav-dashboard', 'nav-rec-overview', 'nav-rec-new', 'nav-rec-files'],
-    OPERATIONS: ['nav-dashboard', 'nav-jobs', 'nav-newjob', 'nav-shipment', 'nav-cockpit', 'nav-dj', 'nav-tax'],
-    HR: ['nav-dashboard', 'nav-hr-overview', 'nav-hr-employees', 'nav-hr-contracts', 'nav-hr-grades', 'nav-hr-allowances', 'nav-hr-departments', 'nav-hr-attendance', 'nav-hr-overtime', 'nav-hr-absences', 'nav-hr-leave', 'nav-hr-payroll-batch'],
-    FINANCE: ['nav-dashboard', 'nav-finance-overview', 'nav-hr-payroll-batch', 'nav-pettycash', 'nav-cpo', 'nav-clients', 'nav-invoices'],
-    TRANSPORT: ['nav-dashboard', 'nav-transport', 'nav-newtransport'],
-    DJIBOUTI: ['nav-dashboard', 'nav-dj', 'nav-shipment', 'nav-transport', 'nav-newtransport']
+    RECEPTION: ['nav-dashboard', 'nav-chat', 'nav-rec-overview', 'nav-rec-new', 'nav-rec-files'],
+    OPERATIONS: ['nav-dashboard', 'nav-chat', 'nav-jobs', 'nav-newjob', 'nav-shipment', 'nav-cockpit', 'nav-dj', 'nav-tax'],
+    HR: ['nav-dashboard', 'nav-chat', 'nav-hr-overview', 'nav-hr-employees', 'nav-hr-contracts', 'nav-hr-grades', 'nav-hr-allowances', 'nav-hr-departments', 'nav-hr-attendance', 'nav-hr-overtime', 'nav-hr-absences', 'nav-hr-leave', 'nav-hr-payroll-batch'],
+    FINANCE: ['nav-dashboard', 'nav-chat', 'nav-finance-overview', 'nav-hr-payroll-batch', 'nav-[#nav-chat]', 'nav-pettycash', 'nav-cpo', 'nav-clients', 'nav-invoices'],
+    TRANSPORT: ['nav-dashboard', 'nav-chat', 'nav-transport', 'nav-newtransport'],
+    DJIBOUTI: ['nav-dashboard', 'nav-chat', 'nav-dj', 'nav-shipment', 'nav-transport', 'nav-newtransport']
   };
 
   const allowed = roleAllowedNavs[roleCode] !== undefined ? roleAllowedNavs[roleCode] : null;
@@ -3412,6 +3415,273 @@ function applyStaffSessionUI() {
       el.classList.toggle('hidden', !allowed.includes(el.id));
     }
   });
+}
+
+// =============================================================================
+// INTER-OFFICE INTERNAL STAFF MESSENGER LOGIC
+// =============================================================================
+let chatActiveRecipient = 'all';
+let chatActiveRecipientName = '#general-office';
+let chatActiveRecipientRole = 'Office Channel';
+let chatPendingAttachment = null;
+let chatPollingTimer = null;
+
+async function loadChatView() {
+  await fetchStaffUsersForChat();
+  renderStaffDirectory();
+  await loadChatMessages();
+  startChatPolling();
+}
+
+async function fetchStaffUsersForChat() {
+  try {
+    const res = await fetch('/api/admin/roles');
+    const data = await res.json();
+    if (data.success) {
+      systemUsersData = data.users || [];
+    }
+  } catch (err) {
+    console.error('Failed to fetch staff directory for chat:', err);
+  }
+}
+
+function renderStaffDirectory() {
+  const container = document.getElementById('chatStaffDirectoryList');
+  if (!container) return;
+
+  const currentUsername = currentStaffUser?.username || 'admin';
+  const rolePillStyles = {
+    ADMIN: 'bg-emerald-100 text-emerald-800 border-emerald-200',
+    RECEPTION: 'bg-sky-100 text-sky-800 border-sky-200',
+    OPERATIONS: 'bg-indigo-100 text-indigo-800 border-indigo-200',
+    HR: 'bg-amber-100 text-amber-800 border-amber-200',
+    FINANCE: 'bg-teal-100 text-teal-800 border-teal-200',
+    TRANSPORT: 'bg-rose-100 text-rose-800 border-rose-200',
+    DJIBOUTI: 'bg-sky-100 text-sky-800 border-sky-200'
+  };
+
+  const defaultUsers = [
+    { username: 'admin', displayName: 'Imran (Director / Admin)', role: 'ADMIN' },
+    { username: 'reception', displayName: 'Reception Desk Team', role: 'RECEPTION' },
+    { username: 'operations', displayName: 'Sofia (Operations & Clearing)', role: 'OPERATIONS' },
+    { username: 'hr', displayName: 'HR & Workforce Manager', role: 'HR' },
+    { username: 'finance', displayName: 'Semira / Hayat (Finance)', role: 'FINANCE' },
+    { username: 'transport', displayName: 'Inland Transport Fleet Team', role: 'TRANSPORT' }
+  ];
+
+  const userList = systemUsersData.length > 0 ? systemUsersData : defaultUsers;
+
+  let html = `
+    <!-- General Office Channel -->
+    <div onclick="selectChatRecipient('all', '#general-office', 'Office Channel')" class="p-2.5 rounded-xl border ${chatActiveRecipient === 'all' ? 'bg-[#0F2C59] text-white border-[#0F2C59] shadow-sm' : 'bg-white border-slate-200 text-slate-900 hover:border-sky-300'} cursor-pointer transition flex items-center justify-between">
+      <div class="flex items-center gap-2.5 min-w-0">
+        <div class="w-8 h-8 rounded-full bg-emerald-500 text-white font-black text-xs flex items-center justify-center shrink-0">#</div>
+        <div class="min-w-0">
+          <div class="font-bold text-xs truncate">#general-office</div>
+          <div class="text-[10px] ${chatActiveRecipient === 'all' ? 'text-slate-200' : 'text-slate-400'} truncate">All Staff Broadcast</div>
+        </div>
+      </div>
+      <span class="w-2.5 h-2.5 rounded-full bg-emerald-400 shrink-0"></span>
+    </div>
+
+    <div class="text-[10px] font-bold text-slate-400 uppercase tracking-wider px-2 pt-2">Direct Messages (Staff Members)</div>
+  `;
+
+  userList.forEach(u => {
+    if (u.username.toLowerCase() === currentUsername.toLowerCase()) return;
+
+    const isActive = chatActiveRecipient.toLowerCase() === u.username.toLowerCase();
+    const roleCode = (u.role || 'ADMIN').toUpperCase();
+    const style = rolePillStyles[roleCode] || 'bg-slate-100 text-slate-800 border-slate-200';
+    const initial = (u.displayName || u.username).charAt(0).toUpperCase();
+
+    html += `
+      <div onclick="selectChatRecipient('${u.username}', '${escapeHtml(u.displayName || u.username)}', '${roleCode}')" class="p-2.5 rounded-xl border ${isActive ? 'bg-[#0F2C59] text-white border-[#0F2C59] shadow-sm' : 'bg-white border-slate-200 text-slate-900 hover:border-sky-300'} cursor-pointer transition flex items-center justify-between">
+        <div class="flex items-center gap-2.5 min-w-0">
+          <div class="w-8 h-8 rounded-full bg-sky-600 text-white font-bold text-xs flex items-center justify-center shrink-0">
+            ${initial}
+          </div>
+          <div class="min-w-0">
+            <div class="font-bold text-xs truncate">${escapeHtml(u.displayName || u.username)}</div>
+            <div class="flex items-center gap-1 mt-0.5">
+              <span class="px-1.5 py-0.2 rounded text-[9px] font-extrabold ${isActive ? 'bg-white/20 text-white' : style}">${roleCode}</span>
+            </div>
+          </div>
+        </div>
+        <span class="w-2.5 h-2.5 rounded-full bg-emerald-500 shrink-0"></span>
+      </div>
+    `;
+  });
+
+  container.innerHTML = html;
+}
+
+function filterStaffDirectory() {
+  const q = document.getElementById('chatStaffSearch')?.value.toLowerCase().trim() || '';
+  document.querySelectorAll('#chatStaffDirectoryList > div').forEach(el => {
+    if (!q) {
+      el.classList.remove('hidden');
+    } else {
+      const txt = el.textContent.toLowerCase();
+      el.classList.toggle('hidden', !txt.includes(q));
+    }
+  });
+}
+
+function selectChatRecipient(username, displayName, role) {
+  chatActiveRecipient = username;
+  chatActiveRecipientName = displayName;
+  chatActiveRecipientRole = role;
+
+  const headerName = document.getElementById('chatActiveName');
+  const headerBadge = document.getElementById('chatActiveRoleBadge');
+  const headerSub = document.getElementById('chatActiveSub');
+  const avatar = document.getElementById('chatActiveAvatar');
+
+  if (headerName) headerName.textContent = displayName;
+  if (headerBadge) headerBadge.textContent = role;
+  if (headerSub) headerSub.textContent = username === 'all' ? 'All Staff Direct Broadcast Channel' : `Direct Message Thread (${username})`;
+  if (avatar) avatar.textContent = username === 'all' ? '#' : displayName.charAt(0).toUpperCase();
+
+  renderStaffDirectory();
+  loadChatMessages();
+}
+
+async function loadChatMessages() {
+  try {
+    const res = await fetch(`/api/chat/messages?recipient=${encodeURIComponent(chatActiveRecipient)}`);
+    const data = await res.json();
+    if (data.success) {
+      renderChatMessages(data.messages || []);
+    }
+  } catch (err) {
+    console.error('Failed to load chat messages:', err);
+  }
+}
+
+function refreshChatThread() {
+  loadChatMessages();
+  showToast('Chat thread refreshed', 'info');
+}
+
+function renderChatMessages(messages) {
+  const container = document.getElementById('chatMessagesFeed');
+  if (!container) return;
+
+  const currentUser = currentStaffUser?.username || 'admin';
+
+  if (messages.length === 0) {
+    container.innerHTML = `
+      <div class="text-center py-12 text-slate-400 space-y-2">
+        <i data-lucide="message-square-dashed" class="w-8 h-8 mx-auto opacity-40"></i>
+        <p class="font-bold text-xs">No messages in this thread yet.</p>
+        <p class="text-[10px]">Type a direct message below to start collaborating!</p>
+      </div>
+    `;
+    refreshIcons();
+    return;
+  }
+
+  container.innerHTML = messages.map(m => {
+    const isMe = (m.sender || '').toLowerCase() === currentUser.toLowerCase();
+    const timeStr = m.createdAt ? new Date(m.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : 'recently';
+
+    const attachmentHtml = m.attachment ? `
+      <div class="mt-2 p-2 rounded-lg ${isMe ? 'bg-sky-800 text-white' : 'bg-slate-100 text-slate-800'} border border-slate-200/40 space-y-1">
+        <div class="flex items-center gap-1.5 font-bold text-[11px]">
+          <i data-lucide="paperclip" class="w-3.5 h-3.5"></i>
+          <span>${escapeHtml(m.attachment.name || 'Attachment')}</span>
+        </div>
+        ${m.attachment.url && m.attachment.type?.startsWith('image/') ? `
+          <img src="${m.attachment.url}" class="max-h-40 rounded border object-contain mt-1">
+        ` : ''}
+      </div>
+    ` : '';
+
+    return `
+      <div class="flex flex-col ${isMe ? 'items-end' : 'items-start'} space-y-1">
+        <div class="flex items-center gap-1.5 text-[10px] text-slate-400 font-semibold px-1">
+          <span>${escapeHtml(m.senderName || m.sender)} (${m.senderRole || 'STAFF'})</span>
+          <span>• ${timeStr}</span>
+        </div>
+        <div class="max-w-[78%] sm:max-w-[65%] p-3 rounded-2xl ${isMe ? 'bg-[#0284c7] text-white rounded-tr-xs shadow-xs' : 'bg-white text-slate-900 border border-slate-200 rounded-tl-xs shadow-2xs'} font-medium text-xs leading-relaxed">
+          ${escapeHtml(m.text || '')}
+          ${attachmentHtml}
+        </div>
+      </div>
+    `;
+  }).join('');
+
+  container.scrollTop = container.scrollHeight;
+  refreshIcons();
+}
+
+async function sendChatMessage() {
+  const input = document.getElementById('chatMessageInput');
+  const text = input?.value.trim() || '';
+
+  if (!text && !chatPendingAttachment) return;
+
+  try {
+    const res = await fetch('/api/chat/send', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        recipient: chatActiveRecipient,
+        text,
+        attachment: chatPendingAttachment
+      })
+    });
+    const data = await res.json();
+    if (data.success) {
+      if (input) input.value = '';
+      clearChatAttachment();
+      loadChatMessages();
+    } else {
+      showToast(data.error || 'Failed to send message', 'error');
+    }
+  } catch (err) {
+    showToast('Error sending message: ' + err.message, 'error');
+  }
+}
+
+function handleChatFileSelect(event) {
+  const file = event.target.files && event.target.files[0];
+  if (!file) return;
+
+  const reader = new FileReader();
+  reader.onload = function(e) {
+    chatPendingAttachment = {
+      name: file.name,
+      type: file.type,
+      url: e.target.result
+    };
+    const bar = document.getElementById('chatAttachmentBar');
+    const label = document.getElementById('chatAttachmentLabel');
+    if (bar) bar.classList.remove('hidden');
+    if (bar) bar.classList.add('flex');
+    if (label) label.textContent = `Attached: ${file.name}`;
+  };
+  reader.readAsDataURL(file);
+}
+
+function clearChatAttachment() {
+  chatPendingAttachment = null;
+  const bar = document.getElementById('chatAttachmentBar');
+  const fileInp = document.getElementById('chatFileInput');
+  if (bar) bar.classList.add('hidden');
+  if (bar) bar.classList.remove('flex');
+  if (fileInp) fileInp.value = '';
+}
+
+function startChatPolling() {
+  if (chatPollingTimer) clearInterval(chatPollingTimer);
+  chatPollingTimer = setInterval(async () => {
+    const chatView = document.getElementById('view-chat');
+    if (chatView && !chatView.classList.contains('hidden')) {
+      await loadChatMessages();
+    }
+  }, 3000);
 }
 
 // =============================================================================

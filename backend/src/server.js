@@ -2732,6 +2732,129 @@ app.post('/api/admin/users', (req, res) => {
   res.json({ success: true, message: `Staff user ${newUser.displayName} created successfully`, user: { username: newUser.username, displayName: newUser.displayName, role: newUser.role } });
 });
 
+// =========================================================================
+// INTER-OFFICE STAFF MESSENGER & DIRECT CHAT API
+// =========================================================================
+
+const DEFAULT_DEMO_CHAT_MESSAGES = [
+  {
+    id: "msg-1",
+    sender: "operations",
+    senderName: "Sofia (Operations & Clearing)",
+    senderRole: "OPERATIONS",
+    recipient: "finance",
+    text: "Hi Semira, please verify CPO guarantee for File Ref ABM00240/26 (Bilal Sadik). Demurrage till date is in 3 days.",
+    attachment: null,
+    createdAt: "2026-03-31T09:15:00Z",
+    readBy: ["operations", "finance"]
+  },
+  {
+    id: "msg-2",
+    sender: "finance",
+    senderName: "Semira / Hayat (Finance)",
+    senderRole: "FINANCE",
+    recipient: "operations",
+    text: "Confirmed! BOA CPO #089421 (1,070,000 ETB) is safely held in bank vault.",
+    attachment: null,
+    createdAt: "2026-03-31T09:18:00Z",
+    readBy: ["finance", "operations"]
+  },
+  {
+    id: "msg-3",
+    sender: "admin",
+    senderName: "Imran (Director / Admin)",
+    senderRole: "ADMIN",
+    recipient: "all",
+    text: "📢 Good morning team! Please prioritize Mojo container releases today for ABM00245/26.",
+    attachment: null,
+    createdAt: "2026-03-31T08:00:00Z",
+    readBy: ["admin", "operations", "finance", "reception", "hr", "transport"]
+  }
+];
+
+function initChatData(db) {
+  if (!db.chatMessages || !Array.isArray(db.chatMessages) || db.chatMessages.length === 0) {
+    db.chatMessages = DEFAULT_DEMO_CHAT_MESSAGES;
+    writeDB(db);
+  }
+}
+
+// Fetch chat message history for active thread
+app.get('/api/chat/messages', jwtMiddleware, (req, res) => {
+  const db = readDB();
+  initChatData(db);
+
+  const currentUser = req.user?.username || 'admin';
+  const recipient = (req.query.recipient || 'all').toLowerCase();
+
+  let messages = db.chatMessages || [];
+
+  if (recipient === 'all') {
+    messages = messages.filter(m => m.recipient === 'all');
+  } else {
+    messages = messages.filter(m =>
+      (m.sender.toLowerCase() === currentUser.toLowerCase() && m.recipient.toLowerCase() === recipient) ||
+      (m.sender.toLowerCase() === recipient && m.recipient.toLowerCase() === currentUser.toLowerCase())
+    );
+  }
+
+  messages.forEach(m => {
+    if (!Array.isArray(m.readBy)) m.readBy = [];
+    if (!m.readBy.includes(currentUser)) {
+      m.readBy.push(currentUser);
+    }
+  });
+
+  res.json({ success: true, messages });
+});
+
+// Send new message or attachment payload
+app.post('/api/chat/send', jwtMiddleware, (req, res) => {
+  const db = readDB();
+  initChatData(db);
+
+  const senderUser = req.user || { username: 'admin', displayName: 'Imran (Director / Admin)', role: 'ADMIN' };
+  const { recipient, text, attachment } = req.body || {};
+
+  if (!text && !attachment) {
+    return res.status(400).json({ error: 'Message text or attachment is required.' });
+  }
+
+  const newMsg = {
+    id: `msg-${Date.now()}`,
+    sender: senderUser.username,
+    senderName: senderUser.displayName || senderUser.username,
+    senderRole: senderUser.role || 'ADMIN',
+    recipient: (recipient || 'all').toLowerCase(),
+    text: String(text || '').trim(),
+    attachment: attachment || null,
+    createdAt: new Date().toISOString(),
+    readBy: [senderUser.username]
+  };
+
+  db.chatMessages.push(newMsg);
+  writeDB(db);
+
+  res.status(201).json({ success: true, message: newMsg });
+});
+
+// Fetch unread message counts for active staff user
+app.get('/api/chat/unread', jwtMiddleware, (req, res) => {
+  const db = readDB();
+  initChatData(db);
+
+  const currentUser = req.user?.username || 'admin';
+  const messages = db.chatMessages || [];
+
+  const unreadCount = messages.filter(m =>
+    (m.recipient === 'all' || m.recipient.toLowerCase() === currentUser.toLowerCase()) &&
+    m.sender.toLowerCase() !== currentUser.toLowerCase() &&
+    (!Array.isArray(m.readBy) || !m.readBy.includes(currentUser))
+  ).length;
+
+  res.json({ success: true, unreadCount });
+});
+
 app.get('/api/admin/reports', (req, res) => {
   const db = readDB();
   const jobs = db.jobs || [];
