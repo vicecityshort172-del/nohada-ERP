@@ -24,7 +24,13 @@ async function initPostgres() {
     pgPool = new Pool({
       connectionString: DATABASE_URL,
       ssl: isInternal ? false : { rejectUnauthorized: false },
-      connectionTimeoutMillis: 4000
+      connectionTimeoutMillis: 5000,
+      idleTimeoutMillis: 30000
+    });
+
+    pgPool.on('error', (err) => {
+      console.error('PostgreSQL background pool error (handled):', err.message);
+      pgConnected = false;
     });
 
     // Create state table & evolve relational schema if not exists
@@ -178,11 +184,32 @@ async function initPostgres() {
 // Helper to read database
 function readDB() {
   if (memoryCache) {
+    if (!memoryCache.reception) memoryCache.reception = [];
+    if (!memoryCache.jobs) memoryCache.jobs = [];
+    if (!memoryCache.pettyCash) memoryCache.pettyCash = [];
+    if (!memoryCache.transportDispatches) memoryCache.transportDispatches = [];
     return memoryCache;
   }
   try {
-    const data = fs.readFileSync(DB_PATH, 'utf8');
-    memoryCache = JSON.parse(data);
+    const dir = path.dirname(DB_PATH);
+    if (!fs.existsSync(dir)) {
+      fs.mkdirSync(dir, { recursive: true });
+    }
+    if (fs.existsSync(DB_PATH)) {
+      const data = fs.readFileSync(DB_PATH, 'utf8');
+      memoryCache = JSON.parse(data);
+      if (!memoryCache.reception) memoryCache.reception = [];
+      if (!memoryCache.jobs) memoryCache.jobs = [];
+      if (!memoryCache.pettyCash) memoryCache.pettyCash = [];
+      if (!memoryCache.transportDispatches) memoryCache.transportDispatches = [];
+      return memoryCache;
+    }
+  } catch (error) {
+    console.error('Error reading db.json:', error.message);
+  }
+  memoryCache = { reception: [], jobs: [], pettyCash: [], transportDispatches: [], stats: {}, demurrageAlerts: [] };
+  return memoryCache;
+}
     return memoryCache;
   } catch (error) {
     console.error('Error reading db.json:', error);
