@@ -4177,6 +4177,7 @@ async function loadDjSheet() {
 }
 
 let cachedShipmentJobs = [];
+let selectedShipmentLabel = '';
 
 async function loadShipmentView(preselectJobId = null) {
   try {
@@ -4190,7 +4191,7 @@ async function loadShipmentView(preselectJobId = null) {
       } else {
         await loadShipmentForRef('');
       }
-      filterShipmentRefDropdown();
+      filterShipmentRefDropdown(true);
       refreshIcons();
     }
   } catch (err) {
@@ -4203,10 +4204,20 @@ function jumpToShipmentForJob(jobId) {
   loadShipmentView(jobId);
 }
 
-function openShipmentRefDropdown() {
+async function openShipmentRefDropdown(forceShowAll = true) {
   const dd = document.getElementById('shipmentRefDropdown');
+  const inp = document.getElementById('shipmentRefSearchInput');
   if (!dd) return;
-  filterShipmentRefDropdown();
+  if (!cachedShipmentJobs.length) {
+    try {
+      const res = await fetch('/api/jobs');
+      if (res.ok) cachedShipmentJobs = await res.json();
+    } catch (e) { /* ignore */ }
+  }
+  if (forceShowAll && inp && inp.value === selectedShipmentLabel) {
+    inp.select();
+  }
+  filterShipmentRefDropdown(forceShowAll);
   dd.classList.remove('hidden');
 }
 
@@ -4214,18 +4225,20 @@ function toggleShipmentRefDropdown() {
   const dd = document.getElementById('shipmentRefDropdown');
   if (!dd) return;
   if (dd.classList.contains('hidden')) {
-    openShipmentRefDropdown();
+    openShipmentRefDropdown(true);
     document.getElementById('shipmentRefSearchInput')?.focus();
   } else {
     dd.classList.add('hidden');
   }
 }
 
-function filterShipmentRefDropdown() {
+function filterShipmentRefDropdown(forceShowAll = false) {
   const dd = document.getElementById('shipmentRefDropdown');
   const inp = document.getElementById('shipmentRefSearchInput');
+  const activeId = document.getElementById('shipmentJobRefSelect')?.value || '';
   if (!dd) return;
-  const q = (inp?.value || '').toLowerCase().trim();
+  const rawVal = (inp?.value || '').trim();
+  const q = (forceShowAll || rawVal === selectedShipmentLabel) ? '' : rawVal.toLowerCase();
   const list = cachedShipmentJobs.filter(j => {
     if (!q) return true;
     return (j.fileRefNumber || '').toLowerCase().includes(q)
@@ -4238,15 +4251,17 @@ function filterShipmentRefDropdown() {
 
   if (list.length === 0) {
     dd.innerHTML = `<div class="px-4 py-3 text-xs text-slate-400 italic">No Job File Ref No. matches "${escapeHtml(q)}"</div>`;
+    dd.classList.remove('hidden');
     return;
   }
 
-  dd.innerHTML = list.slice(0, 40).map(j => {
+  dd.innerHTML = list.slice(0, 50).map(j => {
+    const isSel = j.id === activeId;
     const blTag = j.blNumber && j.blNumber !== 'PENDING'
       ? `<span class="px-1.5 py-0.5 rounded bg-emerald-50 text-emerald-700 font-mono text-[10px] font-bold">B/L: ${escapeHtml(j.blNumber)}</span>`
       : `<span class="px-1.5 py-0.5 rounded bg-amber-50 text-amber-700 text-[10px] font-bold">B/L PENDING</span>`;
     return `
-      <button type="button" onclick="selectShipmentJobRef('${j.id}', true)" class="w-full text-left px-3.5 py-2.5 hover:bg-sky-50 transition flex items-center justify-between gap-2 cursor-pointer">
+      <button type="button" onclick="selectShipmentJobRef('${j.id}', true)" class="w-full text-left px-3.5 py-2.5 ${isSel ? 'bg-sky-50 border-l-4 border-[#0284c7]' : 'hover:bg-slate-50'} transition flex items-center justify-between gap-2 cursor-pointer">
         <div>
           <div class="font-extrabold text-xs text-[#0284c7]">${escapeHtml(j.fileRefNumber)} <span class="text-slate-700 font-bold">— ${escapeHtml(j.consignee?.name || j.customerName || 'N/A')}</span></div>
           <div class="text-[11px] text-slate-400 mt-0.5">TIN: ${escapeHtml(j.consignee?.tin || '—')} · Port: ${escapeHtml(j.operationPort || 'MOJ')}</div>
@@ -4255,6 +4270,7 @@ function filterShipmentRefDropdown() {
       </button>
     `;
   }).join('');
+  if (!forceShowAll) dd.classList.remove('hidden');
 }
 
 async function selectShipmentJobRef(jobId, closeDropdown = true) {
@@ -4264,7 +4280,10 @@ async function selectShipmentJobRef(jobId, closeDropdown = true) {
   if (hiddenEl) hiddenEl.value = jobId || '';
   const job = cachedShipmentJobs.find(j => j.id === jobId);
   if (searchEl && job) {
-    searchEl.value = `${job.fileRefNumber} — ${job.consignee?.name || job.customerName || 'N/A'}`;
+    selectedShipmentLabel = `${job.fileRefNumber} — ${job.consignee?.name || job.customerName || 'N/A'}`;
+    searchEl.value = selectedShipmentLabel;
+  } else {
+    selectedShipmentLabel = '';
   }
   if (closeDropdown && dd) dd.classList.add('hidden');
   await loadShipmentForRef(jobId);

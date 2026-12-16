@@ -1986,10 +1986,6 @@
             <p class="text-xs text-slate-500 mt-1">Select a File Ref No. opened in New Job File, then enter Bill of Lading, Cargo &amp; Container details</p>
           </div>
           <div class="flex flex-wrap items-center gap-2">
-            <button type="button" onclick="saveShipmentDetails()" class="bg-[#0284c7] hover:bg-[#0369a1] text-white px-4 py-2 rounded-lg text-xs font-bold flex items-center gap-1.5 shadow-sm transition cursor-pointer">
-              <i data-lucide="save" class="w-3.5 h-3.5"></i>
-              <span>Save Shipment Details</span>
-            </button>
             <button type="button" onclick="const jid=document.getElementById('shipmentJobRefSelect')?.value; if(jid) loadJobCockpit(jid); else alert('Please select a File Ref No. first.');" class="border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 px-3.5 py-2 rounded-lg text-xs font-semibold flex items-center gap-1.5 transition cursor-pointer">
               <i data-lucide="sliders-horizontal" class="w-3.5 h-3.5"></i>
               <span>Open Cockpit</span>
@@ -2006,15 +2002,16 @@
               <div class="relative">
                 <i data-lucide="search" class="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"></i>
                 <input type="text" id="shipmentRefSearchInput" autocomplete="off"
-                  onfocus="openShipmentRefDropdown()"
-                  oninput="filterShipmentRefDropdown()"
-                  placeholder="Type File Ref No. or Consignee name..."
+                  onclick="openShipmentRefDropdown(true)"
+                  onfocus="openShipmentRefDropdown(true)"
+                  oninput="filterShipmentRefDropdown(false)"
+                  placeholder="Click or type File Ref No. / Consignee..."
                   class="w-full border border-slate-300 rounded-lg pl-9 pr-9 py-2 text-xs font-bold text-slate-800 bg-white focus:outline-none focus:border-[#0284c7] focus:ring-1 focus:ring-[#0284c7]">
                 <button type="button" onclick="toggleShipmentRefDropdown()" class="absolute right-2 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700 p-1 cursor-pointer">
                   <i data-lucide="chevron-down" class="w-4 h-4"></i>
                 </button>
               </div>
-              <div id="shipmentRefDropdown" class="hidden absolute z-40 left-0 right-0 mt-1 bg-white border border-slate-200 rounded-lg shadow-xl max-h-72 overflow-y-auto divide-y divide-slate-100">
+              <div id="shipmentRefDropdown" class="hidden absolute z-50 left-0 right-0 mt-1 bg-white border border-slate-200 rounded-lg shadow-xl max-h-72 overflow-y-auto divide-y divide-slate-100">
                 <!-- Populated dynamically via JS -->
               </div>
             </div>
@@ -2156,6 +2153,23 @@
               </div>
               <div id="njExtraContainersList" class="space-y-2"></div>
             </div>
+          </div>
+        </div>
+
+        <!-- BOTTOM ACTION BAR (SAVE SHIPMENT DETAILS) -->
+        <div class="bg-white border border-slate-200 rounded-xl px-5 py-4 shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div class="text-xs text-slate-500">
+            All changes are saved directly to the selected <strong class="text-slate-700">File Ref No.</strong> across Cockpit, Djibouti &amp; Customs.
+          </div>
+          <div class="flex flex-wrap items-center gap-2.5">
+            <button type="button" onclick="const jid=document.getElementById('shipmentJobRefSelect')?.value; if(jid) loadJobCockpit(jid); else alert('Please select a File Ref No. first.');" class="border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 px-4 py-2.5 rounded-lg text-xs font-semibold flex items-center gap-1.5 transition cursor-pointer">
+              <i data-lucide="sliders-horizontal" class="w-3.5 h-3.5"></i>
+              <span>Open Cockpit</span>
+            </button>
+            <button type="button" onclick="saveShipmentDetails()" class="bg-[#0284c7] hover:bg-[#0369a1] text-white px-6 py-2.5 rounded-lg text-xs font-bold flex items-center gap-2 shadow-sm transition cursor-pointer">
+              <i data-lucide="save" class="w-4 h-4"></i>
+              <span>Save Shipment Details</span>
+            </button>
           </div>
         </div>
       </div>
