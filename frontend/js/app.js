@@ -610,12 +610,12 @@ async function loadJobCockpit(jobId = 'ABM00240-26') {
     }
 
     // Populate free days and till date badges
-    const freeDaysEl = document.getElementById('cockpitFreeDaysDisplay');
+    const freeDaysDisplayEl = document.getElementById('cockpitFreeDaysDisplay');
     const tillDateBadge = document.getElementById('cockpitTillDateBadge');
     const containerRefEl = document.getElementById('cockpitContainerRefDisplay');
     const carrierLineEl = document.getElementById('cockpitCarrierLineDisplay');
 
-    if (freeDaysEl) freeDaysEl.textContent = job.freeDaysRemaining || '14';
+    if (freeDaysDisplayEl) freeDaysDisplayEl.textContent = job.freeDaysRemaining || '14';
     if (tillDateBadge) tillDateBadge.textContent = job.tillDate ? `Till Date: ${job.tillDate}` : `Free Days: ${job.freeDaysRemaining || 14} Days`;
     if (containerRefEl) containerRefEl.textContent = job.containerNumber || 'PENDING';
     if (carrierLineEl) carrierLineEl.textContent = job.shippingLine || 'Maersk Line';
