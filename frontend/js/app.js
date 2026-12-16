@@ -2060,6 +2060,9 @@ function switchView(viewName) {
   } else if (viewName === 'newtransport') {
     breadcrumb.textContent = 'Module 3: New Truck Dispatch';
     resetNewTransportForm();
+  } else if (viewName === 'roles') {
+    breadcrumb.textContent = 'Custom Roles & Permissions Management';
+    loadRolesView();
   } else if (viewName.startsWith('hr-')) {
     const hrTitles = {
       'hr-overview': 'HR — Overview & Workforce Summary',
@@ -3159,6 +3162,10 @@ function initStaffSession() {
   applyStaffSessionUI();
 }
 
+let systemRolesList = [];
+let systemRolesData = [];
+let systemUsersData = [];
+
 function applyStaffSessionUI() {
   if (!currentStaffUser) return;
   const av = document.getElementById('userAvatarInitial');
@@ -3168,14 +3175,27 @@ function applyStaffSessionUI() {
   if (nameEl) nameEl.textContent = currentStaffUser.displayName || 'Staff User';
   if (roleEl) roleEl.textContent = `${currentStaffUser.role || 'ADMIN'} · Switch User`;
 
-  const role = (currentStaffUser.role || 'ADMIN').toUpperCase();
+  const roleCode = (currentStaffUser.role || 'ADMIN').toUpperCase();
+  let allowed = null;
+
   const roleAllowedNavs = {
     ADMIN: null, // all
     OPERATIONS: ['nav-dashboard', 'nav-rec-overview', 'nav-rec-new', 'nav-rec-files', 'nav-jobs', 'nav-newjob', 'nav-dj', 'nav-tax', 'nav-cockpit', 'nav-transport', 'nav-newtransport'],
     FINANCE: ['nav-dashboard', 'nav-rec-overview', 'nav-rec-new', 'nav-rec-files', 'nav-jobs', 'nav-cockpit', 'nav-finance-overview', 'nav-pettycash', 'nav-cpo', 'nav-clients', 'nav-invoices', 'nav-hr-overview', 'nav-hr-employees', 'nav-hr-contracts', 'nav-hr-grades', 'nav-hr-allowances', 'nav-hr-departments', 'nav-hr-attendance', 'nav-hr-overtime', 'nav-hr-absences', 'nav-hr-leave', 'nav-hr-payroll-batch', 'nav-hr-payroll-individual', 'nav-hr-advances', 'nav-reports'],
     DJIBOUTI: ['nav-dashboard', 'nav-rec-overview', 'nav-rec-new', 'nav-rec-files', 'nav-dj', 'nav-transport', 'nav-newtransport']
   };
-  const allowed = roleAllowedNavs[role] || null;
+
+  if (roleCode === 'ADMIN') {
+    allowed = null;
+  } else if (roleAllowedNavs[roleCode] !== undefined) {
+    allowed = roleAllowedNavs[roleCode];
+  } else {
+    const customRole = (systemRolesList || []).find(r => r.code === roleCode);
+    if (customRole && Array.isArray(customRole.permissions)) {
+      allowed = ['nav-dashboard', ...customRole.permissions];
+    }
+  }
+
   document.querySelectorAll('.sidebar-nav-item').forEach(el => {
     if (!allowed) {
       el.classList.remove('hidden');
@@ -3183,6 +3203,224 @@ function applyStaffSessionUI() {
       el.classList.toggle('hidden', !allowed.includes(el.id));
     }
   });
+}
+
+// =============================================================================
+// ROLES & PERMISSIONS MANAGEMENT LOGIC
+// =============================================================================
+async function loadRolesView() {
+  try {
+    const res = await fetch('/api/admin/roles');
+    const data = await res.json();
+    if (data.success) {
+      systemRolesData = data.roles || [];
+      systemRolesList = systemRolesData;
+      systemUsersData = data.users || [];
+      renderRolesTable();
+      applyStaffSessionUI();
+    }
+  } catch (err) {
+    console.error('Failed to load roles:', err);
+  }
+}
+
+function renderRolesTable() {
+  const tbody = document.getElementById('rolesTableBody');
+  if (!tbody) return;
+
+  const totalEl = document.getElementById('roleStatTotalCount');
+  const customEl = document.getElementById('roleStatCustomCount');
+  const userEl = document.getElementById('roleStatUserCount');
+
+  if (totalEl) totalEl.textContent = systemRolesData.length;
+  if (customEl) customEl.textContent = systemRolesData.filter(r => !r.isSystem).length;
+  if (userEl) userEl.textContent = systemUsersData.length;
+
+  const userRoleSel = document.getElementById('userFormRoleSelect');
+  if (userRoleSel) {
+    userRoleSel.innerHTML = systemRolesData.map(r => `
+      <option value="${r.code}">${r.code} — ${r.name} ${r.isSystem ? '(Built-in)' : '(Custom)'}</option>
+    `).join('');
+  }
+
+  if (systemRolesData.length === 0) {
+    tbody.innerHTML = `<tr><td colspan="5" class="text-center py-6 text-slate-400">No roles configured.</td></tr>`;
+    return;
+  }
+
+  tbody.innerHTML = systemRolesData.map(r => {
+    const assignedUsers = systemUsersData.filter(u => (u.role || '').toUpperCase() === r.code.toUpperCase());
+    const userBadges = assignedUsers.length > 0
+      ? assignedUsers.map(u => `<span class="px-2 py-0.5 rounded bg-slate-100 font-bold text-[10px] text-slate-700">${escapeHtml(u.displayName || u.username)}</span>`).join(' ')
+      : '<span class="text-slate-400 italic">None</span>';
+
+    let permBadges = '';
+    if (r.permissions === null) {
+      permBadges = `<span class="px-2.5 py-0.5 rounded-md bg-emerald-100 text-emerald-800 font-black text-[10px] uppercase">⚡ Full System Access (All Modules)</span>`;
+    } else if (Array.isArray(r.permissions) && r.permissions.length > 0) {
+      permBadges = r.permissions.map(p => {
+        const name = p.replace('nav-', '').replace('rec-', 'reception-').toUpperCase();
+        return `<span class="px-2 py-0.5 rounded bg-sky-50 text-sky-700 border border-sky-200 font-bold text-[10px]">${name}</span>`;
+      }).join(' ');
+    } else {
+      permBadges = `<span class="text-slate-400 italic">No modules allowed</span>`;
+    }
+
+    return `
+      <tr class="hover:bg-slate-50 transition border-b border-slate-100">
+        <td class="py-3 px-3">
+          <div class="font-bold text-slate-900 text-xs">${escapeHtml(r.name)}</div>
+          <div class="font-mono font-bold text-[#0284c7] text-[11px]">${r.code}</div>
+        </td>
+        <td class="py-3 px-3">
+          <span class="px-2 py-0.5 rounded font-bold text-[10px] ${r.isSystem ? 'bg-amber-100 text-amber-800 border border-amber-200' : 'bg-indigo-100 text-indigo-800 border border-indigo-200'}">
+            ${r.isSystem ? 'System Built-In' : 'Custom Admin'}
+          </span>
+        </td>
+        <td class="py-3 px-3 max-w-md">
+          <div class="flex flex-wrap gap-1">${permBadges}</div>
+        </td>
+        <td class="py-3 px-3 text-center">
+          <div class="flex flex-wrap justify-center gap-1">${userBadges}</div>
+        </td>
+        <td class="py-3 px-3 text-right">
+          ${r.isSystem ? `
+            <span class="text-[10px] font-bold text-slate-400 uppercase">Protected</span>
+          ` : `
+            <div class="flex items-center justify-end gap-1.5">
+              <button onclick="editCustomRole('${r.code}')" class="px-2.5 py-1 rounded bg-sky-50 hover:bg-sky-100 text-sky-700 font-bold text-[11px] border border-sky-200 cursor-pointer">Edit</button>
+              <button onclick="deleteCustomRole('${r.code}')" class="px-2 py-1 rounded bg-rose-50 hover:bg-rose-100 text-rose-700 font-bold text-[11px] border border-rose-200 cursor-pointer">Delete</button>
+            </div>
+          `}
+        </td>
+      </tr>
+    `;
+  }).join('');
+
+  refreshIcons();
+}
+
+function openCreateRoleModal() {
+  document.getElementById('roleModalTitle').textContent = 'Create Custom Role & Permissions';
+  document.getElementById('roleEditingCode').value = '';
+  document.getElementById('roleFormName').value = '';
+  document.getElementById('roleFormCode').value = '';
+  document.getElementById('roleFormCode').readOnly = false;
+  document.querySelectorAll('.role-perm-cb').forEach(cb => cb.checked = false);
+  openModal('modalCreateRole');
+}
+
+function openCreateUserModal() {
+  document.getElementById('userFormDisplayName').value = '';
+  document.getElementById('userFormUsername').value = '';
+  document.getElementById('userFormPassword').value = '';
+  openModal('modalCreateUser');
+}
+
+function editCustomRole(code) {
+  const role = systemRolesData.find(r => r.code === code);
+  if (!role || role.isSystem) return;
+
+  document.getElementById('roleModalTitle').textContent = `Edit Custom Role: ${role.name}`;
+  document.getElementById('roleEditingCode').value = role.code;
+  document.getElementById('roleFormName').value = role.name;
+  document.getElementById('roleFormCode').value = role.code;
+  document.getElementById('roleFormCode').readOnly = true;
+
+  const perms = role.permissions || [];
+  document.querySelectorAll('.role-perm-cb').forEach(cb => {
+    cb.checked = perms.includes(cb.value);
+  });
+
+  openModal('modalCreateRole');
+}
+
+async function deleteCustomRole(code) {
+  const role = systemRolesData.find(r => r.code === code);
+  if (!role || role.isSystem) return;
+
+  if (!confirm(`Are you sure you want to delete the custom role "${role.name}"?`)) return;
+
+  try {
+    const res = await fetch(`/api/admin/roles/${code}`, { method: 'DELETE' });
+    const data = await res.json();
+    if (data.success) {
+      showToast(`Role ${role.name} deleted successfully`, 'success');
+      loadRolesView();
+    } else {
+      showToast(data.error || 'Failed to delete role', 'error');
+    }
+  } catch (err) {
+    showToast('Failed to delete role: ' + err.message, 'error');
+  }
+}
+
+async function saveCustomRole() {
+  const name = document.getElementById('roleFormName')?.value.trim() || '';
+  const code = document.getElementById('roleFormCode')?.value.trim() || '';
+  const editingCode = document.getElementById('roleEditingCode')?.value || '';
+
+  if (!name || !code) {
+    showToast('Please enter both Role Name and Role Code', 'warning');
+    return;
+  }
+
+  const selectedPerms = [];
+  document.querySelectorAll('.role-perm-cb:checked').forEach(cb => {
+    selectedPerms.push(cb.value);
+  });
+
+  try {
+    const res = await fetch('/api/admin/roles', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        code: editingCode || code,
+        name,
+        permissions: selectedPerms
+      })
+    });
+    const data = await res.json();
+    if (data.success) {
+      closeModal('modalCreateRole');
+      showToast(`Custom Role "${name}" saved successfully!`, 'success');
+      loadRolesView();
+    } else {
+      showToast(data.error || 'Failed to save role', 'error');
+    }
+  } catch (err) {
+    showToast('Error saving role: ' + err.message, 'error');
+  }
+}
+
+async function saveStaffUser() {
+  const displayName = document.getElementById('userFormDisplayName')?.value.trim() || '';
+  const username = document.getElementById('userFormUsername')?.value.trim() || '';
+  const password = document.getElementById('userFormPassword')?.value || '';
+  const role = document.getElementById('userFormRoleSelect')?.value || 'ADMIN';
+
+  if (!displayName || !username || !password) {
+    showToast('Please fill in Display Name, Username, and Password', 'warning');
+    return;
+  }
+
+  try {
+    const res = await fetch('/api/admin/users', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ username, password, displayName, role })
+    });
+    const data = await res.json();
+    if (data.success) {
+      closeModal('modalCreateUser');
+      showToast(`Staff Account "${displayName}" created successfully!`, 'success');
+      loadRolesView();
+    } else {
+      showToast(data.error || 'Failed to create staff account', 'error');
+    }
+  } catch (err) {
+    showToast('Error creating user: ' + err.message, 'error');
+  }
 }
 
 function fillGateLogin(u, p) {
