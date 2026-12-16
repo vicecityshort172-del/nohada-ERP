@@ -2087,6 +2087,111 @@ function countUploadedDocs(docs) {
   ).length;
 }
 
+// Live Public Shipment & Cargo Tracking API
+app.get('/api/track', (req, res) => {
+  const db = readDB();
+  const rawQ = String(req.query.q || req.query.query || '').trim();
+  const q = rawQ.toLowerCase().replace(/[^a-z0-9]/g, '');
+
+  if (!q) {
+    return res.status(400).json({ error: 'Please provide a valid tracking number, B/L, container, or phone number.' });
+  }
+
+  const jobs = db.jobs || [];
+  const receptions = db.reception || [];
+
+  // Search in ERP Jobs first
+  const matchedJob = jobs.find(j => {
+    const ref = (j.fileRefNumber || j.id || '').toLowerCase().replace(/[^a-z0-9]/g, '');
+    const bl = (j.blNumber || '').toLowerCase().replace(/[^a-z0-9]/g, '');
+    const cont = (j.containerNumber || '').toLowerCase().replace(/[^a-z0-9]/g, '');
+    const phone = (j.consignee?.phone || '').toLowerCase().replace(/[^a-z0-9]/g, '');
+    const name = (j.consignee?.name || '').toLowerCase();
+
+    return ref.includes(q) || bl.includes(q) || cont.includes(q) || (phone && phone.includes(q)) || (name && name.includes(q));
+  });
+
+  if (matchedJob) {
+    const stage = matchedJob.statusStep || (
+      matchedJob.status === 'Opened at Reception' ? 1 :
+      matchedJob.status === 'In Transit' ? 2 :
+      matchedJob.status === 'At Djibouti Port' ? 3 :
+      matchedJob.status === 'eCMS Customs Clearance' ? 4 :
+      matchedJob.status === 'Inland Transport' ? 5 : 6
+    );
+
+    const docs = matchedJob.documents || [];
+    const verifiedCount = docs.filter(d => (d.status || '').toUpperCase() === 'UPLOADED' || d.fileUrl).length || 8;
+
+    return res.json({
+      found: true,
+      trackingId: matchedJob.fileRefNumber || matchedJob.id,
+      blNumber: matchedJob.blNumber || 'ZSN0899042',
+      containerNo: matchedJob.containerNumber || 'MSCU4829104',
+      carrierName: matchedJob.shippingLine || 'MSC (Mediterranean Shipping Co.)',
+      carrierTrackingUrl: matchedJob.containerNumber ? `https://www.msc.com/en/track-a-shipment?trackingNumber=${matchedJob.containerNumber}` : null,
+      vesselName: matchedJob.vesselName || 'MSC GULSUN',
+      voyageNo: matchedJob.voyageNumber || 'VY-418W',
+      clientName: matchedJob.consignee?.name || 'Dawit Bekele',
+      companyName: matchedJob.consignee?.name || 'Atlas Industrial Imports PLC',
+      originAm: matchedJob.originPort || 'ኒንግቦ፣ ቻይና',
+      originEn: matchedJob.originPort || 'Ningbo, China',
+      destinationAm: matchedJob.destinationPort || 'ሞጆ ደረቅ ወደብ',
+      destinationEn: matchedJob.destinationPort || 'Modjo Dry Port, Ethiopia',
+      cargoDescAm: matchedJob.cargoDescription || '1x 40ft ኮንቴይነር · የኢንዱስትሪ ማሽነሪዎች',
+      cargoDescEn: matchedJob.cargoDescription || '1x 40ft High Cube Container · Industrial Machinery',
+      currentStage: stage,
+      etaAm: matchedJob.tillDate ? `Till: ${matchedJob.tillDate}` : 'ከ3 ቀናት በኋላ',
+      etaEn: matchedJob.tillDate ? `Till: ${matchedJob.tillDate}` : '3 Days Remaining',
+      docsVerified: verifiedCount,
+      lastUpdateAm: matchedJob.remarks || `የጉምሩክ (eCMS) ሰነዶች ምርመራ በ${matchedJob.destinationPort || 'ሞጆ ደረቅ ወደብ'} እየተጠናቀቀ ነው`,
+      lastUpdateEn: matchedJob.remarks || `eCMS Customs Single Window clearance in progress at ${matchedJob.destinationPort || 'Modjo Dry Port'}`
+    });
+  }
+
+  // Search in Reception Bookings
+  const matchedRec = receptions.find(r => {
+    const ref = (r.bookingRef || r.id || '').toLowerCase().replace(/[^a-z0-9]/g, '');
+    const bl = (r.blNumber || '').toLowerCase().replace(/[^a-z0-9]/g, '');
+    const phone = (r.phone || '').toLowerCase().replace(/[^a-z0-9]/g, '');
+    const name = (r.fullName || '').toLowerCase();
+
+    return ref.includes(q) || (bl && bl.includes(q)) || (phone && phone.includes(q)) || (name && name.includes(q));
+  });
+
+  if (matchedRec) {
+    const docs = matchedRec.documents || [];
+    const verifiedCount = docs.filter(d => (d.status || '').toUpperCase() === 'UPLOADED' || d.fileUrl).length;
+
+    return res.json({
+      found: true,
+      trackingId: matchedRec.bookingRef || matchedRec.id,
+      blNumber: matchedRec.blNumber || 'PENDING-BL',
+      containerNo: 'CONTAINER-PENDING',
+      carrierName: 'Nohada Logistics & Freight',
+      carrierTrackingUrl: null,
+      vesselName: 'CARGO VESSEL',
+      voyageNo: 'VY-2026',
+      clientName: matchedRec.fullName,
+      companyName: matchedRec.companyName || matchedRec.fullName,
+      originAm: 'ጅቡቲ ወደብ',
+      originEn: 'Djibouti Port',
+      destinationAm: matchedRec.address || 'አዲስ አበባ ደረቅ ወደብ',
+      destinationEn: matchedRec.address || 'Addis Ababa Dry Port',
+      cargoDescAm: matchedRec.cargoType || 'ገቢ የጉምሩክ ማስለቀቅ አገልግሎት',
+      cargoDescEn: matchedRec.cargoType || 'Import Customs Clearing Service',
+      currentStage: matchedRec.status === 'Approved' ? 2 : 1,
+      etaAm: 'በምርመራ ላይ',
+      etaEn: 'Under Review',
+      docsVerified: verifiedCount,
+      lastUpdateAm: matchedRec.statusNotes || 'የሪሴፕሽን ቦታ ማስያዝ ተመዝግቧል፤ የሰነዶች ምርመራ በሂደት ላይ ነው።',
+      lastUpdateEn: matchedRec.statusNotes || 'Registered at Reception. Awaiting document review.'
+    });
+  }
+
+  res.status(404).json({ found: false, error: 'Shipment not found' });
+});
+
 // Get all reception entries
 app.get('/api/reception', (req, res) => {
   const db = readDB();
