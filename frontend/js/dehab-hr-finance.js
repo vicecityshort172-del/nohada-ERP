@@ -55,30 +55,40 @@ function renderDehabEmployeesTable() {
         <td class="py-3 px-4 text-slate-700">${e.department || '—'}</td>
         <td class="py-3 px-4">${stBadge}</td>
         <td class="py-3 px-4 text-right whitespace-nowrap">
-          <div class="inline-flex items-center gap-1">
-            <button onclick="printDehabEmployeeProfile('${e.id}')" title="View Profile" class="px-2 py-1 border border-sky-300 text-sky-600 rounded hover:bg-sky-50 text-[11px] cursor-pointer">View</button>
-            <button onclick="printDehabIdBadge('${e.id}')" title="ID Badge" class="px-2 py-1 border border-slate-300 text-slate-700 rounded hover:bg-slate-50 text-[11px] font-semibold cursor-pointer">||| ID Badge</button>
-            <button onclick="openDehabEmployeeModal('${e.id}')" title="Edit" class="px-2 py-1 border border-amber-300 text-amber-600 rounded hover:bg-amber-50 text-[11px] cursor-pointer">Edit</button>
-            <button onclick="printDehabEmployeeProfile('${e.id}')" title="Print" class="px-2 py-1 border border-slate-300 text-slate-600 rounded hover:bg-slate-50 text-[11px] cursor-pointer">Print</button>
-            <button onclick="deleteHrItem('employees','${e.id}')" title="Delete" class="px-2 py-1 border border-rose-300 text-rose-600 rounded hover:bg-rose-50 text-[11px] cursor-pointer">Del</button>
+          <div class="inline-flex items-center gap-1.5">
+            <button onclick="printDehabEmployeeProfile('${e.id}')" title="View / Print Profile" class="p-1.5 text-slate-500 hover:text-[#0284c7] hover:bg-sky-50 rounded cursor-pointer"><i data-lucide="eye" class="w-3.5 h-3.5"></i></button>
+            <button onclick="printDehabIdBadge('${e.id}')" title="ID Badge" class="px-2 py-1 border border-slate-200 text-slate-700 rounded hover:bg-slate-50 text-[11px] font-semibold cursor-pointer">ID Badge</button>
+            <button onclick="openDehabEmployeeModal('${e.id}')" title="Edit" class="p-1.5 text-slate-500 hover:text-amber-600 hover:bg-amber-50 rounded cursor-pointer"><i data-lucide="pencil" class="w-3.5 h-3.5"></i></button>
+            <button onclick="deleteHrItem('employees','${e.id}')" title="Delete" class="p-1.5 text-slate-500 hover:text-rose-600 hover:bg-rose-50 rounded cursor-pointer"><i data-lucide="trash-2" class="w-3.5 h-3.5"></i></button>
           </div>
         </td>
       </tr>`;
     }).join('');
+  if (typeof refreshIcons === 'function') refreshIcons();
 }
 
 function openDehabEmployeeModal(empId = null) {
   dehabEditingEmpId = empId;
   dehabEmpModalTab = 'basic';
-  const emp = empId ? (cachedHrData.employees || []).find(e => e.id === empId) : null;
+  const emp = empId ? (cachedHrData?.employees || []).find(e => e.id === empId) : null;
+
+  const modal = document.getElementById('modalHrForm');
+  if (!modal) return alert('Employee modal not found');
 
   document.getElementById('hrModalKind').value = 'dehab_employee';
   document.getElementById('hrModalTitle').textContent = emp ? `Edit Employee — ${emp.fullName}` : 'Register New Employee';
 
-  const deptOpts = (cachedHrData.departments || []).map(d =>
+  const depts = (cachedHrData?.departments?.length ? cachedHrData.departments : [
+    { name: 'Operations & Customs' }, { name: 'Djibouti Port' }, { name: 'Inland Transport' }, { name: 'Finance & Treasury' }, { name: 'Office Admin' }
+  ]);
+  const grades = (cachedHrData?.grades?.length ? cachedHrData.grades : [
+    { code: 'G-1', title: 'Director / Manager' }, { code: 'G-2', title: 'Senior Officer' }, { code: 'G-3', title: 'Officer' }, { code: 'G-4', title: 'Field / Commission' }
+  ]);
+
+  const deptOpts = depts.map(d =>
     `<option value="${d.name}" ${emp && emp.department === d.name ? 'selected' : ''}>${d.name}</option>`
   ).join('');
-  const gradeOpts = (cachedHrData.grades || []).map(g =>
+  const gradeOpts = grades.map(g =>
     `<option value="${g.code}" ${emp && emp.grade === g.code ? 'selected' : ''}>${g.code} — ${g.title}</option>`
   ).join('');
 

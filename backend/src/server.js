@@ -2071,8 +2071,8 @@ app.post('/api/reception', (req, res) => {
   const defaultDocs = defaultChecklistDocuments();
   if (Array.isArray(uploadedDocs)) {
     uploadedDocs.forEach(uDoc => {
-      const target = defaultDocs.find(d => d.code === uDoc.code);
-      if (target) {
+      const target = defaultDocs.find(d => d.code === uDoc.code || (d.code || '').toUpperCase() === (uDoc.code || '').toUpperCase());
+      if (target && (uDoc.fileUrl || uDoc.fileName)) {
         target.status = 'UPLOADED';
         target.fileUrl = uDoc.fileUrl || `/uploads/${uDoc.fileName || 'document.pdf'}`;
         target.fileName = uDoc.fileName || target.name;
@@ -2131,22 +2131,30 @@ app.put('/api/reception/:id/document', (req, res) => {
   initReceptionData(db);
 
   const { docCode, fileUrl, fileName, status } = req.body;
-  const entry = db.reception.find(r => r.id === req.params.id);
+  const entry = db.reception.find(r => r.id === req.params.id || r.bookingRef === req.params.id);
 
   if (!entry) {
     return res.status(404).json({ error: 'Reception entry not found' });
   }
 
-  const doc = (entry.documents || []).find(d => d.code === docCode);
+  let doc = (entry.documents || []).find(d => d.code === docCode || (d.code || '').toUpperCase() === (docCode || '').toUpperCase());
   if (!doc) {
-    return res.status(404).json({ error: 'Document code not found in 10-point checklist' });
+    // If documents array is missing or document not found, append/create it
+    if (!entry.documents) entry.documents = defaultChecklistDocuments();
+    doc = entry.documents.find(d => d.code === docCode || (d.code || '').toUpperCase() === (docCode || '').toUpperCase());
   }
 
-  if (fileUrl !== undefined) doc.fileUrl = fileUrl;
-  if (fileName !== undefined) doc.fileName = fileName;
-  if (status) doc.status = status;
-  doc.uploadDate = new Date().toISOString().split('T')[0];
-  entry.updatedAt = new Date().toISOString();
+  if (doc) {
+    if (fileUrl !== undefined) doc.fileUrl = fileUrl;
+    if (fileName !== undefined) doc.fileName = fileName;
+    doc.status = status || 'UPLOADED';
+    doc.uploadDate = new Date().toISOString().split('T')[0];
+    entry.updatedAt = new Date().toISOString();
+  }
+
+  writeDB(db);
+  res.json({ success: true, message: `Document updated successfully`, entry });
+});
 
   writeDB(db);
   res.json({ success: true, message: `Document ${doc.name} updated`, entry });

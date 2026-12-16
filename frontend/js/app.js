@@ -5028,7 +5028,7 @@ function renderReceptionOverview(entries) {
 
   tbody.innerHTML = recent.map(entry => {
     const docs = entry.documents || [];
-    const uploadedCount = entry.uploadedDocCount !== undefined ? entry.uploadedDocCount : docs.filter(d => d.status === 'UPLOADED' || d.fileUrl).length;
+    const uploadedCount = docs.filter(d => (d.status || '').toUpperCase() === 'UPLOADED' || (d.fileUrl && d.fileUrl.trim().length > 0)).length;
 
     let statusPill = `<span class="px-2 py-0.5 rounded font-bold text-[10px] bg-amber-100 text-amber-800 uppercase">Pending</span>`;
     if ((entry.status || '').toLowerCase() === 'approved') {
@@ -5164,8 +5164,8 @@ function renderReceptionTable(entries) {
 
   tbody.innerHTML = entries.map(entry => {
     const docs = entry.documents || [];
-    const uploadedCount = entry.uploadedDocCount !== undefined ? entry.uploadedDocCount : docs.filter(d => d.status === 'UPLOADED' || d.fileUrl).length;
-    const totalCount = entry.totalDocCount || 10;
+    const uploadedCount = docs.filter(d => (d.status || '').toUpperCase() === 'UPLOADED' || (d.fileUrl && d.fileUrl.trim().length > 0)).length;
+    const totalCount = 10;
     const percent = Math.round((uploadedCount / totalCount) * 100);
 
     let statusPill = `<span class="px-2 py-0.5 rounded-md font-bold text-[10px] bg-amber-100 text-amber-800 uppercase">Pending</span>`;
@@ -5478,7 +5478,7 @@ function downloadDocByCode(entryId, docCode) {
 
 function renderReceptionDocsList(entry) {
   const docs = entry.documents || [];
-  const uploadedCount = docs.filter(d => d.status === 'UPLOADED' || d.fileUrl).length;
+  const uploadedCount = docs.filter(d => (d.status || '').toUpperCase() === 'UPLOADED' || (d.fileUrl && d.fileUrl.trim().length > 0)).length;
 
   const badge = document.getElementById('recDetailDocProgressBadge');
   if (badge) badge.textContent = `${uploadedCount}/10 Uploaded`;
@@ -5487,8 +5487,8 @@ function renderReceptionDocsList(entry) {
   if (!container) return;
 
   container.innerHTML = CHECKLIST_DOC_NAMES.map(dMeta => {
-    const doc = docs.find(d => d.code === dMeta.code) || { ...dMeta, status: 'PENDING', fileUrl: '' };
-    const isUploaded = doc.status === 'UPLOADED' || (doc.fileUrl && doc.fileUrl.length > 0);
+    const doc = docs.find(d => d.code === dMeta.code || (d.code || '').toUpperCase() === (dMeta.code || '').toUpperCase()) || { ...dMeta, status: 'PENDING', fileUrl: '' };
+    const isUploaded = (doc.status || '').toUpperCase() === 'UPLOADED' || (doc.fileUrl && doc.fileUrl.trim().length > 0);
 
     const isImage = isUploaded && (
       (doc.fileUrl && doc.fileUrl.startsWith('data:image/')) ||
