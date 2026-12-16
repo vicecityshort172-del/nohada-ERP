@@ -2144,6 +2144,10 @@ async function refreshLiveFxRates() {
   await loadFxRates(true);
 }
 
+let cachedFinDeskJobs = [];
+let selectedFinDeskJobId = '';
+let selectedFinDeskLabel = '';
+
 async function loadFinanceOverview() {
   try {
     const monthEl = document.getElementById('finOvMonthInput');
@@ -2157,11 +2161,10 @@ async function loadFinanceOverview() {
     if (document.getElementById('finOvExpenses')) document.getElementById('finOvExpenses').textContent = fmt(d.totalJobExpenses);
     if (document.getElementById('finOvPettyBalance')) document.getElementById('finOvPettyBalance').textContent = fmt(d.pettyCashBalance);
     if (document.getElementById('finOvHrPayroll')) document.getElementById('finOvHrPayroll').textContent = fmt(d.payrollGrossCost ?? d.totalHrPayrollPaid);
-    if (document.getElementById('finOvAdvSub')) document.getElementById('finOvAdvSub').textContent = `Net Paid: ${fmt(d.totalHrPayrollPaid)} · Adv. Bal: ${fmt(d.activeAdvancesBalance)}`;
     if (document.getElementById('finOvCpoHeld')) document.getElementById('finOvCpoHeld').textContent = fmt(d.totalCpoHeld);
     if (document.getElementById('finOvOutstanding')) document.getElementById('finOvOutstanding').textContent = fmt(d.totalClientOutstanding ?? d.totalClientReceivables);
     if (document.getElementById('finOvServiceRev')) document.getElementById('finOvServiceRev').textContent = fmt(d.totalServiceRevenue);
-    if (document.getElementById('finOvFreightDue')) document.getElementById('finOvFreightDue').textContent = fmt(d.freightBalanceDue);
+    if (document.getElementById('finOvNetProfitCard')) document.getElementById('finOvNetProfitCard').textContent = fmt(d.netProfit);
 
     // Monthly P&L Statement
     if (document.getElementById('finPnlRevenue')) document.getElementById('finPnlRevenue').textContent = fmt(d.totalServiceRevenue);
@@ -2184,8 +2187,154 @@ async function loadFinanceOverview() {
     } else {
       loadFxRates(false);
     }
+
+    await loadFinDeskJobs();
   } catch (err) {
     console.error('Error loading Finance Overview:', err);
+  }
+}
+
+async function loadFinDeskJobs() {
+  try {
+    const res = await fetch('/api/jobs');
+    if (!res.ok) return;
+    cachedFinDeskJobs = await res.json();
+    const preferred = selectedFinDeskJobId || activeCockpitJob?.id || cachedFinDeskJobs[0]?.id || '';
+    if (preferred && cachedFinDeskJobs.some(j => j.id === preferred)) {
+      await selectFinJobRef(preferred, false);
+    }
+    filterFinRefDropdown(true);
+  } catch (e) { /* ignore */ }
+}
+
+function openFinRefDropdown(forceAll = true) {
+  const dd = document.getElementById('finRefDropdown');
+  const inp = document.getElementById('finRefSearchInput');
+  if (!dd) return;
+  if (forceAll && inp && inp.value === selectedFinDeskLabel) inp.select();
+  filterFinRefDropdown(forceAll);
+  dd.classList.remove('hidden');
+}
+
+function toggleFinRefDropdown() {
+  const dd = document.getElementById('finRefDropdown');
+  if (!dd) return;
+  if (dd.classList.contains('hidden')) {
+    openFinRefDropdown(true);
+    document.getElementById('finRefSearchInput')?.focus();
+  } else {
+    dd.classList.add('hidden');
+  }
+}
+
+function filterFinRefDropdown(forceAll = false) {
+  const dd = document.getElementById('finRefDropdown');
+  const inp = document.getElementById('finRefSearchInput');
+  if (!dd) return;
+  const raw = (inp?.value || '').trim();
+  const q = (forceAll || raw === selectedFinDeskLabel) ? '' : raw.toLowerCase();
+  const list = cachedFinDeskJobs.filter(j => {
+    if (!q) return true;
+    return (j.fileRefNumber || '').toLowerCase().includes(q)
+      || (j.consignee?.name || j.customerName || '').toLowerCase().includes(q)
+      || (j.consignee?.tin || '').toLowerCase().includes(q)
+      || (j.blNumber || '').toLowerCase().includes(q);
+  });
+  dd.innerHTML = list.length === 0
+    ? `<div class="px-3 py-3 text-xs text-slate-400 italic">No matching File Ref No.</div>`
+    : list.slice(0, 40).map(j => `
+      <button type="button" onclick="selectFinJobRef('${j.id}', true)" class="w-full text-left px-3 py-2 hover:bg-sky-50 flex items-center justify-between gap-2 cursor-pointer ${j.id === selectedFinDeskJobId ? 'bg-sky-50 border-l-4 border-[#0284c7]' : ''}">
+        <div>
+          <div class="font-bold text-xs text-[#0284c7]">${escapeHtml(j.fileRefNumber)} <span class="text-slate-800">— ${escapeHtml(j.consignee?.name || j.customerName || 'N/A')}</span></div>
+          <div class="text-[10px] text-slate-400">TIN: ${escapeHtml(j.consignee?.tin || '—')} · Port: ${escapeHtml(j.operationPort || 'MOJ')}</div>
+        </div>
+      </button>
+    `).join('');
+  if (!forceAll) dd.classList.remove('hidden');
+}
+
+async function selectFinJobRef(jobId, closeDd = true) {
+  selectedFinDeskJobId = jobId;
+  const hidden = document.getElementById('finJobRefSelect');
+  const inp = document.getElementById('finRefSearchInput');
+  const dd = document.getElementById('finRefDropdown');
+  if (hidden) hidden.value = jobId || '';
+  if (closeDd && dd) dd.classList.add('hidden');
+  if (!jobId) return;
+
+  try {
+    const res = await fetch(`/api/jobs/${jobId}`);
+    if (!res.ok) return;
+    const job = await res.json();
+    activeCockpitJob = job;
+    selectedFinDeskLabel = `${job.fileRefNumber} — ${job.consignee?.name || job.customerName || 'N/A'}`;
+    if (inp) inp.value = selectedFinDeskLabel;
+
+    const fmt = (v) => `${Number(v || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} ETB`;
+    const fs = job.financialSummary || {};
+    const cash = Number(fs.totalOperatingCash || 0);
+    const exp = Number(fs.totalBilled ?? fs.totalExpenses ?? 0);
+    const bal = cash - exp;
+    const cpo = (job.deposits || []).filter(d => d.category === 'GUARANTEE_CPO' && d.status !== 'RETURNED').reduce((s, d) => s + Number(d.amount || 0), 0);
+
+    const bar = document.getElementById('finSelectedJobBar');
+    if (bar) bar.innerHTML = `Active File: <strong class="text-[#0284c7]">${escapeHtml(job.fileRefNumber)}</strong> · Consignee: <strong>${escapeHtml(job.consignee?.name || 'N/A')}</strong> · B/L: ${escapeHtml(job.blNumber || 'PENDING')}`;
+    if (document.getElementById('finDeskCash')) document.getElementById('finDeskCash').textContent = fmt(cash);
+    if (document.getElementById('finDeskExp')) document.getElementById('finDeskExp').textContent = fmt(exp);
+    if (document.getElementById('finDeskBal')) document.getElementById('finDeskBal').textContent = `${bal > 0 ? '+' : ''}${fmt(bal)}`;
+    if (document.getElementById('finDeskCpo')) document.getElementById('finDeskCpo').textContent = fmt(cpo);
+
+    const depBody = document.getElementById('finDeskDepositsBody');
+    if (depBody) {
+      const deps = job.deposits || [];
+      depBody.innerHTML = deps.length === 0
+        ? `<tr><td colspan="4" class="py-5 text-center text-slate-400">No deposits or CPOs recorded for this file.</td></tr>`
+        : deps.map(dep => `
+          <tr class="hover:bg-slate-50">
+            <td class="py-2 px-3"><div class="font-semibold text-slate-800">${escapeHtml(dep.bank || 'Bank')}</div><div class="text-[10px] text-slate-400">${dep.date || '—'}</div></td>
+            <td class="py-2 px-3">${dep.category === 'GUARANTEE_CPO' ? '<span class="px-1.5 py-0.5 rounded bg-amber-50 text-amber-700 font-bold text-[10px]">CPO</span>' : '<span class="px-1.5 py-0.5 rounded bg-emerald-50 text-emerald-700 font-bold text-[10px]">CASH</span>'}</td>
+            <td class="py-2 px-3 text-right font-bold tabular-nums">${fmt(dep.amount)}</td>
+            <td class="py-2 px-3 text-center">${dep.status || 'HELD'}</td>
+          </tr>
+        `).join('');
+    }
+
+    const expBody = document.getElementById('finDeskExpensesBody');
+    if (expBody) {
+      const exps = job.expenses || [];
+      expBody.innerHTML = exps.length === 0
+        ? `<tr><td colspan="3" class="py-5 text-center text-slate-400">No job expenses recorded for this file.</td></tr>`
+        : exps.map(e => `
+          <tr class="hover:bg-slate-50">
+            <td class="py-2 px-3"><div class="font-semibold text-slate-800">${escapeHtml(e.category || 'Expense')}</div><div class="text-[10px] text-slate-400">${e.date || '—'}</div></td>
+            <td class="py-2 px-3 text-slate-600">${escapeHtml(e.description || '—')}</td>
+            <td class="py-2 px-3 text-right font-bold text-rose-700 tabular-nums">${fmt(e.amount)}</td>
+          </tr>
+        `).join('');
+    }
+  } catch (err) {
+    console.error('Error loading selected fin job:', err);
+  }
+}
+
+document.addEventListener('click', (e) => {
+  const wrap = document.getElementById('finRefComboboxWrap');
+  const dd = document.getElementById('finRefDropdown');
+  if (wrap && dd && !wrap.contains(e.target)) dd.classList.add('hidden');
+});
+
+async function finDeskAction(action) {
+  const jobId = document.getElementById('finJobRefSelect')?.value || activeCockpitJob?.id;
+  if (!jobId) return alert('Please select a File Ref No. first.');
+  if (!activeCockpitJob || activeCockpitJob.id !== jobId) {
+    await selectFinJobRef(jobId, true);
+  }
+  if (action === 'deposit') openDepositModal();
+  else if (action === 'expense') openExpenseModal();
+  else if (action === 'billing') {
+    if (typeof openJobBillingModal === 'function') openJobBillingModal(jobId);
+  } else if (action === 'print') {
+    openPrintStatementModal();
   }
 }
 
@@ -2355,25 +2504,32 @@ function renderAllHrPages() {
       }).join('');
   }
 
-  // 9. Payroll (Batch) + Print Sheet
+  // 9. Payroll (Batch) — Exact Image 2 Columns
   const pbHead = document.getElementById('hrPayBatchHead');
   const pbBody = document.getElementById('hrPayBatchBody');
   if (pbHead && pbBody) {
     pbHead.innerHTML = `<tr class="bg-slate-50 border-b border-slate-200 text-[11px] font-bold text-slate-700">
-      <th class="py-3 px-4">Month / Date</th><th class="py-3 px-4 text-center">Staff</th><th class="py-3 px-4 text-right">Gross + OT</th><th class="py-3 px-4 text-right">Tax &amp; 7% Pen.</th><th class="py-3 px-4 text-right">11% Co. Pen.</th><th class="py-3 px-4 text-right">Net Paid (ETB)</th><th class="py-3 px-4 text-center">Sync</th><th class="py-3 px-4 text-right">Print</th>
+      <th class="py-3 px-4">Payroll #</th><th class="py-3 px-4">Period</th><th class="py-3 px-4 text-center">Staff</th><th class="py-3 px-4 text-right">Total Earning</th><th class="py-3 px-4 text-right">Deductions</th><th class="py-3 px-4 text-right">Net Pay</th><th class="py-3 px-4 text-right">Company Pen. (11%)</th><th class="py-3 px-4 text-center">Status</th><th class="py-3 px-4 text-right">Actions</th>
     </tr>`;
     const list = cachedHrData.payrollRuns || [];
     pbBody.innerHTML = list.length === 0
-      ? `<tr><td colspan="8" class="py-8 text-center text-slate-400">No batch payroll runs yet.</td></tr>`
+      ? `<tr><td colspan="9" class="py-8 text-center text-slate-400">No batch payroll runs yet. Click "Generate Payroll" to create one.</td></tr>`
       : list.map(r => `<tr class="hover:bg-slate-50">
-        <td class="py-3 px-4"><div class="font-bold text-slate-900">${r.month}</div><div class="text-[10px] text-slate-400">${r.runDate}</div></td>
+        <td class="py-3 px-4 font-bold text-[#0284c7] font-mono">${r.payrollNumber || r.id}</td>
+        <td class="py-3 px-4 font-semibold text-slate-800">${r.month}<div class="text-[10px] text-slate-400">${r.runDate || ''}</div></td>
         <td class="py-3 px-4 text-center font-bold">${r.employeeCount}</td>
-        <td class="py-3 px-4 text-right tabular-nums">${fmt(r.totalGross ?? (Number(r.totalBasic) + Number(r.totalAllowances)))}</td>
-        <td class="py-3 px-4 text-right text-rose-600 tabular-nums">-${fmt(r.deductionsEtb)}</td>
-        <td class="py-3 px-4 text-right text-slate-600 tabular-nums">${fmt(r.totalEmployerPension || 0)}</td>
-        <td class="py-3 px-4 text-right font-extrabold text-emerald-700 tabular-nums">${fmt(r.totalNetPay)} ETB</td>
-        <td class="py-3 px-4 text-center">${r.syncedToFinance ? '<span class="badge-pill badge-paid">WOCHI</span>' : '<span class="badge-pill badge-held">HR ONLY</span>'}</td>
-        <td class="py-3 px-4 text-right"><button onclick="printDehabPayrollSheet('${r.id}')" class="px-2.5 py-1 border border-slate-300 rounded text-[11px] font-bold hover:bg-slate-50 cursor-pointer">Print Sheet</button></td>
+        <td class="py-3 px-4 text-right tabular-nums">ETB ${fmt(r.totalGross ?? (Number(r.totalBasic) + Number(r.totalAllowances)))}</td>
+        <td class="py-3 px-4 text-right text-rose-600 tabular-nums">ETB ${fmt(r.deductionsEtb)}</td>
+        <td class="py-3 px-4 text-right font-extrabold text-emerald-700 tabular-nums">ETB ${fmt(r.totalNetPay)}</td>
+        <td class="py-3 px-4 text-right text-slate-600 tabular-nums">ETB ${fmt(r.totalEmployerPension || 0)}</td>
+        <td class="py-3 px-4 text-center">${r.syncedToFinance ? '<span class="px-2 py-0.5 rounded bg-emerald-100 text-emerald-700 font-bold text-[10px]">POSTED</span>' : '<span class="px-2 py-0.5 rounded bg-amber-100 text-amber-800 font-bold text-[10px]">DRAFT</span>'}</td>
+        <td class="py-3 px-4 text-right whitespace-nowrap">
+          <div class="inline-flex items-center gap-1">
+            <button onclick="printDehabPayrollSheet('${r.id}')" title="View Sheet" class="p-1.5 border border-slate-200 rounded text-[#0284c7] hover:bg-sky-50 cursor-pointer"><i data-lucide="table" class="w-3.5 h-3.5"></i></button>
+            <button onclick="printDehabPayrollSheet('${r.id}')" title="Print" class="p-1.5 border border-slate-200 rounded text-slate-600 hover:bg-slate-50 cursor-pointer"><i data-lucide="printer" class="w-3.5 h-3.5"></i></button>
+            <button onclick="deleteHrItem('payroll','${r.id}')" title="Delete" class="p-1.5 border border-rose-200 rounded text-rose-600 hover:bg-rose-50 cursor-pointer"><i data-lucide="trash-2" class="w-3.5 h-3.5"></i></button>
+          </div>
+        </td>
       </tr>`).join('');
   }
 
@@ -2462,6 +2618,32 @@ function renderAllHrPages() {
 
   if (typeof renderDehabExtendedHrPages === 'function') renderDehabExtendedHrPages();
   refreshIcons();
+}
+
+function switchPayrollSubTab(tab) {
+  ['batch', 'individual', 'advances'].forEach(t => {
+    document.getElementById(`paySubPane-${t}`)?.classList.toggle('hidden', t !== tab);
+    const btn = document.getElementById(`paySubTabBtn-${t}`);
+    if (btn) {
+      btn.className = t === tab
+        ? 'px-4 py-2 font-bold border-b-2 border-[#0284c7] text-[#0284c7] cursor-pointer'
+        : 'px-4 py-2 font-semibold text-slate-500 hover:text-slate-800 cursor-pointer';
+    }
+  });
+}
+
+function switchGenPayrollTab(tab) {
+  ['batch', 'individual'].forEach(t => {
+    document.getElementById(`genPayPane-${t}`)?.classList.toggle('hidden', t !== tab);
+    const btn = document.getElementById(`genPayTabBtn-${t}`);
+    if (btn) {
+      btn.className = t === tab
+        ? 'px-3 py-2 font-bold border-b-2 border-[#0284c7] text-[#0284c7] cursor-pointer'
+        : 'px-3 py-2 font-semibold text-slate-500 cursor-pointer';
+    }
+  });
+  const kindEl = document.getElementById('hrModalKind');
+  if (kindEl) kindEl.value = tab === 'individual' ? 'payroll_individual' : 'payroll';
 }
 
 function recalcCommissionTotal() {
@@ -2598,22 +2780,55 @@ function openHrModal(kind) {
       <div><label class="block font-bold mb-1">Reason</label><input id="hrLvReason" class="w-full border border-slate-300 rounded-lg px-3 py-2" placeholder="Optional reason"></div>
     `;
   } else if (kind === 'payroll') {
-    titleEl.textContent = 'Run Monthly Batch Payroll (Office Staff)';
+    titleEl.textContent = 'Generate Payroll (Batch / Individual Commission)';
     const curMonth = new Date().toISOString().slice(0, 7);
+    const jobOpts = '<option value="">-- Optional Job File Ref --</option>' + (currentJobs || []).map(j => `<option value="${j.fileRefNumber}">${j.fileRefNumber} — ${j.consignee?.name || j.customerName || ''}</option>`).join('');
     fieldsEl.innerHTML = `
-      <div class="bg-sky-50 border border-sky-200 rounded-lg p-3 text-sky-900">
-        Salaried Staff: <strong>${cachedHrData.overview?.salariedEmployees || 0}</strong> · Est. Monthly Gross: <strong>${Number(cachedHrData.overview?.totalMonthlyPayroll || 0).toLocaleString()} ETB</strong>
+      <div class="flex border-b border-slate-200 gap-2 mb-3 text-xs">
+        <button type="button" onclick="switchGenPayrollTab('batch')" id="genPayTabBtn-batch" class="px-3 py-2 font-bold border-b-2 border-[#0284c7] text-[#0284c7] cursor-pointer">1. Monthly Batch (Office)</button>
+        <button type="button" onclick="switchGenPayrollTab('individual')" id="genPayTabBtn-individual" class="px-3 py-2 font-semibold text-slate-500 cursor-pointer">2. Individual / Container Commission</button>
       </div>
-      <div class="grid grid-cols-2 gap-2">
-        <div><label class="block font-bold mb-1">Payroll Month</label><input type="month" id="hrPayMonth" value="${curMonth}" class="w-full border border-slate-300 rounded-lg px-3 py-2"></div>
-        <div><label class="block font-bold mb-1">Total Deductions / Tax (ETB)</label><input type="number" id="hrPayDed" value="0" class="w-full border border-slate-300 rounded-lg px-3 py-2"></div>
+
+      <div id="genPayPane-batch" class="space-y-3">
+        <div class="bg-sky-50 border border-sky-200 rounded-lg p-3 text-sky-900">
+          Salaried Staff: <strong>${cachedHrData.overview?.salariedEmployees || 0}</strong> · Est. Monthly Gross: <strong>${Number(cachedHrData.overview?.totalMonthlyPayroll || 0).toLocaleString()} ETB</strong>
+        </div>
+        <div class="grid grid-cols-2 gap-2">
+          <div><label class="block font-bold mb-1">Payroll Month</label><input type="month" id="hrPayMonth" value="${curMonth}" class="w-full border border-slate-300 rounded-lg px-3 py-2"></div>
+          <div><label class="block font-bold mb-1">Extra Deductions (ETB)</label><input type="number" id="hrPayDed" value="0" class="w-full border border-slate-300 rounded-lg px-3 py-2"></div>
+        </div>
+        <div><label class="block font-bold mb-1">Paid From Account</label><select id="hrPayAcc" class="w-full border border-slate-300 rounded-lg px-3 py-2 bg-white"><option>Company Bank / Telebirr</option><option>Abmehut Telebirr</option><option>Office Cash Box</option></select></div>
+        <div class="flex items-center gap-2 bg-emerald-50 border border-emerald-200 rounded-lg p-2.5">
+          <input type="checkbox" id="hrPaySync" checked class="w-4 h-4 accent-emerald-600">
+          <label for="hrPaySync" class="font-semibold text-emerald-900 cursor-pointer">Auto-post Batch Payroll as WOCHI in Finance Ledger</label>
+        </div>
       </div>
-      <div><label class="block font-bold mb-1">Paid From Account</label><select id="hrPayAcc" class="w-full border border-slate-300 rounded-lg px-3 py-2 bg-white"><option>Company Bank / Telebirr</option><option>Abmehut Telebirr</option><option>Office Cash Box</option></select></div>
-      <div class="flex items-center gap-2 bg-emerald-50 border border-emerald-200 rounded-lg p-2.5">
-        <input type="checkbox" id="hrPaySync" checked class="w-4 h-4 accent-emerald-600">
-        <label for="hrPaySync" class="font-semibold text-emerald-900 cursor-pointer">Auto-post Batch Payroll as WOCHI in Finance Ledger</label>
+
+      <div id="genPayPane-individual" class="space-y-3 hidden">
+        <div><label class="block font-bold mb-1">Employee / Port Agent *</label><select id="hrIndEmp" onchange="const opt=this.options[this.selectedIndex];if(opt&&document.getElementById('hrIndRate')){document.getElementById('hrIndRate').value=opt.dataset.rate||0;recalcCommissionTotal();}" class="w-full border border-slate-300 rounded-lg px-3 py-2 bg-white">${empOptions || '<option value="">Add employees first</option>'}</select></div>
+        <div class="grid grid-cols-2 gap-2">
+          <div><label class="block font-bold mb-1">Payout Type</label><select id="hrIndType" class="w-full border border-slate-300 rounded-lg px-3 py-2 bg-white"><option value="COMMISSION">Container Commission</option><option value="SALARY_ADVANCE">Salary / Advance</option><option value="BONUS">Bonus / Allowance</option></select></div>
+          <div><label class="block font-bold mb-1">File Ref No. (Optional)</label><select id="hrIndJobRef" class="w-full border border-slate-300 rounded-lg px-3 py-2 bg-white">${jobOpts}</select></div>
+        </div>
+        <div class="grid grid-cols-3 gap-2">
+          <div><label class="block font-bold mb-1">Containers</label><input type="number" id="hrIndContainers" value="1" min="0" oninput="recalcCommissionTotal()" class="w-full border border-slate-300 rounded-lg px-3 py-2"></div>
+          <div><label class="block font-bold mb-1">Rate / Cont. (ETB)</label><input type="number" id="hrIndRate" value="0" oninput="recalcCommissionTotal()" class="w-full border border-slate-300 rounded-lg px-3 py-2"></div>
+          <div><label class="block font-bold mb-1">Total Pay (ETB) *</label><input type="number" id="hrIndTotal" value="0" class="w-full border border-slate-300 rounded-lg px-3 py-2 font-bold text-emerald-700"></div>
+        </div>
+        <div><label class="block font-bold mb-1">Paid From Account</label><select id="hrIndAcc" class="w-full border border-slate-300 rounded-lg px-3 py-2 bg-white"><option>Company Bank / Telebirr</option><option>Abmehut Telebirr</option><option>Office Cash Box</option></select></div>
+        <div class="space-y-1.5 bg-emerald-50 border border-emerald-200 rounded-lg p-2.5 text-xs">
+          <label class="flex items-center gap-2 font-semibold text-emerald-900 cursor-pointer"><input type="checkbox" id="hrIndSyncFin" checked class="w-4 h-4 accent-emerald-600"> Auto-post as WOCHI in Finance Ledger</label>
+          <label class="flex items-center gap-2 font-semibold text-amber-900 cursor-pointer"><input type="checkbox" id="hrIndSyncJob" class="w-4 h-4 accent-amber-600"> Also add to Job File Disbursed Expenses (requires File Ref No.)</label>
+        </div>
       </div>
     `;
+    setTimeout(() => {
+      const sel = document.getElementById('hrIndEmp');
+      if (sel && sel.options[sel.selectedIndex]) {
+        document.getElementById('hrIndRate').value = sel.options[sel.selectedIndex].dataset.rate || 0;
+        recalcCommissionTotal();
+      }
+    }, 30);
   } else if (kind === 'payroll_individual') {
     titleEl.textContent = 'Pay Individual Salary / Container Commission';
     fieldsEl.innerHTML = `
