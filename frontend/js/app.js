@@ -3173,7 +3173,7 @@ function applyStaffSessionUI() {
   const roleEl = document.getElementById('userRoleLabel');
   if (av) av.textContent = (currentStaffUser.displayName || 'A').charAt(0).toUpperCase();
   if (nameEl) nameEl.textContent = currentStaffUser.displayName || 'Staff User';
-  if (roleEl) roleEl.textContent = `${currentStaffUser.role || 'ADMIN'} · Switch User`;
+  if (roleEl) roleEl.textContent = `${currentStaffUser.role || 'ADMIN'}`;
 
   const roleCode = (currentStaffUser.role || 'ADMIN').toUpperCase();
 
@@ -3181,11 +3181,11 @@ function applyStaffSessionUI() {
   const roleAllowedNavs = {
     ADMIN: null, // Full access
     RECEPTION: ['nav-dashboard', 'nav-rec-overview', 'nav-rec-new', 'nav-rec-files'],
-    OPERATIONS: ['nav-dashboard', 'nav-jobs', 'nav-newjob', 'nav-cockpit', 'nav-dj', 'nav-tax'],
+    OPERATIONS: ['nav-dashboard', 'nav-jobs', 'nav-newjob', 'nav-shipment', 'nav-cockpit', 'nav-dj', 'nav-tax'],
     HR: ['nav-dashboard', 'nav-hr-overview', 'nav-hr-employees', 'nav-hr-contracts', 'nav-hr-grades', 'nav-hr-allowances', 'nav-hr-departments', 'nav-hr-attendance', 'nav-hr-overtime', 'nav-hr-absences', 'nav-hr-leave', 'nav-hr-payroll-batch'],
     FINANCE: ['nav-dashboard', 'nav-finance-overview', 'nav-hr-payroll-batch', 'nav-pettycash', 'nav-cpo', 'nav-clients', 'nav-invoices'],
     TRANSPORT: ['nav-dashboard', 'nav-transport', 'nav-newtransport'],
-    DJIBOUTI: ['nav-dashboard', 'nav-dj', 'nav-transport', 'nav-newtransport']
+    DJIBOUTI: ['nav-dashboard', 'nav-dj', 'nav-shipment', 'nav-transport', 'nav-newtransport']
   };
 
   const allowed = roleAllowedNavs[roleCode] !== undefined ? roleAllowedNavs[roleCode] : null;
