@@ -2584,6 +2584,35 @@ app.get('/api/auth/me', jwtMiddleware, (req, res) => {
   res.json({ success: true, user: req.user });
 });
 
+app.post('/api/auth/change-password', (req, res) => {
+  const { username, currentPassword, newPassword } = req.body || {};
+  if (!username || !currentPassword || !newPassword) {
+    return res.status(400).json({ error: 'Username, current password, and new password are required' });
+  }
+  if (String(newPassword).length < 4) {
+    return res.status(400).json({ error: 'New password must be at least 4 characters' });
+  }
+
+  const db = readDB();
+  if (!Array.isArray(db.users) || db.users.length === 0) {
+    db.users = DEFAULT_STAFF_USERS.map(u => ({ ...u }));
+  }
+
+  const idx = db.users.findIndex(u =>
+    u.username.toLowerCase() === String(username).trim().toLowerCase()
+  );
+  if (idx === -1) {
+    return res.status(404).json({ error: 'User account not found' });
+  }
+  if (db.users[idx].password !== String(currentPassword)) {
+    return res.status(401).json({ error: 'Current password is incorrect' });
+  }
+
+  db.users[idx].password = String(newPassword);
+  writeDB(db);
+  res.json({ success: true, message: 'Password updated successfully' });
+});
+
 // =========================================================================
 // CUSTOM ROLES & PERMISSIONS MANAGEMENT API
 // =========================================================================

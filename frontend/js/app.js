@@ -3510,9 +3510,11 @@ function applyStaffSessionUI() {
   const av = document.getElementById('userAvatarInitial');
   const nameEl = document.getElementById('userDisplayName');
   const roleEl = document.getElementById('userRoleLabel');
+  const ddUserEl = document.getElementById('userDropdownUsername');
   if (av) av.textContent = (currentStaffUser.displayName || 'A').charAt(0).toUpperCase();
   if (nameEl) nameEl.textContent = currentStaffUser.displayName || 'Staff User';
   if (roleEl) roleEl.textContent = `${currentStaffUser.role || 'ADMIN'}`;
+  if (ddUserEl) ddUserEl.textContent = `${currentStaffUser.username || 'admin'}@nohada.com`;
 
   const roleCode = (currentStaffUser.role || 'ADMIN').toUpperCase();
 
@@ -3572,6 +3574,93 @@ function applyStaffSessionUI() {
     }
     sh.classList.toggle('hidden', !hasVisibleNav);
   });
+}
+
+function toggleProfileMenu() {
+  const menu = document.getElementById('profileDropdownMenu');
+  if (menu) menu.classList.toggle('hidden');
+}
+
+document.addEventListener('click', (e) => {
+  const wrap = document.getElementById('profileMenuWrap');
+  const menu = document.getElementById('profileDropdownMenu');
+  if (wrap && menu && !wrap.contains(e.target)) {
+    menu.classList.add('hidden');
+  }
+});
+
+function openChangePasswordModal() {
+  const menu = document.getElementById('profileDropdownMenu');
+  if (menu) menu.classList.add('hidden');
+  const lbl = document.getElementById('chgPwdUserLabel');
+  if (lbl && currentStaffUser) {
+    lbl.textContent = `Account: ${currentStaffUser.displayName || currentStaffUser.username} (${currentStaffUser.role || 'ADMIN'})`;
+  }
+  ['chgPwdCurrent', 'chgPwdNew', 'chgPwdConfirm'].forEach(id => {
+    const el = document.getElementById(id);
+    if (el) el.value = '';
+  });
+  const errEl = document.getElementById('chgPwdError');
+  if (errEl) errEl.classList.add('hidden');
+  openModal('modalChangePassword');
+}
+
+async function submitChangePassword() {
+  const currentPassword = document.getElementById('chgPwdCurrent')?.value || '';
+  const newPassword = document.getElementById('chgPwdNew')?.value || '';
+  const confirmPassword = document.getElementById('chgPwdConfirm')?.value || '';
+  const errEl = document.getElementById('chgPwdError');
+  if (errEl) errEl.classList.add('hidden');
+
+  if (newPassword !== confirmPassword) {
+    if (errEl) {
+      errEl.textContent = 'New password and confirmation do not match.';
+      errEl.classList.remove('hidden');
+    }
+    return;
+  }
+
+  try {
+    const res = await fetch('/api/auth/change-password', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        username: currentStaffUser?.username || 'admin',
+        currentPassword,
+        newPassword
+      })
+    });
+    const data = await res.json();
+    if (!res.ok) {
+      if (errEl) {
+        errEl.textContent = data.error || 'Failed to update password.';
+        errEl.classList.remove('hidden');
+      }
+      return;
+    }
+    closeModal('modalChangePassword');
+    alert('✅ Password updated successfully!');
+  } catch (err) {
+    if (errEl) {
+      errEl.textContent = 'Network error while updating password.';
+      errEl.classList.remove('hidden');
+    }
+  }
+}
+
+function logoutStaffUser() {
+  const menu = document.getElementById('profileDropdownMenu');
+  if (menu) menu.classList.add('hidden');
+  localStorage.removeItem('nohada_staff_user');
+  sessionStorage.removeItem('nohada_staff_user');
+  localStorage.removeItem('nohada_jwt_token');
+  sessionStorage.removeItem('nohada_jwt_token');
+  currentStaffUser = null;
+  const gate = document.getElementById('loginGateScreen');
+  if (gate) {
+    gate.classList.remove('hidden');
+    refreshIcons();
+  }
 }
 
 // =============================================================================
