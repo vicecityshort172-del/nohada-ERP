@@ -3691,6 +3691,8 @@ async function fetchStaffUsersForChat() {
   }
 }
 
+let chatUnreadBySenderMap = {};
+
 function renderStaffDirectory() {
   const container = document.getElementById('chatStaffDirectoryList');
   if (!container) return;
@@ -3728,7 +3730,6 @@ function renderStaffDirectory() {
     { id: 'channel-reception', name: '#reception-team', role: 'RECEPTION', allowedRole: 'RECEPTION' }
   ];
 
-  // Admin can access ALL channels; staff members can access #general-office AND their department channel
   const allowedDeptChannels = allDeptChannels.filter(ch => {
     if (currentRole === 'ADMIN' || ch.allowedRole === null || ch.allowedRole === currentRole) {
       return true;
@@ -3742,6 +3743,8 @@ function renderStaffDirectory() {
 
   allowedDeptChannels.forEach(ch => {
     const isActive = chatActiveRecipient.toLowerCase() === ch.id.toLowerCase();
+    const unreadCount = Number(chatUnreadBySenderMap[ch.id.toLowerCase()] || 0);
+
     html += `
       <div onclick="selectChatRecipient('${ch.id}', '${ch.name}', '${ch.role}')" class="p-2 rounded-xl border ${isActive ? 'bg-[#0F2C59] text-white border-[#0F2C59] shadow-sm' : 'bg-white border-slate-200 text-slate-900 hover:border-sky-300'} cursor-pointer transition flex items-center justify-between">
         <div class="flex items-center gap-2.5 min-w-0">
@@ -3750,7 +3753,10 @@ function renderStaffDirectory() {
             <div class="font-bold text-xs truncate">${ch.name}</div>
           </div>
         </div>
-        <span class="w-2 h-2 rounded-full bg-emerald-400 shrink-0"></span>
+        <div class="flex items-center gap-1.5 shrink-0">
+          ${unreadCount > 0 ? `<span class="px-2 py-0.5 rounded-full bg-rose-500 text-white font-black text-[10px] shadow-xs animate-bounce">${unreadCount}</span>` : ''}
+          <span class="w-2 h-2 rounded-full bg-emerald-400 shrink-0"></span>
+        </div>
       </div>
     `;
   });
@@ -3766,6 +3772,7 @@ function renderStaffDirectory() {
     const roleCode = (u.role || 'ADMIN').toUpperCase();
     const style = rolePillStyles[roleCode] || 'bg-slate-100 text-slate-800 border-slate-200';
     const initial = (u.displayName || u.username).charAt(0).toUpperCase();
+    const unreadCount = Number(chatUnreadBySenderMap[u.username.toLowerCase()] || 0);
 
     html += `
       <div onclick="selectChatRecipient('${u.username}', '${escapeHtml(u.displayName || u.username)}', '${roleCode}')" class="p-2.5 rounded-xl border ${isActive ? 'bg-[#0F2C59] text-white border-[#0F2C59] shadow-sm' : 'bg-white border-slate-200 text-slate-900 hover:border-sky-300'} cursor-pointer transition flex items-center justify-between">
@@ -3780,7 +3787,10 @@ function renderStaffDirectory() {
             </div>
           </div>
         </div>
-        <span class="w-2.5 h-2.5 rounded-full bg-emerald-500 shrink-0"></span>
+        <div class="flex items-center gap-1.5 shrink-0">
+          ${unreadCount > 0 ? `<span class="px-2 py-0.5 rounded-full bg-rose-500 text-white font-black text-[10px] shadow-xs animate-pulse">${unreadCount}</span>` : ''}
+          <span class="w-2.5 h-2.5 rounded-full bg-emerald-500 shrink-0"></span>
+        </div>
       </div>
     `;
   });
@@ -3789,10 +3799,12 @@ function renderStaffDirectory() {
 }
 
 async function checkChatUnreadBadge() {
+  const currentUser = currentStaffUser?.username || 'admin';
   try {
-    const res = await fetch('/api/chat/unread');
+    const res = await fetch(`/api/chat/unread?user=${encodeURIComponent(currentUser)}`);
     const data = await res.json();
     if (data.success) {
+      chatUnreadBySenderMap = data.unreadBySender || {};
       const count = Number(data.unreadCount || 0);
       const sideBadge = document.getElementById('sidebarUnreadBadge');
       const navBadge = document.getElementById('navChatUnreadBadge');
@@ -3845,8 +3857,9 @@ function selectChatRecipient(username, displayName, role) {
 }
 
 async function loadChatMessages() {
+  const currentUser = currentStaffUser?.username || 'admin';
   try {
-    const res = await fetch(`/api/chat/messages?recipient=${encodeURIComponent(chatActiveRecipient)}`);
+    const res = await fetch(`/api/chat/messages?recipient=${encodeURIComponent(chatActiveRecipient)}&user=${encodeURIComponent(currentUser)}`);
     const data = await res.json();
     if (data.success) {
       renderChatMessages(data.messages || []);
@@ -3918,6 +3931,30 @@ async function sendChatMessage() {
   const text = input?.value.trim() || '';
 
   if (!text && !chatPendingAttachment) return;
+
+  try {
+    const res = await fetch('/api/chat/send', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        recipient: chatActiveRecipient,
+        text,
+        attachment: chatPendingAttachment,
+        senderUser: currentStaffUser || { username: 'admin', displayName: 'Imran (Director / Admin)', role: 'ADMIN' }
+      })
+    });
+    const data = await res.json();
+    if (data.success) {
+      if (input) input.value = '';
+      clearChatAttachment();
+      await loadChatMessages();
+    } else {
+      showToast(data.error || 'Failed to send message', 'error');
+    }
+  } catch (err) {
+    showToast('Error sending message: ' + err.message, 'error');
+  }
+}
 
   try {
     const res = await fetch('/api/chat/send', {

@@ -2838,8 +2838,8 @@ app.get('/api/chat/messages', jwtMiddleware, (req, res) => {
   const db = readDB();
   initChatData(db);
 
-  const currentUser = req.user?.username || 'admin';
-  const recipient = (req.query.recipient || 'all').toLowerCase();
+  const currentUser = String(req.query.user || req.user?.username || 'admin').toLowerCase();
+  const recipient = String(req.query.recipient || 'all').toLowerCase();
 
   let messages = db.chatMessages || [];
 
@@ -2847,8 +2847,8 @@ app.get('/api/chat/messages', jwtMiddleware, (req, res) => {
     messages = messages.filter(m => m.recipient === 'all');
   } else {
     messages = messages.filter(m =>
-      (m.sender.toLowerCase() === currentUser.toLowerCase() && m.recipient.toLowerCase() === recipient) ||
-      (m.sender.toLowerCase() === recipient && m.recipient.toLowerCase() === currentUser.toLowerCase())
+      (m.sender.toLowerCase() === currentUser && m.recipient.toLowerCase() === recipient) ||
+      (m.sender.toLowerCase() === recipient && m.recipient.toLowerCase() === currentUser)
     );
   }
 
@@ -2859,6 +2859,7 @@ app.get('/api/chat/messages', jwtMiddleware, (req, res) => {
     }
   });
 
+  writeDB(db);
   res.json({ success: true, messages });
 });
 
@@ -2867,23 +2868,27 @@ app.post('/api/chat/send', jwtMiddleware, (req, res) => {
   const db = readDB();
   initChatData(db);
 
-  const senderUser = req.user || { username: 'admin', displayName: 'Imran (Director / Admin)', role: 'ADMIN' };
-  const { recipient, text, attachment } = req.body || {};
+  const { recipient, text, attachment, senderUser: bodySender } = req.body || {};
+  const senderUser = bodySender && bodySender.username
+    ? bodySender
+    : (req.user || { username: 'admin', displayName: 'Imran (Director / Admin)', role: 'ADMIN' });
 
   if (!text && !attachment) {
     return res.status(400).json({ error: 'Message text or attachment is required.' });
   }
 
+  const cleanSender = String(senderUser.username || 'admin').toLowerCase();
+
   const newMsg = {
     id: `msg-${Date.now()}`,
-    sender: senderUser.username,
-    senderName: senderUser.displayName || senderUser.username,
-    senderRole: senderUser.role || 'ADMIN',
+    sender: cleanSender,
+    senderName: senderUser.displayName || cleanSender,
+    senderRole: (senderUser.role || 'ADMIN').toUpperCase(),
     recipient: (recipient || 'all').toLowerCase(),
     text: String(text || '').trim(),
     attachment: attachment || null,
     createdAt: new Date().toISOString(),
-    readBy: [senderUser.username]
+    readBy: [cleanSender]
   };
 
   db.chatMessages.push(newMsg);
@@ -2897,16 +2902,24 @@ app.get('/api/chat/unread', jwtMiddleware, (req, res) => {
   const db = readDB();
   initChatData(db);
 
-  const currentUser = req.user?.username || 'admin';
+  const currentUser = String(req.query.user || req.user?.username || 'admin').toLowerCase();
   const messages = db.chatMessages || [];
 
-  const unreadCount = messages.filter(m =>
-    (m.recipient === 'all' || m.recipient.toLowerCase() === currentUser.toLowerCase()) &&
-    m.sender.toLowerCase() !== currentUser.toLowerCase() &&
-    (!Array.isArray(m.readBy) || !m.readBy.includes(currentUser))
-  ).length;
+  const unreadBySender = {};
+  let totalUnread = 0;
 
-  res.json({ success: true, unreadCount });
+  messages.forEach(m => {
+    const isTarget = (m.recipient === 'all' || m.recipient.toLowerCase() === currentUser) && m.sender.toLowerCase() !== currentUser;
+    const isUnread = !Array.isArray(m.readBy) || !m.readBy.includes(currentUser);
+
+    if (isTarget && isUnread) {
+      totalUnread++;
+      const senderKey = m.recipient === 'all' ? 'all' : m.sender.toLowerCase();
+      unreadBySender[senderKey] = (unreadBySender[senderKey] || 0) + 1;
+    }
+  });
+
+  res.json({ success: true, unreadCount: totalUnread, unreadBySender });
 });
 
 app.get('/api/admin/reports', (req, res) => {
