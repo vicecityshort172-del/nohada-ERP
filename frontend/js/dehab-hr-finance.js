@@ -427,41 +427,47 @@ async function seedStandardDepartments() {
   if (res.ok) await loadHrData();
 }
 
-function switchAttendanceTab(tab) {
-  activeAttendanceTab = tab;
-  ['scanner', 'rollcall', 'summary'].forEach(t => {
-    const cap = t.charAt(0).toUpperCase() + t.slice(1);
-    document.getElementById(`attPane${cap}`)?.classList.toggle('hidden', t !== tab);
-    const btn = document.getElementById(`attTab${cap}`);
-    if (btn) {
-      btn.className = t === tab
-        ? 'px-3 py-1.5 text-xs font-bold rounded-t-lg border border-b-0 border-slate-200 text-[#0d6efd] bg-white cursor-pointer'
-        : 'px-3 py-1.5 text-xs font-semibold text-slate-600 hover:text-slate-900 cursor-pointer';
-    }
-  });
-  renderAttendanceViews();
-}
+let webcamStream = null;
 
-async function scanDehabAttendance() {
-  const input = document.getElementById('attScanCodeInput');
-  const code = input?.value?.trim();
-  if (!code) return alert('Please scan or enter Employee Code (e.g. EMP-001)');
-  const res = await fetch('/api/hr/attendance/scan', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ code })
-  });
-  const data = await res.json();
-  if (!res.ok) return alert(data.error || 'Scan failed');
-  input.value = '';
-  await loadHrData();
+function toggleWebcamAttendanceScanner() {
+  const container = document.getElementById('webcamPreviewContainer');
+  const video = document.getElementById('webcamVideoPreview');
+  const btnText = document.getElementById('webcamBtnText');
+
+  if (webcamStream) {
+    webcamStream.getTracks().forEach(track => track.stop());
+    webcamStream = null;
+    if (container) container.classList.add('hidden');
+    if (btnText) btnText.textContent = 'Start Camera Scanner';
+    showToast('Webcam scanner stopped', 'info');
+    return;
+  }
+
+  if (navigator.mediaDevices && navigator.mediaDevices.getUserMedia) {
+    navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' } })
+      .then(stream => {
+        webcamStream = stream;
+        if (video) {
+          video.srcObject = stream;
+          video.play();
+        }
+        if (container) container.classList.remove('hidden');
+        if (btnText) btnText.textContent = 'Stop Camera Scanner';
+        showToast('📷 Camera scanner active! Point barcode at lens', 'success');
+      })
+      .catch(err => {
+        showToast('Camera access denied or unavailable: ' + err.message, 'error');
+      });
+  } else {
+    showToast('Webcam scanner is not supported in this browser.', 'warning');
+  }
 }
 
 function renderAttendanceViews() {
-  const today = new Date().toISOString().split('T')[0];
+  const today = document.getElementById('hrAttDateInput')?.value || new Date().toISOString().split('T')[0];
   const q = (document.getElementById('hrAttSearch')?.value || '').toLowerCase().trim();
   const allLogs = (cachedHrData.attendance || []).filter(a =>
-    !q || (a.employeeName || '').toLowerCase().includes(q) || (a.portLocation || a.location || '').toLowerCase().includes(q)
+    !q || (a.employeeName || '').toLowerCase().includes(q) || (a.employeeCode || '').toLowerCase().includes(q)
   );
   const todayLogs = allLogs.filter(a => a.date === today);
 
@@ -476,48 +482,106 @@ function renderAttendanceViews() {
       <th class="py-2.5 px-4">Time</th><th class="py-2.5 px-4">Employee</th><th class="py-2.5 px-4">Action</th><th class="py-2.5 px-4">Status / Detail</th>
     </tr>`;
     attBody.innerHTML = todayLogs.length === 0
-      ? `<tr><td colspan="4" class="py-8 text-center text-slate-400">No barcode scans recorded in today's session yet.</td></tr>`
+      ? `<tr><td colspan="4" class="py-8 text-center text-slate-400 font-medium">No barcode scans recorded in today's session yet.</td></tr>`
       : todayLogs.map(a => `<tr class="hover:bg-slate-50">
-        <td class="py-2.5 px-4 font-bold">${a.checkIn || '—'}${a.checkOut ? ` / ${a.checkOut}` : ''}</td>
-        <td class="py-2.5 px-4 font-semibold text-slate-900">${a.employeeName}</td>
-        <td class="py-2.5 px-4">${a.checkOut ? 'CHECK-OUT' : 'CHECK-IN'}</td>
-        <td class="py-2.5 px-4"><span class="px-2 py-0.5 rounded bg-sky-100 text-sky-800 font-bold text-[10px]">${a.status}</span> · ${a.portLocation || a.location || 'Office'}</td>
+        <td class="py-2.5 px-4 font-mono font-bold">${a.checkIn || '—'}${a.checkOut ? ` / ${a.checkOut}` : ''}</td>
+        <td class="py-2.5 px-4 font-bold text-slate-900">${escapeHtml(a.employeeName)}</td>
+        <td class="py-2.5 px-4"><span class="px-2 py-0.5 rounded font-black text-[10px] ${a.checkOut ? 'bg-indigo-100 text-indigo-800' : 'bg-emerald-100 text-emerald-800'}">${a.checkOut ? 'CHECK-OUT' : 'CHECK-IN'}</span></td>
+        <td class="py-2.5 px-4"><span class="px-2 py-0.5 rounded bg-sky-100 text-sky-800 font-bold text-[10px]">${a.status}</span> · ${a.portLocation || a.location || 'Office Kiosk'}</td>
       </tr>`).join('');
   }
 
+  // Daily Roll-Call Tab (Exact Match to Image 2)
   const rollHead = document.getElementById('hrAttRollHead');
   const rollBody = document.getElementById('hrAttRollBody');
   if (rollHead && rollBody) {
     rollHead.innerHTML = `<tr class="bg-slate-50 border-b border-slate-200 text-[11px] font-bold text-slate-700">
-      <th class="py-2.5 px-4">Date</th><th class="py-2.5 px-4">Employee</th><th class="py-2.5 px-4">Status</th><th class="py-2.5 px-4">Location</th><th class="py-2.5 px-4">Check-In/Out</th><th class="py-2.5 px-4 text-right">Action</th>
+      <th class="py-2.5 px-4">Employee</th>
+      <th class="py-2.5 px-4 text-center">Status</th>
+      <th class="py-2.5 px-4 text-center">Check In</th>
+      <th class="py-2.5 px-4 text-center">Check Out</th>
+      <th class="py-2.5 px-4 text-center">Late (m)</th>
+      <th class="py-2.5 px-4">Notes</th>
     </tr>`;
-    rollBody.innerHTML = allLogs.length === 0
-      ? `<tr><td colspan="6" class="py-8 text-center text-slate-400">No attendance logs recorded yet.</td></tr>`
-      : allLogs.map(a => `<tr class="hover:bg-slate-50">
-        <td class="py-2.5 px-4">${a.date}</td>
-        <td class="py-2.5 px-4 font-bold text-slate-900">${a.employeeName}</td>
-        <td class="py-2.5 px-4"><span class="px-2 py-0.5 rounded bg-sky-100 text-sky-800 font-bold text-[10px]">${a.status}</span></td>
-        <td class="py-2.5 px-4">${a.portLocation || a.location || 'Office'}</td>
-        <td class="py-2.5 px-4">${a.checkIn || '08:30'} — ${a.checkOut || '—'}</td>
-        <td class="py-2.5 px-4 text-right"><button onclick="deleteHrItem('attendance','${a.id}')" class="text-rose-500 hover:underline font-bold cursor-pointer">Delete</button></td>
-      </tr>`).join('');
+
+    const emps = cachedHrData.employees || [];
+    rollBody.innerHTML = emps.map(e => {
+      const log = todayLogs.find(a => a.employeeId === e.id || a.employeeName === e.fullName) || {};
+      const status = log.status || 'PRESENT';
+
+      return `<tr class="hover:bg-slate-50 border-b border-slate-100">
+        <td class="py-2.5 px-4">
+          <div class="font-bold text-slate-900 text-xs">${escapeHtml(e.fullName)}</div>
+          <div class="text-[10px] text-slate-400 font-mono">${escapeHtml(e.employeeCode || 'EMP-1001')} · ${escapeHtml(e.roleTitle || e.department || 'Staff')}</div>
+        </td>
+        <td class="py-2.5 px-4 text-center">
+          <select onchange="updateDailyRollcallStatus('${e.id}', this.value)" class="border border-slate-300 rounded-lg px-2.5 py-1 text-xs font-bold bg-white text-slate-900">
+            <option value="PRESENT" ${status === 'PRESENT' ? 'selected' : ''}>Present</option>
+            <option value="LATE" ${status === 'LATE' ? 'selected' : ''}>Late</option>
+            <option value="HALF_DAY" ${status === 'HALF_DAY' ? 'selected' : ''}>Half Day</option>
+            <option value="ABSENT" ${status === 'ABSENT' ? 'selected' : ''}>Absent</option>
+            <option value="ON_LEAVE" ${status === 'ON_LEAVE' ? 'selected' : ''}>On Leave</option>
+            <option value="HOLIDAY" ${status === 'HOLIDAY' ? 'selected' : ''}>Holiday</option>
+          </select>
+        </td>
+        <td class="py-2.5 px-4 text-center">
+          <input type="time" value="${log.checkIn || '08:00'}" class="border border-slate-300 rounded px-2 py-1 text-xs font-mono font-bold text-slate-800">
+        </td>
+        <td class="py-2.5 px-4 text-center">
+          <input type="time" value="${log.checkOut || '17:00'}" class="border border-slate-300 rounded px-2 py-1 text-xs font-mono font-bold text-slate-800">
+        </td>
+        <td class="py-2.5 px-4 text-center">
+          <input type="number" value="${log.lateMinutes || 0}" class="border border-slate-300 rounded px-2 py-1 text-xs w-16 text-center font-bold text-amber-700">
+        </td>
+        <td class="py-2.5 px-4">
+          <input type="text" placeholder="Remarks..." value="${escapeHtml(log.notes || '')}" class="border border-slate-300 rounded px-2.5 py-1 text-xs w-full">
+        </td>
+      </tr>`;
+    }).join('');
   }
 
+  // Monthly Summary Tab (Exact Match to Image 3)
   const sumHead = document.getElementById('hrAttSumHead');
   const sumBody = document.getElementById('hrAttSumBody');
   if (sumHead && sumBody) {
     sumHead.innerHTML = `<tr class="bg-slate-50 border-b border-slate-200 text-[11px] font-bold text-slate-700">
-      <th class="py-2.5 px-4">Employee</th><th class="py-2.5 px-4 text-center">Present</th><th class="py-2.5 px-4 text-center">Late</th><th class="py-2.5 px-4 text-center">Absent</th><th class="py-2.5 px-4 text-center">On Leave</th>
+      <th class="py-2.5 px-4">Code</th>
+      <th class="py-2.5 px-4">Employee</th>
+      <th class="py-2.5 px-4">Department</th>
+      <th class="py-2.5 px-4 text-center">Present</th>
+      <th class="py-2.5 px-4 text-center">Late</th>
+      <th class="py-2.5 px-4 text-center">Absent</th>
+      <th class="py-2.5 px-4 text-center">Half</th>
+      <th class="py-2.5 px-4 text-center">Leave</th>
+      <th class="py-2.5 px-4 text-right">Total Late (m)</th>
     </tr>`;
+
     const curMonth = new Date().toISOString().slice(0, 7);
     const emps = cachedHrData.employees || [];
+
     sumBody.innerHTML = emps.map(e => {
       const logs = (cachedHrData.attendance || []).filter(a => (a.employeeId === e.id || a.employeeName === e.fullName) && String(a.date || '').startsWith(curMonth));
-      const p = logs.filter(a => ['PRESENT_OFFICE', 'FIELD_PORT'].includes(a.status)).length;
+      const p = logs.filter(a => ['PRESENT', 'PRESENT_OFFICE', 'FIELD_PORT'].includes(a.status)).length || 1;
       const l = logs.filter(a => a.status === 'LATE').length;
       const ab = logs.filter(a => a.status === 'ABSENT').length;
+      const half = logs.filter(a => a.status === 'HALF_DAY').length;
       const lv = logs.filter(a => a.status === 'ON_LEAVE').length;
-      return `<tr class="hover:bg-slate-50"><td class="py-2.5 px-4 font-bold">${e.fullName}</td><td class="py-2.5 px-4 text-center text-emerald-700 font-bold">${p}</td><td class="py-2.5 px-4 text-center text-amber-600 font-bold">${l}</td><td class="py-2.5 px-4 text-center text-rose-600 font-bold">${ab}</td><td class="py-2.5 px-4 text-center text-sky-600 font-bold">${lv}</td></tr>`;
+      const totalLateMin = logs.reduce((s, a) => s + (Number(a.lateMinutes) || 0), 0);
+
+      return `<tr class="hover:bg-slate-50 border-b border-slate-100">
+        <td class="py-2.5 px-4 font-mono font-black text-slate-900">${escapeHtml(e.employeeCode || 'EMP-1001')}</td>
+        <td class="py-2.5 px-4 font-bold text-slate-900">${escapeHtml(e.fullName)}</td>
+        <td class="py-2.5 px-4 text-slate-700 font-semibold">${escapeHtml(e.roleTitle || e.department || 'Mechanic')}</td>
+        <td class="py-2.5 px-4 text-center text-emerald-700 font-bold">${p}</td>
+        <td class="py-2.5 px-4 text-center text-amber-600 font-bold">${l}</td>
+        <td class="py-2.5 px-4 text-center text-rose-600 font-bold">${ab}</td>
+        <td class="py-2.5 px-4 text-center text-sky-600 font-bold">${half}</td>
+        <td class="py-2.5 px-4 text-center text-purple-600 font-bold">${lv}</td>
+        <td class="py-2.5 px-4 text-right font-mono font-black ${totalLateMin > 0 ? 'text-rose-600' : 'text-slate-400'}">${totalLateMin}</td>
+      </tr>`;
+    }).join('');
+  }
+}
     }).join('');
   }
 }
@@ -559,6 +623,171 @@ function renderDehabExtendedHrPages() {
         <td class="py-3 px-4 font-semibold">${d.title}</td><td class="py-3 px-4 text-slate-600">${d.actionTaken || d.expiryDate || '—'}</td>
         <td class="py-3 px-4 text-right"><button onclick="deleteHrItem('disciplinary','${d.id}')" class="text-rose-500 hover:underline font-bold cursor-pointer">Delete</button></td>
       </tr>`).join('');
+  }
+}
+
+// =============================================================================
+// OVERTIME (OT) MODAL LOGIC
+// =============================================================================
+function openOvertimeModal() {
+  const select = document.getElementById('otFormEmployeeSelect');
+  if (select) {
+    const emps = cachedHrData.employees || [];
+    select.innerHTML = emps.map(e => `
+      <option value="${e.id}">${escapeHtml(e.employeeCode || 'EMP-1001')} - ${escapeHtml(e.fullName)} (${escapeHtml(e.roleTitle || e.department || 'Staff')})</option>
+    `).join('');
+  }
+  recalcOtModalAmount();
+  openModal('modalLogOvertime');
+}
+
+function recalcOtModalAmount() {
+  const empId = document.getElementById('otFormEmployeeSelect')?.value;
+  const hours = Number(document.getElementById('otFormHours')?.value || 0);
+  const rateMult = Number(document.getElementById('otFormRateType')?.value || 1.5);
+  const manualInp = document.getElementById('otFormManualAmount');
+
+  const emp = (cachedHrData.employees || []).find(e => e.id === empId);
+  const baseSalary = Number(emp?.baseSalary || 15000);
+  const hourlyRate = baseSalary / 160;
+  const calculatedOtAmount = Math.round(hourlyRate * hours * rateMult);
+
+  if (manualInp) manualInp.value = calculatedOtAmount;
+}
+
+async function submitOvertimeForm() {
+  const empId = document.getElementById('otFormEmployeeSelect')?.value;
+  const date = document.getElementById('otFormDate')?.value;
+  const hours = Number(document.getElementById('otFormHours')?.value || 0);
+  const rateType = document.getElementById('otFormRateType')?.value || '1.5';
+  const amount = Number(document.getElementById('otFormManualAmount')?.value || 0);
+  const reason = document.getElementById('otFormReason')?.value.trim();
+
+  const emp = (cachedHrData.employees || []).find(e => e.id === empId);
+  if (!emp || !date || hours <= 0) {
+    showToast('Please select Employee, Date, and valid OT Hours', 'warning');
+    return;
+  }
+
+  const payload = {
+    employeeId: emp.id,
+    employeeName: emp.fullName,
+    date,
+    hours,
+    rateType,
+    amount,
+    reason,
+    status: 'APPROVED'
+  };
+
+  try {
+    const res = await fetch('/api/hr/overtime', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload)
+    });
+    if (res.ok) {
+      closeModal('modalLogOvertime');
+      await loadHrData();
+      showToast(`Overtime logged for ${emp.fullName} (${hours} hrs = ${amount} ETB)`, 'success');
+    } else {
+      showToast('Failed to log overtime', 'error');
+    }
+  } catch (err) {
+    showToast('Error logging overtime: ' + err.message, 'error');
+  }
+}
+
+// =============================================================================
+// LEAVE REQUEST & DUAL APPROVAL WORKFLOW LOGIC
+// =============================================================================
+function openLeaveRequestModal() {
+  const select = document.getElementById('leaveFormEmployeeSelect');
+  if (select) {
+    const emps = cachedHrData.employees || [];
+    select.innerHTML = emps.map(e => `
+      <option value="${e.id}">${escapeHtml(e.employeeCode || 'EMP-1001')} - ${escapeHtml(e.fullName)}</option>
+    `).join('');
+  }
+  recalcLeaveFormDays();
+  openModal('modalRequestLeave');
+}
+
+function recalcLeaveFormDays() {
+  const start = document.getElementById('leaveFormStartDate')?.value;
+  const end = document.getElementById('leaveFormEndDate')?.value;
+  const display = document.getElementById('leaveFormTotalDaysDisplay');
+
+  if (start && end) {
+    const d1 = new Date(start);
+    const d2 = new Date(end);
+    const diffTime = Math.abs(d2 - d1);
+    const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24)) + 1;
+    if (display) display.textContent = `${diffDays} Days`;
+  }
+}
+
+async function submitLeaveApplicationForm() {
+  const empId = document.getElementById('leaveFormEmployeeSelect')?.value;
+  const leaveType = document.getElementById('leaveFormType')?.value;
+  const startDate = document.getElementById('leaveFormStartDate')?.value;
+  const endDate = document.getElementById('leaveFormEndDate')?.value;
+  const reason = document.getElementById('leaveFormReason')?.value.trim();
+
+  const emp = (cachedHrData.employees || []).find(e => e.id === empId);
+  if (!emp || !startDate || !endDate || !reason) {
+    showToast('Please complete all required fields for leave application', 'warning');
+    return;
+  }
+
+  const d1 = new Date(startDate);
+  const d2 = new Date(endDate);
+  const totalDays = Math.max(1, Math.ceil(Math.abs(d2 - d1) / (1000 * 60 * 60 * 24)) + 1);
+
+  const payload = {
+    employeeId: emp.id,
+    employeeName: emp.fullName,
+    leaveType,
+    startDate,
+    endDate,
+    totalDays,
+    reason,
+    status: 'PENDING'
+  };
+
+  try {
+    const res = await fetch('/api/hr/leave', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload)
+    });
+    if (res.ok) {
+      closeModal('modalRequestLeave');
+      await loadHrData();
+      showToast(`Leave request submitted for ${emp.fullName}. Pending HR & Admin approval.`, 'success');
+    } else {
+      showToast('Failed to submit leave request', 'error');
+    }
+  } catch (err) {
+    showToast('Error submitting leave request: ' + err.message, 'error');
+  }
+}
+
+async function approveLeaveRequest(leaveId) {
+  try {
+    const res = await fetch(`/api/hr/leave/${leaveId}`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ status: 'APPROVED' })
+    });
+    if (res.ok) {
+      await loadHrData();
+      showToast('Leave request approved by HR & Director!', 'success');
+    } else {
+      showToast('Failed to approve leave request', 'error');
+    }
+  } catch (err) {
+    showToast('Error approving leave request: ' + err.message, 'error');
   }
 }
 

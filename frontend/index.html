@@ -2957,54 +2957,88 @@
         </div>
       </div>
 
-      <!-- 7. HR ATTENDANCE TERMINAL (Exact Dehab EV Care UI) -->
+      <!-- 7. HR ATTENDANCE TERMINAL (Exact Match to User Screenshots 1, 2, 3) -->
       <div id="view-hr-attendance" class="space-y-4 hidden">
         <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <h2 class="text-xl font-bold text-[#0f172a]">Attendance Terminal</h2>
           <div class="flex items-center gap-2">
-            <button onclick="alert('Scan employee barcode (e.g. EMP-001) or enter Employee Code to log Check-In / Check-Out. Check-In after 09:00 AM is marked LATE automatically.')" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-cyan-500 text-cyan-700 bg-white hover:bg-cyan-50 text-xs font-semibold cursor-pointer">? How Attendance Works</button>
-            <button onclick="openHrModal('attendance')" class="inline-flex items-center gap-1.5 bg-[#0d6efd] hover:bg-blue-700 text-white text-xs font-bold px-3 py-1.5 rounded-lg cursor-pointer">+ Manual Entry</button>
+            <button onclick="showToast('Scan employee barcode (EMP-1001) or enter code. Check-In after 09:00 AM is marked LATE automatically.', 'info')" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-cyan-500 text-cyan-700 bg-white hover:bg-cyan-50 text-xs font-semibold cursor-pointer">? How Attendance Works</button>
+            <button onclick="copyYesterdayAttendance()" class="inline-flex items-center gap-1.5 bg-white border border-slate-300 hover:bg-slate-50 text-slate-700 text-xs font-semibold px-3 py-1.5 rounded-lg cursor-pointer">📋 Copy Yesterday</button>
+            <button onclick="markAllAttendancePresent()" class="inline-flex items-center gap-1.5 bg-white border border-slate-300 hover:bg-slate-50 text-slate-700 text-xs font-semibold px-3 py-1.5 rounded-lg cursor-pointer">✓ Mark All Present</button>
+            <button onclick="saveDailyRollcallAttendance()" class="inline-flex items-center gap-1.5 bg-[#0d6efd] hover:bg-blue-700 text-white text-xs font-bold px-3.5 py-1.5 rounded-lg cursor-pointer shadow-2xs">💾 Save Attendance</button>
           </div>
         </div>
 
-        <div class="bg-white rounded-xl border border-slate-200 p-3 shadow-2xs space-y-4">
-          <div class="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 pb-2">
+        <div class="bg-white rounded-xl border border-slate-200 p-4 shadow-2xs space-y-4">
+          <div class="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 pb-3">
             <div class="flex items-center gap-1">
-              <button onclick="switchAttendanceTab('scanner')" id="attTabScanner" class="px-3 py-1.5 text-xs font-bold rounded-t-lg border border-b-0 border-slate-200 text-[#0d6efd] bg-white cursor-pointer">Barcode Scanner Terminal</button>
-              <button onclick="switchAttendanceTab('rollcall')" id="attTabRollcall" class="px-3 py-1.5 text-xs font-semibold text-slate-600 hover:text-slate-900 cursor-pointer">Daily Roll-Call</button>
-              <button onclick="switchAttendanceTab('summary')" id="attTabSummary" class="px-3 py-1.5 text-xs font-semibold text-slate-600 hover:text-slate-900 cursor-pointer">Monthly Summary</button>
+              <button onclick="switchAttendanceTab('scanner')" id="attTabScanner" class="px-3.5 py-1.5 text-xs font-bold rounded-t-lg border border-b-0 border-slate-200 text-[#0d6efd] bg-white cursor-pointer">Barcode Scanner Terminal</button>
+              <button onclick="switchAttendanceTab('rollcall')" id="attTabRollcall" class="px-3.5 py-1.5 text-xs font-semibold text-slate-600 hover:text-slate-900 cursor-pointer">Daily Roll-Call</button>
+              <button onclick="switchAttendanceTab('summary')" id="attTabSummary" class="px-3.5 py-1.5 text-xs font-semibold text-slate-600 hover:text-slate-900 cursor-pointer">Monthly Summary</button>
             </div>
-            <input id="hrAttSearch" oninput="renderAttendanceViews()" placeholder="Search employee / dept..." class="border border-slate-300 rounded-lg px-3 py-1.5 text-xs w-52">
+
+            <div class="flex items-center gap-2">
+              <input id="hrAttSearch" oninput="renderAttendanceViews()" placeholder="Search employee / dept..." class="border border-slate-300 rounded-lg px-3 py-1.5 text-xs w-48 font-medium">
+              <input type="date" id="hrAttDateInput" onchange="renderAttendanceViews()" value="2026-12-17" class="border border-slate-300 rounded-lg px-2.5 py-1.5 text-xs font-bold text-slate-800">
+            </div>
           </div>
 
+          <!-- TAB 1: BARCODE SCANNER TERMINAL -->
           <div id="attPaneScanner" class="grid grid-cols-1 lg:grid-cols-12 gap-4">
-            <div class="lg:col-span-5 rounded-xl border border-slate-200 overflow-hidden">
-              <div class="bg-[#18181b] text-white p-3.5">
-                <div class="font-bold text-xs">Barcode Scanner Terminal (Check-In / Check-Out)</div>
-                <div class="text-[11px] text-amber-400 mt-1">Check-In: 2:00–3:00 Local (08:00–09:00 AM) · Check-Out: After 10:30 Local (04:30 PM)</div>
-              </div>
-              <div class="p-4 space-y-3">
-                <label class="block text-xs font-semibold text-slate-700">Scan Barcode / Enter Employee Code:</label>
-                <div class="flex gap-2">
-                  <input id="attScanCodeInput" onkeydown="if(event.key==='Enter')scanDehabAttendance()" placeholder="EMP-001 or Full Name" class="flex-1 border border-slate-300 rounded-lg px-3 py-2 text-xs">
-                  <button onclick="scanDehabAttendance()" class="bg-[#0d6efd] hover:bg-blue-700 text-white px-4 py-2 rounded-lg text-xs font-bold cursor-pointer">Scan / Log</button>
+            <div class="lg:col-span-5 rounded-xl border border-slate-200 overflow-hidden bg-white shadow-2xs">
+              <div class="bg-[#18181b] text-white p-4 space-y-1">
+                <div class="font-bold text-xs flex items-center gap-2">
+                  <i data-lucide="qr-code" class="w-4 h-4 text-amber-400"></i>
+                  <span>Barcode Scanner Terminal (Check-In / Check-Out)</span>
                 </div>
-                <p class="text-[11px] text-slate-400">Supports USB/Wireless Barcode Scanners and manual Employee Code entry.</p>
+                <div class="text-[11px] text-amber-400 font-medium">🌅 Check-In: 2:00–3:00 Local (08:00–09:00 AM) · 🌃 Check-Out: After 10:30 Local (04:30 PM)</div>
+              </div>
+
+              <div class="p-4 space-y-4">
+                <div class="space-y-1.5">
+                  <label class="block text-xs font-semibold text-slate-700">Scan Barcode / Enter Employee Code:</label>
+                  <div class="flex gap-2">
+                    <input id="attScanCodeInput" onkeydown="if(event.key==='Enter')scanDehabAttendance()" placeholder="Point scanner code (e.g. EMP-1001)..." class="flex-1 border border-slate-300 rounded-lg px-3 py-2 text-xs font-mono font-bold">
+                    <button onclick="scanDehabAttendance()" class="bg-[#0d6efd] hover:bg-blue-700 text-white px-4 py-2 rounded-lg text-xs font-bold cursor-pointer shadow-xs">Scan / Log</button>
+                  </div>
+                  <p class="text-[10.5px] text-slate-400 font-medium">ⓘ Supports all USB / Wireless Barcode Scanners and manual code entry.</p>
+                </div>
+
+                <!-- Web Camera Scanner Box -->
+                <div class="p-3 bg-slate-50 border border-slate-200 rounded-xl space-y-2">
+                  <div class="flex items-center justify-between">
+                    <span class="text-xs font-bold text-slate-800 flex items-center gap-1.5">
+                      <i data-lucide="camera" class="w-4 h-4 text-sky-600"></i>
+                      <span>Web Camera Scanner</span>
+                    </span>
+                    <button id="webcamScanToggleBtn" onclick="toggleWebcamAttendanceScanner()" class="px-3 py-1 bg-white hover:bg-slate-100 border border-slate-300 text-[#0284c7] font-bold text-[11px] rounded-lg transition cursor-pointer flex items-center gap-1">
+                      <i data-lucide="video" class="w-3.5 h-3.5"></i>
+                      <span id="webcamBtnText">Start Camera Scanner</span>
+                    </button>
+                  </div>
+                  <div id="webcamPreviewContainer" class="hidden relative bg-slate-900 rounded-lg overflow-hidden max-h-48 flex items-center justify-center">
+                    <video id="webcamVideoPreview" class="w-full h-44 object-cover"></video>
+                    <div class="absolute inset-0 border-2 border-dashed border-sky-400 pointer-events-none opacity-60"></div>
+                  </div>
+                </div>
               </div>
             </div>
-            <div class="lg:col-span-7 rounded-xl border border-slate-200 overflow-hidden">
-              <div class="px-4 py-2.5 bg-slate-50 border-b border-slate-200 flex justify-between items-center">
+
+            <div class="lg:col-span-7 rounded-xl border border-slate-200 overflow-hidden bg-white shadow-2xs">
+              <div class="px-4 py-3 bg-slate-50 border-b border-slate-200 flex justify-between items-center">
                 <span class="text-xs font-bold text-slate-800" id="attTodayLogsTitle">Today Kiosk Scan Logs (0)</span>
-                <span class="text-[11px] text-slate-400">Real-time Kiosk History</span>
+                <span class="text-[11px] text-slate-400 font-medium">Real-time Kiosk History</span>
               </div>
               <div class="overflow-x-auto"><table class="w-full text-left border-collapse"><thead id="hrAttHead"></thead><tbody id="hrAttBody" class="divide-y divide-slate-100 text-xs"></tbody></table></div>
             </div>
           </div>
 
+          <!-- TAB 2: DAILY ROLL-CALL -->
           <div id="attPaneRollcall" class="hidden overflow-x-auto">
             <table class="w-full text-left border-collapse"><thead id="hrAttRollHead"></thead><tbody id="hrAttRollBody" class="divide-y divide-slate-100 text-xs"></tbody></table>
           </div>
 
+          <!-- TAB 3: MONTHLY SUMMARY -->
           <div id="attPaneSummary" class="hidden overflow-x-auto">
             <table class="w-full text-left border-collapse"><thead id="hrAttSumHead"></thead><tbody id="hrAttSumBody" class="divide-y divide-slate-100 text-xs"></tbody></table>
           </div>
@@ -5368,6 +5402,148 @@
           <button type="submit" class="px-5 py-2 text-xs font-bold bg-amber-600 hover:bg-amber-700 text-white rounded-lg shadow-xs cursor-pointer flex items-center gap-1.5">
             <i data-lucide="key" class="w-4 h-4"></i>
             <span>Update &amp; Reset Password</span>
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ========================================================================= -->
+  <!-- MODAL: LOG OVERTIME (OT) -->
+  <!-- ========================================================================= -->
+  <div id="modalLogOvertime" class="modal-overlay hidden">
+    <div class="bg-white rounded-2xl shadow-2xl max-w-md w-full p-6 space-y-4 max-h-[92vh] overflow-y-auto">
+      <div class="flex items-center justify-between border-b border-slate-100 pb-3">
+        <div class="flex items-center gap-2.5">
+          <div class="w-9 h-9 rounded-xl bg-sky-50 text-[#0284c7] flex items-center justify-center font-bold">
+            <i data-lucide="clock" class="w-5 h-5"></i>
+          </div>
+          <div>
+            <h3 class="text-base font-bold text-slate-900">Log Overtime</h3>
+            <p class="text-[11px] text-slate-500">Ethiopian Labor Law Overtime Calculation Engine</p>
+          </div>
+        </div>
+        <button onclick="closeModal('modalLogOvertime')" class="text-slate-400 hover:text-slate-600 cursor-pointer">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+
+      <form onsubmit="event.preventDefault(); submitOvertimeForm();" class="space-y-3.5 text-xs">
+        <div>
+          <label class="font-bold text-slate-700 block mb-1">Employee *</label>
+          <select id="otFormEmployeeSelect" required onchange="recalcOtModalAmount()" class="w-full border border-slate-300 rounded-lg px-3 py-2 font-bold text-slate-900 bg-white focus:border-[#0284c7]">
+            <!-- Injected via JS -->
+          </select>
+        </div>
+
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="font-bold text-slate-700 block mb-1">Date *</label>
+            <input type="date" id="otFormDate" required value="2026-12-17" class="w-full border border-slate-300 rounded-lg px-3 py-2 font-bold text-slate-900">
+          </div>
+          <div>
+            <label class="font-bold text-slate-700 block mb-1">Hours *</label>
+            <input type="number" step="0.5" id="otFormHours" required value="2" oninput="recalcOtModalAmount()" class="w-full border border-slate-300 rounded-lg px-3 py-2 font-bold text-slate-900">
+          </div>
+        </div>
+
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="font-bold text-slate-700 block mb-1">Rate Type</label>
+            <select id="otFormRateType" onchange="recalcOtModalAmount()" class="w-full border border-slate-300 rounded-lg px-3 py-2 font-bold text-slate-900 bg-white">
+              <option value="1.5">Normal Day (1.5x)</option>
+              <option value="1.75">Night Hours (1.75x)</option>
+              <option value="2.0">Weekend / Rest Day (2.0x)</option>
+              <option value="2.5">Public Holiday (2.5x)</option>
+            </select>
+          </div>
+          <div>
+            <label class="font-bold text-slate-700 block mb-1">Calculated Amount (0 = Auto)</label>
+            <input type="number" step="0.01" id="otFormManualAmount" placeholder="0" class="w-full border border-slate-300 rounded-lg px-3 py-2 font-mono font-bold text-emerald-700">
+          </div>
+        </div>
+
+        <div>
+          <label class="font-bold text-slate-700 block mb-1">Reason / Work Done</label>
+          <textarea id="otFormReason" rows="2" placeholder="Describe tasks completed during OT..." class="w-full border border-slate-300 rounded-lg px-3 py-2 font-medium"></textarea>
+        </div>
+
+        <div class="flex items-center justify-end gap-2 pt-2 border-t border-slate-100">
+          <button type="button" onclick="closeModal('modalLogOvertime')" class="px-4 py-2 text-xs font-bold text-slate-600 hover:bg-slate-100 rounded-lg cursor-pointer">Cancel</button>
+          <button type="submit" class="px-5 py-2 text-xs font-bold bg-[#0284c7] hover:bg-[#0369a1] text-white rounded-lg shadow-xs cursor-pointer flex items-center gap-1.5">
+            <i data-lucide="check-circle-2" class="w-4 h-4"></i>
+            <span>Save Overtime</span>
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ========================================================================= -->
+  <!-- MODAL: REQUEST LEAVE (DUAL HR & ADMIN APPROVAL) -->
+  <!-- ========================================================================= -->
+  <div id="modalRequestLeave" class="modal-overlay hidden">
+    <div class="bg-white rounded-2xl shadow-2xl max-w-md w-full p-6 space-y-4 max-h-[92vh] overflow-y-auto">
+      <div class="flex items-center justify-between border-b border-slate-100 pb-3">
+        <div class="flex items-center gap-2.5">
+          <div class="w-9 h-9 rounded-xl bg-sky-50 text-[#0284c7] flex items-center justify-center font-bold">
+            <i data-lucide="calendar-plus" class="w-5 h-5"></i>
+          </div>
+          <div>
+            <h3 class="text-base font-bold text-slate-900">Request Leave Application</h3>
+            <p class="text-[11px] text-slate-500">Requires dual HR Manager &amp; Director approval</p>
+          </div>
+        </div>
+        <button onclick="closeModal('modalRequestLeave')" class="text-slate-400 hover:text-slate-600 cursor-pointer">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+
+      <form onsubmit="event.preventDefault(); submitLeaveApplicationForm();" class="space-y-3.5 text-xs">
+        <div>
+          <label class="font-bold text-slate-700 block mb-1">Employee *</label>
+          <select id="leaveFormEmployeeSelect" required class="w-full border border-slate-300 rounded-lg px-3 py-2 font-bold text-slate-900 bg-white focus:border-[#0284c7]">
+            <!-- Injected via JS -->
+          </select>
+        </div>
+
+        <div>
+          <label class="font-bold text-slate-700 block mb-1">Leave Type *</label>
+          <select id="leaveFormType" required class="w-full border border-slate-300 rounded-lg px-3 py-2 font-bold text-slate-900 bg-white">
+            <option value="ANNUAL">Annual Paid Leave</option>
+            <option value="SICK">Sick Leave (Medical Certificate)</option>
+            <option value="MATERNITY">Maternity / Paternity Leave</option>
+            <option value="EMERGENCY">Emergency / Compassionate Leave</option>
+            <option value="UNPAID">Unpaid Leave</option>
+          </select>
+        </div>
+
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="font-bold text-slate-700 block mb-1">Start Date *</label>
+            <input type="date" id="leaveFormStartDate" required value="2026-12-20" onchange="recalcLeaveFormDays()" class="w-full border border-slate-300 rounded-lg px-3 py-2 font-bold text-slate-900">
+          </div>
+          <div>
+            <label class="font-bold text-slate-700 block mb-1">End Date *</label>
+            <input type="date" id="leaveFormEndDate" required value="2026-12-25" onchange="recalcLeaveFormDays()" class="w-full border border-slate-300 rounded-lg px-3 py-2 font-bold text-slate-900">
+          </div>
+        </div>
+
+        <div class="p-2.5 bg-slate-50 rounded-xl border border-slate-200 text-xs flex items-center justify-between">
+          <span class="font-bold text-slate-700">Total Requested Leave Duration:</span>
+          <span id="leaveFormTotalDaysDisplay" class="font-black text-[#0284c7] text-sm">6 Days</span>
+        </div>
+
+        <div>
+          <label class="font-bold text-slate-700 block mb-1">Reason / Justification *</label>
+          <textarea id="leaveFormReason" required rows="2" placeholder="Provide reason for leave request..." class="w-full border border-slate-300 rounded-lg px-3 py-2 font-medium"></textarea>
+        </div>
+
+        <div class="flex items-center justify-end gap-2 pt-2 border-t border-slate-100">
+          <button type="button" onclick="closeModal('modalRequestLeave')" class="px-4 py-2 text-xs font-bold text-slate-600 hover:bg-slate-100 rounded-lg cursor-pointer">Cancel</button>
+          <button type="submit" class="px-5 py-2 text-xs font-bold bg-[#0284c7] hover:bg-[#0369a1] text-white rounded-lg shadow-xs cursor-pointer flex items-center gap-1.5">
+            <i data-lucide="send" class="w-4 h-4"></i>
+            <span>Submit Leave Request</span>
           </button>
         </div>
       </form>
