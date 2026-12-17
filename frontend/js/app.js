@@ -805,7 +805,7 @@ function renderCockpitDeposits(deposits) {
       : '<span class="badge-pill badge-paid">🟢 RETURNED TO CLIENT</span>';
 
     const actionBtn = isHeld && dep.category === 'GUARANTEE_CPO'
-      ? `<button onclick="openReturnCpoModal('${dep.id}', ${dep.amount}, '${dep.bank}')" class="bg-amber-600 hover:bg-amber-700 text-white font-bold text-xs px-2.5 py-1 rounded shadow-xs flex items-center gap-1 mx-auto">
+      ? `<button onclick="openReturnCpoModalByCpoId('${dep.id}')" class="bg-amber-600 hover:bg-amber-700 text-white font-bold text-xs px-2.5 py-1 rounded shadow-xs flex items-center gap-1 mx-auto cursor-pointer">
           <i data-lucide="corner-up-left" class="w-3 h-3"></i>
           <span>Return CPO</span>
         </button>`
@@ -1294,6 +1294,12 @@ async function importFromTaxEstimatorToCockpit() {
 // 4. CPO RETURN ACTION (HELD -> RETURNED)
 // -----------------------------------------------------------------------------
 let selectedDepositId = null;
+
+function openReturnCpoModalByCpoId(cpoId) {
+  const cpo = (currentCpos || []).find(c => c.id === cpoId) || (activeCockpitJob?.deposits || []).find(d => d.id === cpoId);
+  if (!cpo) return;
+  openReturnCpoModal(cpo.id, cpo.amount, cpo.bank || 'Bank of Abyssinia (BOA)');
+}
 
 function openReturnCpoModal(depositId, amount, bank) {
   selectedDepositId = depositId;
@@ -6376,9 +6382,9 @@ function renderCpoTable(cpos) {
 
     let actionBtn = `<span class="text-[11px] text-slate-400 font-semibold">Settled</span>`;
     if (isUnpaid) {
-      actionBtn = `<button onclick="openReturnCpoModal('${cpo.id}', ${cpo.amount}, '${cpo.bank}')" class="bg-rose-600 hover:bg-rose-700 text-white font-bold text-[11px] px-2.5 py-1 rounded shadow-2xs flex items-center gap-1 mx-auto cursor-pointer"><i data-lucide="alert-triangle" class="w-3.5 h-3.5"></i><span>Pay Remaining</span></button>`;
+      actionBtn = `<button onclick="openReturnCpoModalByCpoId('${escapeHtml(cpo.id)}')" class="bg-rose-600 hover:bg-rose-700 text-white font-bold text-[11px] px-2.5 py-1 rounded shadow-2xs flex items-center gap-1 mx-auto cursor-pointer"><i data-lucide="alert-triangle" class="w-3.5 h-3.5"></i><span>Pay Remaining</span></button>`;
     } else if (isHeld && cpo.category === 'GUARANTEE_CPO') {
-      actionBtn = `<button onclick="openReturnCpoModal('${cpo.id}', ${cpo.amount}, '${cpo.bank}')" class="bg-amber-600 hover:bg-amber-700 text-white font-bold text-[11px] px-2.5 py-1 rounded shadow-2xs flex items-center gap-1 mx-auto cursor-pointer"><i data-lucide="corner-up-left" class="w-3.5 h-3.5"></i><span>Return CPO</span></button>`;
+      actionBtn = `<button onclick="openReturnCpoModalByCpoId('${escapeHtml(cpo.id)}')" class="bg-amber-600 hover:bg-amber-700 text-white font-bold text-[11px] px-2.5 py-1 rounded shadow-2xs flex items-center gap-1 mx-auto cursor-pointer"><i data-lucide="corner-up-left" class="w-3.5 h-3.5"></i><span>Return CPO</span></button>`;
     }
 
     tr.innerHTML = `
