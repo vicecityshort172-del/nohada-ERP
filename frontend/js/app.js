@@ -6863,6 +6863,10 @@ function renderReceptionTable(entries) {
               <i data-lucide="eye" class="w-3.5 h-3.5"></i>
               <span>10 Docs</span>
             </button>
+            <button onclick="openLinkJobModal('${entry.id}')" class="px-2.5 py-1.5 rounded-lg ${entry.convertedFileRef ? 'bg-emerald-50 text-emerald-700 border border-emerald-200' : 'bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-300'} font-bold text-xs flex items-center gap-1 transition cursor-pointer shadow-2xs" title="Connect / Link to Blue Job File">
+              <i data-lucide="link" class="w-3.5 h-3.5"></i>
+              <span>${entry.convertedFileRef ? escapeHtml(entry.convertedFileRef) : 'Link Job File'}</span>
+            </button>
           </div>
         </td>
       </tr>
@@ -6870,6 +6874,63 @@ function renderReceptionTable(entries) {
   }).join('');
 
   refreshIcons();
+}
+
+function openLinkJobModal(id) {
+  const entry = findReceptionEntry(id);
+  if (!entry) return;
+
+  document.getElementById('linkReceptionEntryId').value = entry.id;
+  document.getElementById('linkClientName').textContent = entry.fullName || '-';
+  document.getElementById('linkRefBadge').textContent = entry.bookingRef || entry.id;
+  document.getElementById('linkClientDetails').textContent = `Phone: ${entry.phone || '-'} • Cargo: ${entry.cargoType || 'Customs Clearing'}`;
+
+  const selectEl = document.getElementById('linkJobFileSelect');
+  if (selectEl) {
+    const jobs = currentJobs || [];
+    if (jobs.length === 0) {
+      selectEl.innerHTML = `<option value="">— No active Job Files in registry —</option>`;
+    } else {
+      selectEl.innerHTML = jobs.map(j => {
+        const ref = j.fileRefNumber || j.id;
+        const isSelected = entry.convertedFileRef && (entry.convertedFileRef === ref);
+        return `<option value="${escapeHtml(ref)}" ${isSelected ? 'selected' : ''}>${escapeHtml(ref)} — ${escapeHtml(j.consignee?.name || 'Client')} (${j.operationPort || 'MOJ'})</option>`;
+      }).join('');
+    }
+  }
+
+  openModal('modalLinkJobFile');
+}
+
+async function submitLinkJobFile() {
+  const entryId = document.getElementById('linkReceptionEntryId')?.value;
+  const jobFileRef = document.getElementById('linkJobFileSelect')?.value;
+
+  if (!entryId || !jobFileRef) {
+    showToast('Please select an active Job File Ref No.', 'warning');
+    return;
+  }
+
+  const safeId = (entryId || '').replace(/\//g, '-');
+
+  try {
+    const res = await fetch(`/api/reception/${safeId}/link-job`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ jobFileRef })
+    });
+    const data = await res.json();
+    if (data.success) {
+      closeModal('modalLinkJobFile');
+      await loadReceptionView();
+      await loadJobsTable();
+      showToast(`Connected Reception Booking to Job File ${jobFileRef}! 10 Docs live in Cockpit.`, 'success');
+    } else {
+      showToast(data.error || 'Failed to link Job File', 'error');
+    }
+  } catch (err) {
+    showToast('Error linking Job File: ' + err.message, 'error');
+  }
 }
 
 function filterReceptionTable() {

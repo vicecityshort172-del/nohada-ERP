@@ -2403,6 +2403,39 @@ app.post('/api/reception/:id/convert-to-job', (req, res) => {
   res.json({ success: true, message: `Reception entry converted to Job File ${fileRef}`, job: newJob });
 });
 
+// Link/Connect a Reception Booking to an existing Blue Job File
+app.put('/api/reception/:id/link-job', (req, res) => {
+  const db = readDB();
+  initReceptionData(db);
+
+  const entry = findReceptionEntryById(db.reception, req.params.id);
+  if (!entry) {
+    return res.status(404).json({ error: 'Reception entry not found' });
+  }
+
+  const { jobFileRef } = req.body || {};
+  if (!jobFileRef) {
+    return res.status(400).json({ error: 'Please select or provide a Job File Reference Number.' });
+  }
+
+  const cleanJobRef = String(jobFileRef).trim();
+  const job = (db.jobs || []).find(j =>
+    (j.fileRefNumber || '').toLowerCase() === cleanJobRef.toLowerCase() ||
+    (j.fileRefNumber || '').replace(/\//g, '-').toLowerCase() === cleanJobRef.replace(/\//g, '-').toLowerCase()
+  );
+
+  entry.convertedFileRef = cleanJobRef;
+  if (job) {
+    entry.convertedJobId = job.id;
+    job.documents = entry.documents || job.documents;
+    job.linkedReceptionRef = entry.id;
+  }
+  entry.updatedAt = new Date().toISOString();
+
+  writeDB(db);
+  res.json({ success: true, message: `Connected Reception Booking (${entry.bookingRef}) to Job File ${cleanJobRef}`, entry, job });
+});
+
 // GET Finance Summary
 app.get('/api/finance/summary', (req, res) => {
   const db = readDB();
