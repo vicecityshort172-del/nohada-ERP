@@ -7509,6 +7509,24 @@ async function submitNewJobFromPage() {
   const depositAttachmentEl = document.getElementById('newjobDepositAttachmentInput');
 
   let firstInvalid = null;
+  const fileRefEl = document.getElementById('njFileRef');
+  const fileRefNumber = (fileRefEl?.value || '').trim();
+
+  if (!fileRefNumber) {
+    markFieldInvalid(fileRefEl, 'Company File Ref No. is required *');
+    firstInvalid = firstInvalid || fileRefEl;
+  } else {
+    const cleanRef = fileRefNumber.replace(/-/g, '/').toLowerCase();
+    const isDuplicate = (currentJobs || []).some(j =>
+      (j.fileRefNumber || '').replace(/-/g, '/').toLowerCase() === cleanRef ||
+      (j.id || '').replace(/-/g, '/').toLowerCase() === cleanRef
+    );
+    if (isDuplicate) {
+      markFieldInvalid(fileRefEl, `File Ref No. "${fileRefNumber}" is already registered for another client! Must be unique.`);
+      firstInvalid = firstInvalid || fileRefEl;
+    }
+  }
+
   if (!consigneeName) { markFieldInvalid(consigneeEl, 'Consignee Name is required *'); firstInvalid = firstInvalid || consigneeEl; }
   if (!consigneeTin) { markFieldInvalid(tinEl, 'TIN Number is required *'); firstInvalid = firstInvalid || tinEl; }
   if (!consigneePhone) { markFieldInvalid(phoneEl, 'Phone Number is required *'); firstInvalid = firstInvalid || phoneEl; }

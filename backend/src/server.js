@@ -704,9 +704,27 @@ app.post('/api/jobs', (req, res) => {
   if (!consigneeName) {
     return res.status(400).json({ error: 'Consignee Name is required.' });
   }
+  if (!fileRefNumber || !String(fileRefNumber).trim()) {
+    return res.status(400).json({ error: 'Company File Ref No. is required.' });
+  }
+
+  const cleanFileRef = String(fileRefNumber).trim();
+
+  // Enforce STRICT UNIQUENESS across all Job Files
+  const existingJob = (db.jobs || []).find(j =>
+    (j.fileRefNumber || '').toLowerCase() === cleanFileRef.toLowerCase() ||
+    (j.fileRefNumber || '').replace(/\//g, '-').toLowerCase() === cleanFileRef.replace(/\//g, '-').toLowerCase()
+  );
+
+  if (existingJob) {
+    return res.status(400).json({
+      error: `Company File Ref No. "${cleanFileRef}" is already registered for client "${existingJob.consignee?.name || 'another client'}". File Ref No. must be unique.`
+    });
+  }
+
   const safeBlNumber = (blNumber && String(blNumber).trim()) ? String(blNumber).trim() : 'PENDING';
 
-  const generatedRef = fileRefNumber || `ABM${String(db.jobs.length + 246).padStart(5, '0')}/26`;
+  const generatedRef = cleanFileRef;
   const jobId = generatedRef.replace(/\//g, '-');
 
   const initialDeposits = [];
