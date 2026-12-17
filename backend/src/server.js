@@ -527,9 +527,7 @@ app.get('/api/jobs', (req, res) => {
   let jobs = db.jobs.map(job => {
     // calculate ledger totals
     const totalDeposits = (job.deposits || []).reduce((sum, d) => sum + (Number(d.amount) || 0), 0);
-    const operatingCash = (job.deposits || [])
-      .filter(d => d.category === 'OPERATIONAL_CASH')
-      .reduce((sum, d) => sum + (Number(d.amount) || 0), 0);
+    const operatingCash = totalDeposits;
     const totalExpenses = (job.expenses || []).reduce((sum, e) => sum + (Number(e.amount) || 0), 0);
     const netBalance = operatingCash - totalExpenses;
     

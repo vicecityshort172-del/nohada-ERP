@@ -582,13 +582,11 @@ async function loadJobCockpit(jobId = 'ABM00240-26') {
       }
     }
 
-    // Calculate live financial summary from deposits & itemized expenses
+    // Calculate live financial summary from all deposits & itemized expenses (100% summed!)
     const depositsList = job.deposits || [];
     const expensesList = job.expenses || [];
 
-    const opCash = depositsList
-      .filter(d => d.category === 'OPERATIONAL_CASH' || (d.type && d.type !== 'CPO Guarantee'))
-      .reduce((s, d) => s + (Number(d.amount) || 0), 0);
+    const opCash = depositsList.reduce((s, d) => s + (Number(d.amount) || 0), 0);
 
     const expSum = expensesList.reduce((s, e) => s + (Number(e.amount) || 0), 0);
     const svc = Number(job.billing?.serviceChargeEtb || 0) + Number(job.billing?.officeChargeEtb || 0);
