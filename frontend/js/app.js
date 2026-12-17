@@ -7659,7 +7659,6 @@ async function submitNewJobFromPage() {
   }
 
   const division = document.getElementById('njDivision')?.value || 'ABM';
-  const fileRefNumber = (document.getElementById('njFileRef')?.value || '').trim();
   const decNumber = (document.getElementById('njDecNumber')?.value || '').trim();
   const assignedStaff = document.getElementById('njStaff')?.value || 'Imran (0911525317)';
   const customerName = (document.getElementById('njCustomerName')?.value || '').trim();
