@@ -582,11 +582,18 @@ async function loadJobCockpit(jobId = 'ABM00240-26') {
       }
     }
 
-    // Populate Financial Summary cards (0.00 ETB when empty — never sample numbers!)
-    const summary = job.financialSummary || {};
-    const opCash = Number(summary.totalOperatingCash ?? 0);
-    const totalExp = Number(summary.totalBilled ?? summary.totalExpenses ?? 0);
-    const netBal = Number(summary.netBalance ?? (opCash - totalExp));
+    // Calculate live financial summary from deposits & itemized expenses
+    const depositsList = job.deposits || [];
+    const expensesList = job.expenses || [];
+
+    const opCash = depositsList
+      .filter(d => d.category === 'OPERATIONAL_CASH' || (d.type && d.type !== 'CPO Guarantee'))
+      .reduce((s, d) => s + (Number(d.amount) || 0), 0);
+
+    const expSum = expensesList.reduce((s, e) => s + (Number(e.amount) || 0), 0);
+    const svc = Number(job.billing?.serviceChargeEtb || 0) + Number(job.billing?.officeChargeEtb || 0);
+    const totalExp = expSum + svc;
+    const netBal = opCash - totalExp;
 
     document.getElementById('sumOperatingDeposit').textContent = `${opCash.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} ETB`;
     document.getElementById('sumTotalExpenses').textContent = `${totalExp.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} ETB`;

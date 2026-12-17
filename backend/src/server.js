@@ -1635,6 +1635,45 @@ app.post('/api/finance/petty-cash', (req, res) => {
     createdAt: new Date().toISOString()
   };
 
+  // Sync to Job File Expenses or Deposits if linkedJobRef is provided
+  if (linkedJobRef && String(linkedJobRef).trim().length > 0) {
+    const cleanRef = String(linkedJobRef).trim().toLowerCase().replace(/-/g, '/');
+    const matchedJob = (db.jobs || []).find(j =>
+      (j.fileRefNumber || '').toLowerCase().replace(/-/g, '/') === cleanRef ||
+      (j.id || '').toLowerCase().replace(/-/g, '/') === cleanRef
+    );
+
+    if (matchedJob) {
+      if (typeNormalized === 'WOCHI') {
+        if (!matchedJob.expenses) matchedJob.expenses = [];
+        matchedJob.expenses.push({
+          id: `exp-pc-${Date.now()}`,
+          date: newEntry.date,
+          category: newEntry.category || 'Petty Cash Disbursed',
+          description: `[Petty Cash WOCHI] ${newEntry.description}`,
+          currency: 'ETB',
+          originalAmount: newEntry.amount,
+          exchangeRate: 1,
+          amount: newEntry.amount,
+          paidTo: newEntry.fromPerson || 'Office Cashier',
+          receiptNo: `PC-${newEntry.id.slice(-4)}`
+        });
+      } else {
+        if (!matchedJob.deposits) matchedJob.deposits = [];
+        matchedJob.deposits.push({
+          id: `dep-pc-${Date.now()}`,
+          date: newEntry.date,
+          amount: newEntry.amount,
+          type: 'Bank Transfer / Telebirr',
+          bank: newEntry.accountSource || 'Abmehut Telebirr',
+          category: 'OPERATIONAL_CASH',
+          purpose: `[Petty Cash GEBI] ${newEntry.description}`,
+          status: 'ACTIVE'
+        });
+      }
+    }
+  }
+
   db.pettyCash.unshift(newEntry);
   writeDB(db);
 
