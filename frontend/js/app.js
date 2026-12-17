@@ -6267,39 +6267,66 @@ function filterAndRenderCpos() {
       (c.blNumber || '').toLowerCase().includes(cpoSearchTerm) ||
       (c.bank || '').toLowerCase().includes(cpoSearchTerm) ||
       (c.type || '').toLowerCase().includes(cpoSearchTerm) ||
-      (c.remarks || '').toLowerCase().includes(cpoSearchTerm) ||
-      (c.purpose || '').toLowerCase().includes(cpoSearchTerm) ||
-      (c.returnedTo || '').toLowerCase().includes(cpoSearchTerm)
+function filterAndRenderCpos() {
+  let list = [...currentCpos];
+
+  // Quick search
+  if (cpoSearchTerm) {
+    const q = cpoSearchTerm.toLowerCase();
+    list = list.filter(c =>
+      (c.fileRefNumber || '').toLowerCase().includes(q) ||
+      (c.consigneeName || '').toLowerCase().includes(q) ||
+      (c.blNumber || '').toLowerCase().includes(q) ||
+      (c.bank || '').toLowerCase().includes(q) ||
+      (c.purpose || '').toLowerCase().includes(q) ||
+      (c.remarks || '').toLowerCase().includes(q)
     );
   }
 
-  // Bank filter
-  if (cpoFilterBank !== 'ALL') {
-    list = list.filter(c => (c.bank || '').toLowerCase().includes(cpoFilterBank.toLowerCase()));
+  // Status filter (ALL, HELD, RETURNED, UNPAID)
+  if (currentCpoStatusFilter !== 'ALL') {
+    if (currentCpoStatusFilter === 'UNPAID') {
+      list = list.filter(c => c.status === 'UNPAID' || Number(c.netBalance || 0) < 0);
+    } else {
+      list = list.filter(c => c.status === currentCpoStatusFilter);
+    }
   }
 
-  // Status filter
-  if (cpoFilterStatus !== 'ALL') {
-    list = list.filter(c => c.status === cpoFilterStatus);
-  }
+  // Update 4 Metric Summary Cards
+  const totalExp = (currentCpos || []).reduce((s, c) => s + (Number(c.amount) || 0), 0);
+  const heldCount = (currentCpos || []).filter(c => c.status === 'HELD').length;
+  const returnedCount = (currentCpos || []).filter(c => c.status === 'RETURNED').length;
+  const unpaidCount = (currentCpos || []).filter(c => c.status === 'UNPAID' || Number(c.netBalance || 0) < 0).length;
 
-  // Type filter
-  if (cpoFilterType !== 'ALL') {
-    list = list.filter(c => (c.type || '') === cpoFilterType);
+  if (document.getElementById('cpoTotalExposureCard')) {
+    document.getElementById('cpoTotalExposureCard').innerHTML = `${totalExp.toLocaleString('en-US', { minimumFractionDigits: 2 })} <span class="text-xs font-bold text-slate-500">ETB</span>`;
+  }
+  if (document.getElementById('cpoHeldCardCount')) {
+    document.getElementById('cpoHeldCardCount').textContent = `${heldCount} Held Guarantees`;
+  }
+  if (document.getElementById('cpoReturnedCardCount')) {
+    document.getElementById('cpoReturnedCardCount').textContent = `${returnedCount} Returned`;
+  }
+  if (document.getElementById('cpoUnpaidCardCount')) {
+    document.getElementById('cpoUnpaidCardCount').textContent = `${unpaidCount} Unpaid Files`;
   }
 
   filteredCposList = list;
   renderCpoTable(filteredCposList);
 }
 
-function changeCpoPageSize(newSize) {
-  cpoPageSize = newSize;
-  cpoCurrentPage = 1;
-  filterAndRenderCpos();
-}
-
-function setCpoPage(pageNum) {
-  cpoCurrentPage = pageNum;
+function filterCpoByStatus(status) {
+  currentCpoStatusFilter = status;
+  ['ALL', 'HELD', 'RETURNED', 'UNPAID'].forEach(s => {
+    const btn = document.getElementById(`cpo-status-${s}`);
+    if (btn) {
+      if (s === status) {
+        btn.className = 'px-3 py-1 rounded bg-slate-800 text-white shadow-2xs font-bold';
+      } else {
+        btn.className = 'px-3 py-1 rounded text-slate-600 hover:bg-slate-200 font-bold';
+      }
+    }
+  });
   filterAndRenderCpos();
 }
 
@@ -6328,31 +6355,31 @@ function renderCpoTable(cpos) {
   renderPaginationControls('cpoPaginationControls', cpoCurrentPage, totalPages, 'setCpoPage');
 
   if (pageItems.length === 0) {
-    tbody.innerHTML = `<tr><td colspan="10" class="text-center py-8 text-slate-400 italic">No CPO guarantee or deposit records found matching your filters.</td></tr>`;
+    tbody.innerHTML = `<tr><td colspan="9" class="text-center py-8 text-slate-400 italic font-medium">No CPO guarantee or deposit records found matching your filters.</td></tr>`;
     refreshIcons();
     return;
   }
 
   pageItems.forEach((cpo, index) => {
     const tr = document.createElement('tr');
-    tr.className = 'border-b border-slate-100 hover:bg-slate-50 transition';
+    tr.className = 'border-b border-slate-100 hover:bg-slate-50 transition text-xs';
 
+    const isUnpaid = cpo.status === 'UNPAID' || Number(cpo.netBalance || 0) < 0;
     const isHeld = cpo.status === 'HELD';
-    const statusBadge = isHeld
-      ? '<span class="badge-pill badge-held">🟡 HELD AT BANK</span>'
-      : '<span class="badge-pill badge-paid">🟢 RETURNED</span>';
 
-    const actionBtn = isHeld && cpo.category === 'GUARANTEE_CPO'
-      ? `<button onclick="openReturnCpoModal('${cpo.id}', ${cpo.amount}, '${cpo.bank}')" class="bg-amber-600 hover:bg-amber-700 text-white font-bold text-xs px-2.5 py-1 rounded shadow-xs flex items-center gap-1 mx-auto">
-          <i data-lucide="corner-up-left" class="w-3 h-3"></i>
-          <span>Return CPO</span>
-        </button>`
-      : `<span class="text-[11px] text-slate-400 font-semibold">Settled</span>`;
+    let statusBadge = '<span class="px-2 py-0.5 rounded bg-emerald-100 text-emerald-800 font-extrabold text-[10px] uppercase">🟢 RETURNED / SETTLED</span>';
+    if (isUnpaid) {
+      statusBadge = '<span class="px-2 py-0.5 rounded bg-rose-100 text-rose-800 font-extrabold text-[10px] uppercase">🔴 UNPAID DEBT</span>';
+    } else if (isHeld) {
+      statusBadge = '<span class="px-2 py-0.5 rounded bg-amber-100 text-amber-800 font-extrabold text-[10px] uppercase">🟡 HELD AT BANK</span>';
+    }
 
-    const returnDetails = cpo.returnedTo
-      ? `<div class="text-[11px] text-emerald-800 font-bold">To: ${cpo.returnedTo}</div>
-         <div class="text-[10px] text-slate-500">Date: ${cpo.returnDate || ''}</div>`
-      : `<span class="text-[11px] text-slate-400 italic">Held in Vault</span>`;
+    let actionBtn = `<span class="text-[11px] text-slate-400 font-semibold">Settled</span>`;
+    if (isUnpaid) {
+      actionBtn = `<button onclick="openReturnCpoModal('${cpo.id}', ${cpo.amount}, '${cpo.bank}')" class="bg-rose-600 hover:bg-rose-700 text-white font-bold text-[11px] px-2.5 py-1 rounded shadow-2xs flex items-center gap-1 mx-auto cursor-pointer"><i data-lucide="alert-triangle" class="w-3.5 h-3.5"></i><span>Pay Remaining</span></button>`;
+    } else if (isHeld && cpo.category === 'GUARANTEE_CPO') {
+      actionBtn = `<button onclick="openReturnCpoModal('${cpo.id}', ${cpo.amount}, '${cpo.bank}')" class="bg-amber-600 hover:bg-amber-700 text-white font-bold text-[11px] px-2.5 py-1 rounded shadow-2xs flex items-center gap-1 mx-auto cursor-pointer"><i data-lucide="corner-up-left" class="w-3.5 h-3.5"></i><span>Return CPO</span></button>`;
+    }
 
     tr.innerHTML = `
       <td class="text-center font-bold text-slate-400 text-xs">${startIndex + index + 1}</td>
@@ -6360,19 +6387,18 @@ function renderCpoTable(cpos) {
         <span class="font-extrabold text-sky-800 text-xs cursor-pointer hover:underline" onclick="loadJobCockpit('${cpo.jobId}')">${cpo.fileRefNumber}</span>
       </td>
       <td>
-        <div class="font-bold text-slate-900 text-xs">${cpo.consigneeName}</div>
-        <div class="text-[10px] text-slate-500">B/L: ${cpo.blNumber}</div>
+        <div class="font-bold text-slate-900 text-xs">${escapeHtml(cpo.consigneeName)}</div>
+        <div class="text-[10px] text-slate-500">B/L: ${escapeHtml(cpo.blNumber)}</div>
       </td>
       <td>
-        <span class="bg-slate-100 text-slate-800 px-2 py-0.5 rounded text-xs font-semibold">${cpo.bank}</span>
+        <span class="bg-slate-100 text-slate-800 px-2 py-0.5 rounded text-xs font-semibold">${escapeHtml(cpo.bank)}</span>
       </td>
       <td>
-        <span class="font-bold text-xs ${cpo.category === 'GUARANTEE_CPO' ? 'text-amber-800' : 'text-sky-800'}">${cpo.type}</span>
+        <span class="font-bold text-xs ${cpo.category === 'GUARANTEE_CPO' ? 'text-amber-800' : 'text-sky-800'}">${escapeHtml(cpo.type)}</span>
       </td>
-      <td class="font-black text-slate-900 text-xs tabular-nums text-right">${Number(cpo.amount).toLocaleString()}.00 ETB</td>
-      <td>${statusBadge}</td>
-      <td>${returnDetails}</td>
-      <td class="text-xs text-slate-600 max-w-xs truncate">${cpo.remarks || cpo.purpose || '-'}</td>
+      <td class="font-black text-slate-900 text-xs tabular-nums text-right">${Number(cpo.amount).toLocaleString('en-US', { minimumFractionDigits: 2 })} ETB</td>
+      <td class="text-center">${statusBadge}</td>
+      <td class="text-xs text-slate-600 max-w-xs truncate">${escapeHtml(cpo.remarks || cpo.purpose || '-')}</td>
       <td class="text-center">${actionBtn}</td>
     `;
     tbody.appendChild(tr);

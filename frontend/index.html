@@ -1304,131 +1304,75 @@
           </div>
         </div>
 
-        <!-- 3 CPO METRIC CARDS -->
-        <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
-          <div class="bg-white border border-slate-200 rounded-xl p-4 shadow-xs">
+        <!-- 4 CPO METRIC CARDS (Matching Overview Style) -->
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+          <div class="bg-white border border-slate-200 rounded-xl p-4 shadow-2xs">
             <div class="flex items-center gap-2 text-xs font-bold uppercase text-slate-500">
               <i data-lucide="shield" class="w-4 h-4 text-sky-600"></i>
               <span>Total CPO Exposure</span>
             </div>
-            <div class="text-2xl font-black text-slate-900 mt-2">3,450,000.00 <span class="text-xs font-bold text-slate-500">ETB</span></div>
+            <div class="text-2xl font-black text-slate-900 mt-2" id="cpoTotalExposureCard">0.00 <span class="text-xs font-bold text-slate-500">ETB</span></div>
             <span class="text-[10px] text-slate-400 mt-1 block">Active Empty Container Security Guarantees</span>
           </div>
 
-          <div class="bg-white border-2 border-amber-300 rounded-xl p-4 shadow-xs bg-amber-50/30">
+          <div class="bg-white border-2 border-amber-300 rounded-xl p-4 shadow-2xs bg-amber-50/30">
             <div class="flex items-center gap-2 text-xs font-bold uppercase text-amber-800">
               <i data-lucide="lock" class="w-4 h-4 text-amber-600"></i>
               <span>Currently HELD in Bank Vaults</span>
             </div>
-            <div class="text-2xl font-black text-amber-900 mt-2" id="cpoHeldCardCount">5 Held Guarantees</div>
-            <span class="text-[10px] text-amber-700 mt-1 block">Awaiting Interchange Empty Return Verification</span>
+            <div class="text-2xl font-black text-amber-900 mt-2" id="cpoHeldCardCount">0 Held Guarantees</div>
+            <span class="text-[10px] text-amber-700 mt-1 block">Awaiting Empty Return Verification</span>
           </div>
 
-          <div class="bg-white border-2 border-emerald-300 rounded-xl p-4 shadow-xs bg-emerald-50/30">
+          <div class="bg-white border-2 border-emerald-300 rounded-xl p-4 shadow-2xs bg-emerald-50/30">
             <div class="flex items-center gap-2 text-xs font-bold uppercase text-emerald-800">
               <i data-lucide="check-circle" class="w-4 h-4 text-emerald-600"></i>
               <span>Returned to Customer Agents</span>
             </div>
-            <div class="text-2xl font-black text-emerald-900 mt-2" id="cpoReturnedCardCount">2 Returned</div>
-            <span class="text-[10px] text-emerald-700 mt-1 block">Successfully Handed Over & Closed</span>
+            <div class="text-2xl font-black text-emerald-900 mt-2" id="cpoReturnedCardCount">0 Returned</div>
+            <span class="text-[10px] text-emerald-700 mt-1 block">Successfully Handed Over &amp; Settled</span>
+          </div>
+
+          <div class="bg-white border-2 border-rose-300 rounded-xl p-4 shadow-2xs bg-rose-50/30">
+            <div class="flex items-center gap-2 text-xs font-bold uppercase text-rose-800">
+              <i data-lucide="alert-triangle" class="w-4 h-4 text-rose-600"></i>
+              <span>Unpaid Client Debt / Overdue</span>
+            </div>
+            <div class="text-2xl font-black text-rose-900 mt-2" id="cpoUnpaidCardCount">0 Unpaid Files</div>
+            <span class="text-[10px] text-rose-700 mt-1 block">Requires Debt Settlement Before Release</span>
           </div>
         </div>
 
-        <!-- CPO SEARCH & FILTER SUITE -->
-        <div class="bg-white border border-slate-200 rounded-xl p-4 shadow-xs space-y-3">
-          <div class="flex items-center justify-between border-b border-slate-100 pb-2.5">
-            <div class="flex items-center gap-2 text-xs font-bold text-slate-800 uppercase tracking-wider">
-              <i data-lucide="search" class="w-4 h-4 text-sky-600"></i>
-              <span>CPO & Security Guarantees Search & Filters</span>
-            </div>
-            <button onclick="resetCpoFilters()" class="text-xs font-semibold text-rose-600 hover:text-rose-700 flex items-center gap-1 hover:underline">
-              <i data-lucide="rotate-ccw" class="w-3.5 h-3.5"></i>
-              <span>Reset Filters</span>
-            </button>
+        <!-- CPO SEARCH & FILTER BAR -->
+        <div class="bg-white border border-slate-200 rounded-xl p-4 shadow-xs flex flex-wrap items-center justify-between gap-3">
+          <div class="relative flex-1 min-w-[240px] max-w-md">
+            <i data-lucide="search" class="w-3.5 h-3.5 absolute left-3 top-1/2 -translate-y-1/2 text-slate-400"></i>
+            <input type="text" id="cpoQuickSearchInput" onkeyup="handleCpoSearch(event)" placeholder="Search client, file ref, B/L, remarks..." class="w-full pl-9 pr-3 py-2 text-xs border border-slate-300 rounded-lg focus:outline-none focus:ring-1 focus:ring-sky-500 font-medium">
           </div>
 
-          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
-            <!-- Search Text Input -->
-            <div>
-              <label class="text-[11px] font-bold text-slate-600 uppercase">Quick Search</label>
-              <div class="relative mt-1">
-                <i data-lucide="search" class="w-3.5 h-3.5 absolute left-3 top-2.5 text-slate-400"></i>
-                <input type="text" id="cpoQuickSearchInput" onkeyup="handleCpoSearch(event)" placeholder="Search client, file ref, B/L, remarks..." class="w-full pl-9 pr-3 py-2 text-xs border border-slate-300 rounded-lg focus:outline-none focus:ring-1 focus:ring-sky-500">
-              </div>
-            </div>
-
-            <!-- Bank Filter -->
-            <div>
-              <label class="text-[11px] font-bold text-slate-600 uppercase">Bank Account</label>
-              <select id="cpoFilterBankSelect" onchange="applyCpoDropdownFilters()" class="w-full mt-1 px-3 py-2 text-xs border border-slate-300 rounded-lg focus:outline-none focus:ring-1 focus:ring-sky-500 bg-white">
-                <option value="ALL">All Banks</option>
-                <option value="Abyssinia">Bank of Abyssinia (BOA)</option>
-                <option value="Ethiopia">Commercial Bank of Ethiopia (CBE)</option>
-                <option value="Awash">Awash Bank</option>
-                <option value="Abukii">Abukii Bank</option>
-                <option value="Gulf">Gulf Badr Group</option>
-                <option value="NIB">NIB International Bank</option>
-              </select>
-            </div>
-
-            <!-- Status Filter -->
-            <div>
-              <label class="text-[11px] font-bold text-slate-600 uppercase">Status</label>
-              <select id="cpoFilterStatusSelect" onchange="applyCpoDropdownFilters()" class="w-full mt-1 px-3 py-2 text-xs border border-slate-300 rounded-lg focus:outline-none focus:ring-1 focus:ring-sky-500 bg-white">
-                <option value="ALL">All Statuses (Held & Returned)</option>
-                <option value="HELD">🟡 Held Only (In Bank Vault)</option>
-                <option value="RETURNED">🟢 Returned Only (Settled)</option>
-              </select>
-            </div>
-
-            <!-- Type Filter -->
-            <div>
-              <label class="text-[11px] font-bold text-slate-600 uppercase">Deposit / Guarantee Type</label>
-              <select id="cpoFilterTypeSelect" onchange="applyCpoDropdownFilters()" class="w-full mt-1 px-3 py-2 text-xs border border-slate-300 rounded-lg focus:outline-none focus:ring-1 focus:ring-sky-500 bg-white">
-                <option value="ALL">All Payment Types</option>
-                <option value="CPO Guarantee">CPO (Cashier's Payment Order)</option>
-                <option value="Bank Transfer">Bank Transfer</option>
-                <option value="Cash">Cash Deposit</option>
-              </select>
-            </div>
+          <!-- Status Filter Buttons (All, Held, Returned, Unpaid) -->
+          <div class="flex items-center gap-1 bg-slate-100 p-1 rounded-lg border border-slate-200 font-bold text-xs">
+            <button onclick="filterCpoByStatus('ALL')" id="cpo-status-ALL" class="px-3 py-1 rounded bg-slate-800 text-white shadow-2xs">All</button>
+            <button onclick="filterCpoByStatus('HELD')" id="cpo-status-HELD" class="px-3 py-1 rounded text-amber-800 hover:bg-amber-100">Held</button>
+            <button onclick="filterCpoByStatus('RETURNED')" id="cpo-status-RETURNED" class="px-3 py-1 rounded text-emerald-800 hover:bg-emerald-100">Returned</button>
+            <button onclick="filterCpoByStatus('UNPAID')" id="cpo-status-UNPAID" class="px-3 py-1 rounded text-rose-800 hover:bg-rose-100">Unpaid</button>
           </div>
         </div>
 
         <!-- CPO TABLE & FULL PAGINATION -->
         <div class="bg-white border border-slate-200 rounded-xl shadow-xs overflow-hidden">
-          <!-- Quick Status & Bank Filter Pills Bar -->
-          <div class="p-3 border-b border-slate-200 flex flex-col md:flex-row md:items-center justify-between gap-3 bg-slate-50 text-xs">
-            <!-- Bank Pills -->
-            <div class="flex flex-wrap items-center gap-1">
-              <span class="font-bold text-slate-600 mr-1.5">Bank Pills:</span>
-              <button onclick="filterCpoByBank('ALL')" id="cpo-bank-ALL" class="px-2.5 py-1 font-bold rounded bg-[#0284c7] text-white">All Banks</button>
-              <button onclick="filterCpoByBank('Abyssinia')" id="cpo-bank-Abyssinia" class="px-2.5 py-1 font-bold rounded text-slate-600 hover:bg-slate-200">BOA</button>
-              <button onclick="filterCpoByBank('Ethiopia')" id="cpo-bank-Ethiopia" class="px-2.5 py-1 font-bold rounded text-slate-600 hover:bg-slate-200">CBE</button>
-              <button onclick="filterCpoByBank('Awash')" id="cpo-bank-Awash" class="px-2.5 py-1 font-bold rounded text-slate-600 hover:bg-slate-200">Awash</button>
-              <button onclick="filterCpoByBank('Abukii')" id="cpo-bank-Abukii" class="px-2.5 py-1 font-bold rounded text-slate-600 hover:bg-slate-200">Abukii</button>
-            </div>
-
-            <!-- Status Filter Buttons -->
-            <div class="flex items-center gap-1 bg-white p-1 rounded-lg border border-slate-200 font-bold">
-              <button onclick="filterCpoByStatus('ALL')" id="cpo-status-ALL" class="px-2.5 py-0.5 rounded bg-slate-800 text-white">All</button>
-              <button onclick="filterCpoByStatus('HELD')" id="cpo-status-HELD" class="px-2.5 py-0.5 rounded text-amber-700 hover:bg-amber-50">Held</button>
-              <button onclick="filterCpoByStatus('RETURNED')" id="cpo-status-RETURNED" class="px-2.5 py-0.5 rounded text-emerald-700 hover:bg-emerald-50">Returned</button>
-            </div>
-          </div>
-
           <!-- CPO Master Table -->
           <div class="overflow-x-auto">
-            <table class="custom-table" id="cpoMasterTable">
+            <table class="custom-table text-xs" id="cpoMasterTable">
               <thead>
-                <tr>
+                <tr class="bg-slate-50 border-b border-slate-200 text-slate-700 font-bold">
                   <th class="w-10 text-center">NO</th>
                   <th>FILE REF</th>
                   <th>CONSIGNEE (CLIENT)</th>
                   <th>BANK ACCOUNT</th>
                   <th>DEPOSIT TYPE</th>
                   <th class="text-right">AMOUNT (ETB)</th>
-                  <th>STATUS</th>
-                  <th>HANDOVER DETAILS</th>
+                  <th class="text-center">STATUS</th>
                   <th>REMARKS / PURPOSE</th>
                   <th class="text-center w-28">ACTION</th>
                 </tr>
@@ -2715,23 +2659,36 @@
           </div>
         </div>
 
-        <!-- Selected File 4 Summary Cards -->
-        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-          <div class="bg-white border border-slate-200 rounded-xl p-5 shadow-2xs flex flex-col justify-between space-y-2">
-            <span class="text-xs font-medium text-slate-500">Selected File Cash In</span>
-            <strong id="finDeskCash" class="text-xl font-bold text-slate-900 tabular-nums">0.00 ETB</strong>
+        <!-- Selected File 3 Summary Cards (Matching Overview Style) -->
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+          <div class="bg-white border border-slate-200 rounded-xl p-5 shadow-2xs flex items-center justify-between">
+            <div>
+              <span class="text-xs font-medium text-slate-500 block">Total Operating Deposit</span>
+              <strong id="finDeskCash" class="text-2xl font-bold text-slate-900 mt-1 block tabular-nums">0.00 ETB</strong>
+            </div>
+            <div class="w-10 h-10 rounded-xl bg-sky-50 text-[#0284c7] flex items-center justify-center font-bold">
+              <i data-lucide="wallet" class="w-5 h-5"></i>
+            </div>
           </div>
-          <div class="bg-white border border-slate-200 rounded-xl p-5 shadow-2xs flex flex-col justify-between space-y-2">
-            <span class="text-xs font-medium text-slate-500">Selected File Expenses</span>
-            <strong id="finDeskExp" class="text-xl font-bold text-rose-700 tabular-nums">0.00 ETB</strong>
+
+          <div class="bg-white border border-slate-200 rounded-xl p-5 shadow-2xs flex items-center justify-between">
+            <div>
+              <span class="text-xs font-medium text-slate-500 block">Total Disbursed Expense</span>
+              <strong id="finDeskExp" class="text-2xl font-bold text-rose-700 mt-1 block tabular-nums">0.00 ETB</strong>
+            </div>
+            <div class="w-10 h-10 rounded-xl bg-rose-50 text-rose-600 flex items-center justify-center font-bold">
+              <i data-lucide="receipt" class="w-5 h-5"></i>
+            </div>
           </div>
-          <div class="bg-white border border-slate-200 rounded-xl p-5 shadow-2xs flex flex-col justify-between space-y-2">
-            <span class="text-xs font-medium text-slate-500">Selected File Net Balance</span>
-            <strong id="finDeskBal" class="text-xl font-bold text-[#0284c7] tabular-nums">0.00 ETB</strong>
-          </div>
-          <div class="bg-white border border-slate-200 rounded-xl p-5 shadow-2xs flex flex-col justify-between space-y-2">
-            <span class="text-xs font-medium text-slate-500">Held CPOs on File</span>
-            <strong id="finDeskCpo" class="text-xl font-bold text-amber-700 tabular-nums">0.00 ETB</strong>
+
+          <div class="bg-white border border-slate-200 rounded-xl p-5 shadow-2xs flex items-center justify-between">
+            <div>
+              <span class="text-xs font-medium text-slate-500 block">Net Reconciled Balance</span>
+              <strong id="finDeskBal" class="text-2xl font-bold text-[#0284c7] mt-1 block tabular-nums">0.00 ETB</strong>
+            </div>
+            <div class="w-10 h-10 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center font-bold">
+              <i data-lucide="scale" class="w-5 h-5"></i>
+            </div>
           </div>
         </div>
 
