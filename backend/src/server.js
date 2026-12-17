@@ -2447,11 +2447,47 @@ app.put('/api/reception/:id/link-job', (req, res) => {
     entry.convertedJobId = job.id;
     job.documents = entry.documents || job.documents;
     job.linkedReceptionRef = entry.id;
+  } else {
+    const newJob = {
+      id: cleanJobRef.replace(/\//g, '-'),
+      fileRefNumber: cleanJobRef,
+      consignee: {
+        name: entry.fullName + (entry.companyName ? ` (${entry.companyName})` : ''),
+        phone: entry.phone,
+        address: entry.address,
+        tin: 'PENDING-TIN',
+        customerRep: entry.fullName
+      },
+      assignedStaff: req.user ? (req.user.displayName || req.user.username) : 'Sofia (Operations & Clearing)',
+      status: 'Opened at Reception',
+      statusStep: 1,
+      operationPort: 'MOJ',
+      blNumber: entry.blNumber || 'PENDING-BL',
+      shippingLine: 'Maersk Line',
+      originPort: 'Origin Port',
+      destinationPort: 'Mojo Dry Port',
+      deliveryTerms: 'FOB',
+      cargoDescription: entry.cargoType || 'General Cargo',
+      packageQty: 100,
+      containerNumber: 'PENDING',
+      containerType: "1*40' HQ",
+      freeDaysRemaining: 15,
+      declaration: {
+        decRequestDate: new Date().toISOString().split('T')[0],
+        decNumber: entry.declarationNo || 'Pending Dec',
+        customsTaxTotal: 0
+      },
+      deposits: [],
+      expenses: [],
+      documents: entry.documents
+    };
+    db.jobs.unshift(newJob);
+    entry.convertedJobId = newJob.id;
   }
   entry.updatedAt = new Date().toISOString();
 
   writeDB(db);
-  res.json({ success: true, message: `Connected Reception Booking (${entry.bookingRef}) to Job File ${cleanJobRef}`, entry, job });
+  res.json({ success: true, message: `Connected Reception Booking (${entry.bookingRef}) to Job File ${cleanJobRef}`, entry, job: job || db.jobs[0] });
 });
 
 // GET Finance Summary

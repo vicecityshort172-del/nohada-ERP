@@ -3275,19 +3275,124 @@
         </div>
 
         <!-- TAB 4: EXCEL IMPORT / EXPORT -->
-        <div id="anPane-data" class="hidden space-y-4">
-          <div class="bg-white rounded-xl border border-slate-200 p-5 shadow-2xs space-y-3">
-            <div class="flex items-center gap-2 border-b border-slate-100 pb-3">
-              <i data-lucide="download" class="w-4 h-4 text-[#c68a00]"></i>
-              <h3 class="text-sm font-bold text-slate-900">One-Click Excel / CSV Backup Exports</h3>
+        <div id="anPane-data" class="hidden space-y-5">
+          <!-- EXPORT SECTION -->
+          <div class="bg-white rounded-2xl border border-slate-200 p-6 shadow-xs space-y-4">
+            <div class="flex items-center justify-between border-b border-slate-100 pb-3">
+              <div class="flex items-center gap-2.5">
+                <div class="w-9 h-9 rounded-xl bg-amber-50 text-[#c68a00] flex items-center justify-center font-bold border border-amber-200/80">
+                  <i data-lucide="download" class="w-5 h-5"></i>
+                </div>
+                <div>
+                  <h3 class="text-base font-bold text-slate-900">One-Click Excel / CSV Master Exports</h3>
+                  <p class="text-[11px] text-slate-500">Export master registry data with full column attributes for audit &amp; reporting</p>
+                </div>
+              </div>
             </div>
-            <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
-              <button onclick="exportDatasetCsv('jobs')" class="p-3 rounded-xl border border-slate-200 hover:border-[#c68a00] hover:bg-[#fef9ec] text-left transition cursor-pointer"><div class="text-xs font-bold text-slate-800">1. Job Files</div><div class="text-[10px] text-slate-500 mt-0.5">ABM &amp; HALAL CSV</div></button>
-              <button onclick="exportDatasetCsv('dj')" class="p-3 rounded-xl border border-slate-200 hover:border-[#c68a00] hover:bg-[#fef9ec] text-left transition cursor-pointer"><div class="text-xs font-bold text-slate-800">2. ONLY DJ Sheet</div><div class="text-[10px] text-slate-500 mt-0.5">Djibouti Costs CSV</div></button>
-              <button onclick="exportDatasetCsv('petty')" class="p-3 rounded-xl border border-slate-200 hover:border-[#c68a00] hover:bg-[#fef9ec] text-left transition cursor-pointer"><div class="text-xs font-bold text-slate-800">3. Petty Cash</div><div class="text-[10px] text-slate-500 mt-0.5">GEBI / WOCHI CSV</div></button>
-              <button onclick="exportDatasetCsv('transport')" class="p-3 rounded-xl border border-slate-200 hover:border-[#c68a00] hover:bg-[#fef9ec] text-left transition cursor-pointer"><div class="text-xs font-bold text-slate-800">4. Inland Fleet</div><div class="text-[10px] text-slate-500 mt-0.5">Waybills &amp; Freight CSV</div></button>
-              <button onclick="exportDatasetCsv('invoices')" class="p-3 rounded-xl border border-slate-200 hover:border-[#c68a00] hover:bg-[#fef9ec] text-left transition cursor-pointer"><div class="text-xs font-bold text-slate-800">5. Client Invoices</div><div class="text-[10px] text-slate-500 mt-0.5">S. Charge &amp; Due CSV</div></button>
-              <button onclick="exportDatasetCsv('clients')" class="p-3 rounded-xl border border-slate-200 hover:border-[#c68a00] hover:bg-[#fef9ec] text-left transition cursor-pointer"><div class="text-xs font-bold text-slate-800">6. Client Ledger</div><div class="text-[10px] text-slate-500 mt-0.5">Running Balances CSV</div></button>
+
+            <!-- 6 Master Module Export Cards -->
+            <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+              <!-- 1. Job Files -->
+              <div class="bg-slate-50/80 border border-slate-200 rounded-xl p-4 flex flex-col justify-between space-y-3 hover:border-[#c68a00] transition">
+                <div class="space-y-1">
+                  <div class="flex items-center justify-between">
+                    <span class="font-bold text-slate-900 text-xs flex items-center gap-1.5">
+                      <i data-lucide="folder" class="w-4 h-4 text-sky-600"></i> 1. Job Files
+                    </span>
+                    <span class="px-2 py-0.5 rounded bg-sky-100 text-sky-800 font-extrabold text-[9px] uppercase">13 Columns</span>
+                  </div>
+                  <p class="text-[11px] text-slate-500 font-medium">Consignee, Staff, File Ref, Declaration #, TIN, Phone, Agent, Dry Port...</p>
+                </div>
+                <button onclick="exportDatasetCsv('jobs')" class="w-full py-2 bg-[#0284c7] hover:bg-[#0369a1] text-white rounded-lg font-bold text-xs flex items-center justify-center gap-1.5 shadow-2xs transition cursor-pointer">
+                  <i data-lucide="download" class="w-3.5 h-3.5"></i>
+                  <span>Export Job Files CSV / Excel</span>
+                </button>
+              </div>
+
+              <!-- 2. ONLY DJ Sheet -->
+              <div class="bg-slate-50/80 border border-slate-200 rounded-xl p-4 flex flex-col justify-between space-y-3 hover:border-[#c68a00] transition">
+                <div class="space-y-1">
+                  <div class="flex items-center justify-between">
+                    <span class="font-bold text-slate-900 text-xs flex items-center gap-1.5">
+                      <i data-lucide="file-spreadsheet" class="w-4 h-4 text-indigo-600"></i> 2. ONLY DJ Sheet
+                    </span>
+                    <span class="px-2 py-0.5 rounded bg-indigo-100 text-indigo-800 font-extrabold text-[9px] uppercase">14 Columns</span>
+                  </div>
+                  <p class="text-[11px] text-slate-500 font-medium">REF, CONSIGNEE, CONTAINERS, TILL DATE, DECL, DEMURRAGE, PORT, TOTAL USD &amp; ETB</p>
+                </div>
+                <button onclick="exportDatasetCsv('dj')" class="w-full py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg font-bold text-xs flex items-center justify-center gap-1.5 shadow-2xs transition cursor-pointer">
+                  <i data-lucide="download" class="w-3.5 h-3.5"></i>
+                  <span>Export DJ Sheet CSV / Excel</span>
+                </button>
+              </div>
+
+              <!-- 3. Petty Cash -->
+              <div class="bg-slate-50/80 border border-slate-200 rounded-xl p-4 flex flex-col justify-between space-y-3 hover:border-[#c68a00] transition">
+                <div class="space-y-1">
+                  <div class="flex items-center justify-between">
+                    <span class="font-bold text-slate-900 text-xs flex items-center gap-1.5">
+                      <i data-lucide="wallet" class="w-4 h-4 text-emerald-600"></i> 3. Petty Cash
+                    </span>
+                    <span class="px-2 py-0.5 rounded bg-emerald-100 text-emerald-800 font-extrabold text-[9px] uppercase">8 Columns</span>
+                  </div>
+                  <p class="text-[11px] text-slate-500 font-medium">DATE, SOURCE, ENTRY TYPE (GEBI/WOCHI), CATEGORY, DESCRIPTION, AMOUNT ETB</p>
+                </div>
+                <button onclick="exportDatasetCsv('petty')" class="w-full py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg font-bold text-xs flex items-center justify-center gap-1.5 shadow-2xs transition cursor-pointer">
+                  <i data-lucide="download" class="w-3.5 h-3.5"></i>
+                  <span>Export Petty Cash CSV / Excel</span>
+                </button>
+              </div>
+
+              <!-- 4. Inland Fleet -->
+              <div class="bg-slate-50/80 border border-slate-200 rounded-xl p-4 flex flex-col justify-between space-y-3 hover:border-[#c68a00] transition">
+                <div class="space-y-1">
+                  <div class="flex items-center justify-between">
+                    <span class="font-bold text-slate-900 text-xs flex items-center gap-1.5">
+                      <i data-lucide="truck" class="w-4 h-4 text-rose-600"></i> 4. Inland Fleet
+                    </span>
+                    <span class="px-2 py-0.5 rounded bg-rose-100 text-rose-800 font-extrabold text-[9px] uppercase">13 Columns</span>
+                  </div>
+                  <p class="text-[11px] text-slate-500 font-medium">DISPATCH REF, WAYBILL, TRUCK PLATE, DRIVER, ORIGIN, FREIGHT AMOUNT, BALANCE</p>
+                </div>
+                <button onclick="exportDatasetCsv('transport')" class="w-full py-2 bg-[#be123c] hover:bg-rose-800 text-white rounded-lg font-bold text-xs flex items-center justify-center gap-1.5 shadow-2xs transition cursor-pointer">
+                  <i data-lucide="download" class="w-3.5 h-3.5"></i>
+                  <span>Export Inland Fleet CSV / Excel</span>
+                </button>
+              </div>
+
+              <!-- 5. Client Invoices -->
+              <div class="bg-slate-50/80 border border-slate-200 rounded-xl p-4 flex flex-col justify-between space-y-3 hover:border-[#c68a00] transition">
+                <div class="space-y-1">
+                  <div class="flex items-center justify-between">
+                    <span class="font-bold text-slate-900 text-xs flex items-center gap-1.5">
+                      <i data-lucide="receipt" class="w-4 h-4 text-amber-600"></i> 5. Client Invoices
+                    </span>
+                    <span class="px-2 py-0.5 rounded bg-amber-100 text-amber-800 font-extrabold text-[9px] uppercase">11 Columns</span>
+                  </div>
+                  <p class="text-[11px] text-slate-500 font-medium">INVOICE NO, FILE REF, CLIENT, EXPENSES, SERVICE CHARGE, VAT (15%), TOTAL BILLED</p>
+                </div>
+                <button onclick="exportDatasetCsv('invoices')" class="w-full py-2 bg-amber-600 hover:bg-amber-700 text-white rounded-lg font-bold text-xs flex items-center justify-center gap-1.5 shadow-2xs transition cursor-pointer">
+                  <i data-lucide="download" class="w-3.5 h-3.5"></i>
+                  <span>Export Invoices CSV / Excel</span>
+                </button>
+              </div>
+
+              <!-- 6. Client Ledger -->
+              <div class="bg-slate-50/80 border border-slate-200 rounded-xl p-4 flex flex-col justify-between space-y-3 hover:border-[#c68a00] transition">
+                <div class="space-y-1">
+                  <div class="flex items-center justify-between">
+                    <span class="font-bold text-slate-900 text-xs flex items-center gap-1.5">
+                      <i data-lucide="users" class="w-4 h-4 text-teal-600"></i> 6. Client Ledger
+                    </span>
+                    <span class="px-2 py-0.5 rounded bg-teal-100 text-teal-800 font-extrabold text-[9px] uppercase">Running Balances</span>
+                  </div>
+                  <p class="text-[11px] text-slate-500 font-medium">CLIENT NAME, TOTAL FILES, DEPOSITS, DISBURSED, NET RUNNING BALANCE</p>
+                </div>
+                <button onclick="exportDatasetCsv('clients')" class="w-full py-2 bg-teal-600 hover:bg-teal-700 text-white rounded-lg font-bold text-xs flex items-center justify-center gap-1.5 shadow-2xs transition cursor-pointer">
+                  <i data-lucide="download" class="w-3.5 h-3.5"></i>
+                  <span>Export Client Ledger CSV / Excel</span>
+                </button>
+              </div>
             </div>
           </div>
 
@@ -5297,10 +5402,11 @@
         </div>
 
         <div>
-          <label class="font-bold text-slate-700 block mb-1">Select Active Job File Ref No. *</label>
-          <select id="linkJobFileSelect" class="w-full border border-slate-300 rounded-lg px-3 py-2 font-mono font-bold text-slate-900 bg-white focus:border-[#0284c7]">
+          <label class="font-bold text-slate-700 block mb-1">Select or Type Active Job File Ref No. *</label>
+          <select id="linkJobFileSelect" onchange="toggleLinkJobCustomInp(this.value)" class="w-full border border-slate-300 rounded-lg px-3 py-2 font-mono font-bold text-slate-900 bg-white focus:border-[#0284c7]">
             <!-- Injected via JS -->
           </select>
+          <input type="text" id="linkJobFileCustomInp" placeholder="Or type Job File Ref No. (e.g. ABM00240/26)..." class="hidden w-full mt-2 border border-sky-300 rounded-lg px-3 py-2 font-mono font-bold text-slate-900 bg-sky-50/50 focus:border-[#0284c7]">
         </div>
 
         <div class="p-3 bg-amber-50 rounded-xl border border-amber-200 text-slate-700 text-[11px] flex items-start gap-2">

@@ -4556,47 +4556,122 @@ async function exportDatasetCsv(kind) {
     if (kind === 'jobs') {
       const data = await (await fetch('/api/jobs')).json();
       downloadCsv(`nohada_jobs_${dateTag}.csv`,
-        ['File Ref', 'Division', 'Client', 'Port', 'BL #', 'Permit #', 'Container #', 'Status', 'Till Date', 'Opening Date'],
-        (data || []).map(j => [j.fileRefNumber, j.division || 'ABM', j.consignee?.name || '', j.operationPort, j.blNumber, j.permitNo || '', j.containerNumber || '', j.status, j.tillDate || '', j.openingDate || ''])
+        ['Consignee (Client) Name', 'Assigned Staff', 'Division / Prefix', 'Company File Ref No.', 'Customs Declaration No.', 'TIN Number', 'Phone Number', 'Customer Representative', 'Customer Name (If Different)', 'Djibouti Transit Agent', 'File Opening Date', 'Client Address', 'Operation Dry Port / Customs Office'],
+        (data || []).map(j => [
+          j.consignee?.name || '',
+          j.assignedStaff || '',
+          j.division || 'ABM',
+          j.fileRefNumber || '',
+          j.declaration?.decNumber || j.decNumber || '',
+          j.consignee?.tin || j.consigneeTin || '',
+          j.consignee?.phone || j.consigneePhone || '',
+          j.consignee?.customerRep || '',
+          j.customerName || '',
+          j.djAgent || '',
+          j.openingDate || '',
+          j.consignee?.address || j.consigneeAddress || '',
+          j.operationPort || 'MOJ'
+        ])
       );
     } else if (kind === 'dj') {
       const data = await (await fetch('/api/jobs')).json();
       downloadCsv(`nohada_only_dj_${dateTag}.csv`,
-        ['File Ref', 'Client', 'Dj Agent', 'Till Date', 'Declaration ($)', 'Demurrage ($)', 'Port Charges ($)', 'Agent ($)', 'Total DJ ($)'],
+        ['REF / DIV', 'CONSIGNEE', 'CONTAINER(S)', 'TILL DATE', 'DECL ($)', 'DEMURRAGE ($)', 'PORT ($)', 'SERVICE ($)', 'AGENT ($)', 'ECTN/SEAL ($)', 'TRANSFER/LAB ($)', 'TOTAL USD', 'RATE', 'TOTAL ETB'],
         (data || []).map(j => {
           const d = j.djCosts || {};
-          const tot = ['declaration','demurrage','service','portCharges','agent','correction','capitainerie','seal','custom','ectn','offloading','labour','transferCharge'].reduce((s,k)=>s+(Number(d[k])||0),0);
-          return [j.fileRefNumber, j.consignee?.name || '', j.djAgent || '', j.tillDate || '', d.declaration || 0, d.demurrage || 0, d.portCharges || 0, d.agent || 0, tot];
+          const rate = Number(j.exchangeRate || d.rate || 161.8102);
+          const totUsd = ['declaration','demurrage','service','portCharges','agent','correction','capitainerie','seal','custom','ectn','offloading','labour','transferCharge','officeCharge','doct'].reduce((s,k)=>s+(Number(d[k])||0),0);
+          const totEtb = Math.round((totUsd * rate) + Number(d.transportEtb || 0));
+          return [
+            j.fileRefNumber || '',
+            j.consignee?.name || '',
+            j.containerNumber || '',
+            j.tillDate || '',
+            d.declaration || 0,
+            d.demurrage || 0,
+            d.portCharges || 0,
+            d.service || 0,
+            d.agent || 0,
+            (Number(d.ectn || 0) + Number(d.seal || 0)),
+            (Number(d.transferCharge || 0) + Number(d.labour || 0)),
+            totUsd.toFixed(2),
+            rate.toFixed(4),
+            totEtb
+          ];
         })
       );
     } else if (kind === 'petty') {
       const data = await (await fetch('/api/finance/petty-cash')).json();
       downloadCsv(`nohada_petty_cash_${dateTag}.csv`,
-        ['Date', 'Type', 'Account', 'From / Category', 'Description', 'Qty', 'Amount ETB', 'Linked Job Ref', 'N.B'],
-        (data.entries || []).map(e => [e.date, e.entryType, e.accountSource, e.entryType === 'GEBI' ? e.fromPerson : e.category, e.description, e.qty, e.amount, e.linkedJobRef || '', e.nbNote || ''])
+        ['DATE', 'ACCOUNT SOURCE', 'ENTRY TYPE (GEBI/WOCHI)', 'CATEGORY', 'DESCRIPTION', 'AMOUNT (ETB)', 'LINKED JOB REF', 'PAID TO / VENDOR'],
+        (data.entries || []).map(e => [
+          e.date,
+          e.accountSource,
+          e.entryType,
+          e.entryType === 'GEBI' ? (e.fromPerson || 'Cash In') : e.category,
+          e.description,
+          e.amount,
+          e.linkedJobRef || '',
+          e.paidTo || e.fromPerson || ''
+        ])
       );
     } else if (kind === 'transport') {
       const data = await (await fetch('/api/transport')).json();
-      downloadCsv(`nohada_transport_${dateTag}.csv`,
-        ['Dispatch Date', 'Status', 'Job Ref', 'Container #', 'Waybill #', 'Truck Plate', 'Driver', 'Route', 'Total Freight ETB', 'Advance Paid ETB', 'Balance Due ETB', 'Paid By'],
-        (data.dispatches || []).map(t => [t.dispatchDate, t.status, t.fileRef, t.containerNumber, t.waybillNo, t.truckPlate, t.driverName, t.route, t.totalFreightEtb, t.advancePaidEtb, (Number(t.totalFreightEtb||0)-Number(t.advancePaidEtb||0)), t.paidBy])
+      downloadCsv(`nohada_inland_fleet_${dateTag}.csv`,
+        ['DISPATCH REF', 'WAYBILL NO', 'TRUCK PLATE NO', 'DRIVER NAME', 'DRIVER PHONE', 'DISPATCH DATE', 'ORIGIN', 'DESTINATION', 'CARGO TYPE', 'FREIGHT AMOUNT (ETB)', 'ADVANCE PAID (ETB)', 'BALANCE DUE (ETB)', 'STATUS'],
+        (data.dispatches || []).map(t => [
+          t.id || t.dispatchRef || '',
+          t.waybillNo || '',
+          t.truckPlate || '',
+          t.driverName || '',
+          t.driverPhone || '',
+          t.dispatchDate || '',
+          t.origin || 'Djibouti Port',
+          t.destination || 'Mojo Dry Port',
+          t.cargoType || 'Container Freight',
+          t.totalFreightEtb || 0,
+          t.advancePaidEtb || 0,
+          (Number(t.totalFreightEtb || 0) - Number(t.advancePaidEtb || 0)),
+          t.status || 'IN_TRANSIT'
+        ])
       );
     } else if (kind === 'invoices') {
       const data = await (await fetch('/api/finance/invoices')).json();
       downloadCsv(`nohada_invoices_${dateTag}.csv`,
-        ['Invoice #', 'Invoice Date', 'Job Ref', 'Client', 'Expenses ETB', 'Service Charge ETB', 'Office Fee ETB', 'Total Billed ETB', 'Client Deposits ETB', 'Net Balance ETB', 'Status'],
-        (data.invoices || []).map(i => [i.invoiceNo, i.invoiceDate, i.fileRefNumber, i.consigneeName, i.totalExpenses, i.serviceChargeEtb, i.officeChargeEtb, i.totalBilled, i.totalOperatingCash, i.netBalance, i.paymentStatus])
+        ['INVOICE NO', 'FILE REF NO', 'CLIENT NAME', 'TOTAL EXPENSES (ETB)', 'SERVICE CHARGE (ETB)', 'OFFICE CHARGE (ETB)', 'VAT (15%)', 'TOTAL BILLED (ETB)', 'CLIENT DEPOSITS (ETB)', 'NET BALANCE DUE (ETB)', 'STATUS'],
+        (data.invoices || []).map(i => [
+          i.invoiceNo,
+          i.fileRefNumber,
+          i.consigneeName,
+          i.totalExpenses,
+          i.serviceChargeEtb,
+          i.officeChargeEtb,
+          i.vatAmount || Math.round((i.serviceChargeEtb || 0) * 0.15),
+          i.totalBilled,
+          i.totalOperatingCash,
+          i.netBalance,
+          i.paymentStatus
+        ])
       );
     } else if (kind === 'clients') {
       const data = await (await fetch('/api/clients/summary')).json();
-      downloadCsv(`nohada_clients_${dateTag}.csv`,
-        ['Client Name', 'TIN', 'Phone', 'Jobs', 'Operational Cash ETB', 'Total Billed ETB', 'Held CPO ETB', 'Net Balance ETB'],
-        (data || []).map(c => [c.clientName, c.tin, c.phone, c.jobCount, c.totalOperatingCash, c.totalExpenses, c.totalGuaranteeCpo, c.netBalance])
+      downloadCsv(`nohada_client_ledger_${dateTag}.csv`,
+        ['CLIENT NAME', 'TIN NUMBER', 'PHONE NUMBER', 'TOTAL JOB FILES', 'OPERATIONAL CASH DEPOSITS (ETB)', 'TOTAL EXPENSES & CHARGES (ETB)', 'HELD CPO GUARANTEES (ETB)', 'NET RUNNING BALANCE (ETB)'],
+        (data || []).map(c => [
+          c.clientName,
+          c.tin,
+          c.phone,
+          c.jobCount,
+          c.totalOperatingCash,
+          c.totalExpenses,
+          c.totalGuaranteeCpo,
+          c.netBalance
+        ])
       );
     }
   } catch (err) {
     console.error(err);
-    alert('Failed to export CSV');
+    showToast('Failed to export CSV: ' + err.message, 'error');
   }
 }
 
@@ -6876,7 +6951,7 @@ function renderReceptionTable(entries) {
   refreshIcons();
 }
 
-function openLinkJobModal(id) {
+async function openLinkJobModal(id) {
   const entry = findReceptionEntry(id);
   if (!entry) return;
 
@@ -6885,29 +6960,69 @@ function openLinkJobModal(id) {
   document.getElementById('linkRefBadge').textContent = entry.bookingRef || entry.id;
   document.getElementById('linkClientDetails').textContent = `Phone: ${entry.phone || '-'} • Cargo: ${entry.cargoType || 'Customs Clearing'}`;
 
+  // Fetch jobs if currentJobs is empty
+  if (!currentJobs || currentJobs.length === 0) {
+    try {
+      const res = await fetch('/api/jobs');
+      if (res.ok) {
+        currentJobs = await res.json();
+      }
+    } catch (e) {}
+  }
+
   const selectEl = document.getElementById('linkJobFileSelect');
+  const customInp = document.getElementById('linkJobFileCustomInp');
+
   if (selectEl) {
     const jobs = currentJobs || [];
-    if (jobs.length === 0) {
-      selectEl.innerHTML = `<option value="">— No active Job Files in registry —</option>`;
-    } else {
-      selectEl.innerHTML = jobs.map(j => {
+    let options = `<option value="">— Select from active Job Files —</option>`;
+    if (jobs.length > 0) {
+      options += jobs.map(j => {
         const ref = j.fileRefNumber || j.id;
         const isSelected = entry.convertedFileRef && (entry.convertedFileRef === ref);
         return `<option value="${escapeHtml(ref)}" ${isSelected ? 'selected' : ''}>${escapeHtml(ref)} — ${escapeHtml(j.consignee?.name || 'Client')} (${j.operationPort || 'MOJ'})</option>`;
       }).join('');
     }
+    options += `<option value="CUSTOM">— Type Custom File Ref No. below —</option>`;
+    selectEl.innerHTML = options;
+
+    if (entry.convertedFileRef) {
+      const existsInOptions = Array.from(selectEl.options).some(o => o.value === entry.convertedFileRef);
+      if (existsInOptions) {
+        selectEl.value = entry.convertedFileRef;
+      } else {
+        selectEl.value = 'CUSTOM';
+        if (customInp) customInp.value = entry.convertedFileRef;
+      }
+    }
   }
 
+  toggleLinkJobCustomInp(selectEl?.value);
   openModal('modalLinkJobFile');
+}
+
+function toggleLinkJobCustomInp(val) {
+  const customInp = document.getElementById('linkJobFileCustomInp');
+  if (customInp) {
+    if (val === 'CUSTOM') {
+      customInp.classList.remove('hidden');
+      customInp.focus();
+    } else {
+      customInp.classList.add('hidden');
+    }
+  }
 }
 
 async function submitLinkJobFile() {
   const entryId = document.getElementById('linkReceptionEntryId')?.value;
-  const jobFileRef = document.getElementById('linkJobFileSelect')?.value;
+  const selectVal = document.getElementById('linkJobFileSelect')?.value;
+  const customVal = document.getElementById('linkJobFileCustomInp')?.value.trim();
+
+  let jobFileRef = selectVal === 'CUSTOM' ? customVal : selectVal;
+  if (!jobFileRef && customVal) jobFileRef = customVal;
 
   if (!entryId || !jobFileRef) {
-    showToast('Please select an active Job File Ref No.', 'warning');
+    showToast('Please select or type an active Job File Ref No.', 'warning');
     return;
   }
 
