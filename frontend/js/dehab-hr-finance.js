@@ -427,40 +427,109 @@ async function seedStandardDepartments() {
   if (res.ok) await loadHrData();
 }
 
-let webcamStream = null;
+let zxingBarcodeReader = null;
 
 function toggleWebcamAttendanceScanner() {
   const container = document.getElementById('webcamPreviewContainer');
   const video = document.getElementById('webcamVideoPreview');
   const btnText = document.getElementById('webcamBtnText');
 
-  if (webcamStream) {
-    webcamStream.getTracks().forEach(track => track.stop());
-    webcamStream = null;
+  if (zxingBarcodeReader) {
+    try {
+      zxingBarcodeReader.reset();
+    } catch (e) {}
+    zxingBarcodeReader = null;
     if (container) container.classList.add('hidden');
     if (btnText) btnText.textContent = 'Start Camera Scanner';
     showToast('Webcam scanner stopped', 'info');
     return;
   }
 
-  if (navigator.mediaDevices && navigator.mediaDevices.getUserMedia) {
-    navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' } })
-      .then(stream => {
-        webcamStream = stream;
-        if (video) {
-          video.srcObject = stream;
-          video.play();
-        }
-        if (container) container.classList.remove('hidden');
-        if (btnText) btnText.textContent = 'Stop Camera Scanner';
-        showToast('📷 Camera scanner active! Point barcode at lens', 'success');
-      })
-      .catch(err => {
-        showToast('Camera access denied or unavailable: ' + err.message, 'error');
-      });
-  } else {
-    showToast('Webcam scanner is not supported in this browser.', 'warning');
+  if (typeof ZXing === 'undefined') {
+    if (navigator.mediaDevices && navigator.mediaDevices.getUserMedia) {
+      navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' } })
+        .then(stream => {
+          if (video) { video.srcObject = stream; video.play(); }
+          if (container) container.classList.remove('hidden');
+          if (btnText) btnText.textContent = 'Stop Camera Scanner';
+          showToast('📷 Camera stream active! Point barcode at camera lens', 'success');
+        })
+        .catch(err => showToast('Camera access denied: ' + err.message, 'error'));
+    }
+    return;
   }
+
+  try {
+    zxingBarcodeReader = new ZXing.BrowserMultiFormatReader();
+    if (container) container.classList.remove('hidden');
+    if (btnText) btnText.textContent = 'Stop Camera Scanner';
+    showToast('📷 Camera Scanner Active! Point Employee ID Barcode at lens', 'success');
+
+    zxingBarcodeReader.decodeFromVideoDevice(null, 'webcamVideoPreview', (result, err) => {
+      if (result && result.getText()) {
+        const scannedCode = result.getText().trim();
+        showToast(`⚡ Barcode Scanned: ${scannedCode}`, 'success');
+
+        const scanInput = document.getElementById('attScanCodeInput');
+        if (scanInput) scanInput.value = scannedCode;
+
+        scanDehabAttendance();
+
+        if (zxingBarcodeReader) {
+          try { zxingBarcodeReader.reset(); } catch (e) {}
+          setTimeout(() => { toggleWebcamAttendanceScanner(); }, 2500);
+        }
+      }
+    });
+  } catch (err) {
+    showToast('Error initializing ZXing barcode scanner: ' + err.message, 'error');
+  }
+}
+
+async function scanDehabAttendance() {
+  const input = document.getElementById('attScanCodeInput');
+  const code = input?.value?.trim();
+  if (!code) return showToast('Please scan or enter Employee Code (e.g. EMP-1001)', 'warning');
+
+  // Compute exact GMT+3 / Africa/Addis_Ababa Time
+  const now = new Date();
+  const utcMs = now.getTime() + (now.getTimezoneOffset() * 60000);
+  const ethiopiaTime = new Date(utcMs + (3600000 * 3)); // GMT+3
+
+  const hours = ethiopiaTime.getHours();
+  const minutes = ethiopiaTime.getMinutes();
+  const formattedTime = ethiopiaTime.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hour12: true });
+
+  let status = 'PRESENT';
+  let lateMinutes = 0;
+
+  if (hours < 12) {
+    if (hours > 9 || (hours === 9 && minutes > 0)) {
+      status = 'LATE';
+      lateMinutes = ((hours - 9) * 60) + minutes;
+    }
+  } else if (hours >= 16 && minutes >= 30) {
+    status = 'CHECK_OUT';
+  }
+
+  const res = await fetch('/api/hr/attendance/scan', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      code,
+      timeStr: formattedTime,
+      status,
+      lateMinutes,
+      ethiopiaDate: ethiopiaTime.toISOString().split('T')[0]
+    })
+  });
+
+  const data = await res.json();
+  if (!res.ok) return showToast(data.error || 'Scan failed', 'error');
+
+  input.value = '';
+  showToast(`✅ Attendance logged for ${data.log?.employeeName || code}: ${status} (${formattedTime} GMT+3)`, 'success');
+  await loadHrData();
 }
 
 function renderAttendanceViews() {
