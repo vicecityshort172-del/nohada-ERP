@@ -7336,21 +7336,25 @@ function populateAssignedStaffDropdown() {
   if (!staffSelect) return;
 
   const defaultUsers = [
-    { username: 'admin', displayName: 'Imran (Director / Admin)', role: 'ADMIN' },
-    { username: 'reception', displayName: 'Reception Desk Team', role: 'RECEPTION' },
     { username: 'operations', displayName: 'Sofia (Operations & Clearing)', role: 'OPERATIONS' },
-    { username: 'hr', displayName: 'HR & Workforce Manager', role: 'HR' },
-    { username: 'finance', displayName: 'Semira / Hayat (Finance)', role: 'FINANCE' },
-    { username: 'transport', displayName: 'Inland Transport Fleet Team', role: 'TRANSPORT' }
+    { username: 'admin', displayName: 'Imran (Director / Admin)', role: 'ADMIN' }
   ];
 
-  const userList = (systemUsersData && systemUsersData.length > 0) ? systemUsersData : defaultUsers;
-  const currentStaffName = currentStaffUser?.displayName || currentStaffUser?.username || 'Imran (Director / Admin)';
+  const fullList = (systemUsersData && systemUsersData.length > 0) ? systemUsersData : defaultUsers;
 
-  staffSelect.innerHTML = userList.map(u => {
+  // Filter staff members created under OPERATIONS or ADMIN roles who follow up Job Files
+  const opsStaffList = fullList.filter(u => {
+    const role = (u.role || '').toUpperCase();
+    return role === 'OPERATIONS' || role === 'ADMIN';
+  });
+
+  const finalOpsList = opsStaffList.length > 0 ? opsStaffList : defaultUsers;
+  const currentStaffName = currentStaffUser?.displayName || currentStaffUser?.username || 'Sofia (Operations & Clearing)';
+
+  staffSelect.innerHTML = finalOpsList.map(u => {
     const val = u.displayName || u.username;
     const isSelected = currentStaffUser && (u.username.toLowerCase() === currentStaffUser.username.toLowerCase() || u.displayName === currentStaffName);
-    return `<option value="${escapeHtml(val)}" ${isSelected ? 'selected' : ''}>${escapeHtml(val)} (${u.role || 'STAFF'})</option>`;
+    return `<option value="${escapeHtml(val)}" ${isSelected ? 'selected' : ''}>${escapeHtml(val)} (${u.role || 'OPERATIONS'})</option>`;
   }).join('');
 }
 
