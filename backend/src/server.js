@@ -3098,71 +3098,88 @@ app.post('/api/admin/import', (req, res) => {
   let importedCount = 0;
   let skippedCount = 0;
 
-  if (targetType === 'JOBS') {
+  if (targetType === 'JOBS' || targetType === 'DJ') {
     if (!db.jobs) db.jobs = [];
     rows.forEach((r, idx) => {
-      const ref = String(r.fileRefNumber || r['ABM'] || r['FILE REF'] || r['REF'] || '').trim();
+      const ref = String(r['Company File Ref No.'] || r['FILE REF NO'] || r['FILE REF'] || r['REF / DIV'] || r['REF'] || r.fileRefNumber || '').trim();
       if (!ref) {
         skippedCount++;
         return;
       }
-      const exists = db.jobs.some(j => j.fileRefNumber && j.fileRefNumber.toLowerCase() === ref.toLowerCase());
-      if (exists) {
+      const existing = db.jobs.find(j => (j.fileRefNumber || '').toLowerCase() === ref.toLowerCase());
+      if (existing) {
+        if (r['DECL ($)']) {
+          if (!existing.djCosts) existing.djCosts = {};
+          existing.djCosts.declaration = Number(r['DECL ($)']) || existing.djCosts.declaration || 0;
+          existing.djCosts.demurrage = Number(r['DEMURRAGE ($)']) || existing.djCosts.demurrage || 0;
+          existing.djCosts.portCharges = Number(r['PORT ($)']) || existing.djCosts.portCharges || 0;
+          existing.djCosts.service = Number(r['SERVICE ($)']) || existing.djCosts.service || 0;
+          existing.djCosts.agent = Number(r['AGENT ($)']) || existing.djCosts.agent || 0;
+        }
         skippedCount++;
         return;
       }
-      const div = ref.toUpperCase().startsWith('HALAL') ? 'HALAL' : 'ABM';
-      db.jobs.push({
-        id: ref.replace('/', '-'),
+
+      const div = ref.toUpperCase().startsWith('HALAL') ? 'HALAL' : String(r['Division / Prefix'] || 'ABM').trim();
+      const newJob = {
+        id: ref.replace(/\//g, '-'),
         fileRefNumber: ref,
         division: div,
-        officeCode: String(r.officeCode || r['Office code'] || '').trim(),
-        djAgent: String(r.djAgent || r['Dj Agent'] || '').trim(),
+        assignedStaff: String(r['Assigned Staff'] || r.assignedStaff || 'Sofia (Operations & Clearing)').trim(),
         consignee: {
-          name: String(r.consigneeName || r['NAME'] || r['CONSIGNEE'] || 'Imported Client').trim(),
-          tin: String(r.tin || '').trim(),
-          phone: String(r.phone || '').trim()
+          name: String(r['Consignee (Client) Name'] || r['CONSIGNEE'] || r['CLIENT'] || 'Imported Client').trim(),
+          tin: String(r['TIN Number'] || r.tin || '').trim(),
+          phone: String(r['Phone Number'] || r.phone || '').trim(),
+          address: String(r['Client Address'] || r.address || '').trim(),
+          customerRep: String(r['Customer Representative'] || '').trim()
         },
-        assignedStaff: String(r.assignedStaff || 'Imran (Operations)').trim(),
-        operationPort: String(r.operationPort || r['PORT'] || 'MOJ').trim().toUpperCase(),
-        status: String(r.status || 'In Transit').trim(),
+        customerName: String(r['Customer Name (If Different)'] || '').trim(),
+        djAgent: String(r['Djibouti Transit Agent'] || 'DJIBODDA TRANSIT').trim(),
+        operationPort: String(r['Operation Dry Port / Customs Office'] || r['PORT'] || 'MOJ').trim().toUpperCase(),
+        status: 'In Transit',
         statusStep: 2,
-        blNumber: String(r.blNumber || r['BL'] || '').trim(),
-        permitNo: String(r.permitNo || r['Permit'] || '').trim(),
-        mark: String(r.mark || r['Mark'] || '').trim(),
-        containerNumber: String(r.containerNumber || r['CONTAINER'] || '').trim(),
-        openingDate: String(r.openingDate || r['DATE'] || new Date().toISOString().split('T')[0]).trim(),
-        tillDate: r.tillDate || r['Till Date'] || null,
-        freeDaysRemaining: Number(r.freeDaysRemaining || 14),
-        declaration: { regNo: String(r.decNo || r['Decln no'] || r['DEC NO'] || '').trim() },
+        openingDate: String(r['File Opening Date'] || new Date().toISOString().split('T')[0]).trim(),
+        tillDate: r['TILL DATE'] || r['Till Date'] || null,
+        containerNumber: String(r['CONTAINER(S)'] || r.containerNumber || 'PENDING').trim(),
+        declaration: {
+          decNumber: String(r['Customs Declaration No.'] || r.decNumber || 'Pending Dec').trim(),
+          customsTaxTotal: 0
+        },
+        djCosts: {
+          declaration: Number(r['DECL ($)']) || 0,
+          demurrage: Number(r['DEMURRAGE ($)']) || 0,
+          portCharges: Number(r['PORT ($)']) || 0,
+          service: Number(r['SERVICE ($)']) || 0,
+          agent: Number(r['AGENT ($)']) || 0
+        },
         deposits: [],
         expenses: [],
-        containers: [],
         importedAt: new Date().toISOString()
-      });
+      };
+
+      db.jobs.push(newJob);
       importedCount++;
     });
   } else if (targetType === 'PETTY_CASH') {
     if (!db.pettyCash) db.pettyCash = [];
     rows.forEach((r, idx) => {
-      const amt = Number(r.amount || r['AMOUNT'] || r['WOCHI'] || r['GEBI'] || 0);
+      const amt = Number(r['AMOUNT (ETB)'] || r.amount || r['WOCHI'] || r['GEBI'] || 0);
       if (amt <= 0) {
         skippedCount++;
         return;
       }
-      const typeRaw = String(r.entryType || r['TYPE'] || (Number(r['GEBI'] || 0) > 0 ? 'GEBI' : 'WOCHI')).toUpperCase();
+      const typeRaw = String(r['ENTRY TYPE (GEBI/WOCHI)'] || r.entryType || (Number(r['GEBI'] || 0) > 0 ? 'GEBI' : 'WOCHI')).toUpperCase();
       db.pettyCash.unshift({
         id: `pc-imp-${Date.now()}-${idx}`,
-        date: String(r.date || r['DATE'] || new Date().toISOString().split('T')[0]).trim(),
+        date: String(r['DATE'] || r.date || new Date().toISOString().split('T')[0]).trim(),
         entryType: typeRaw === 'GEBI' ? 'GEBI' : 'WOCHI',
-        accountSource: String(r.accountSource || 'Abmehut Telebirr').trim(),
-        fromPerson: String(r.fromPerson || r['FROM'] || '').trim(),
-        category: String(r.category || (typeRaw === 'GEBI' ? 'Cash In (GEBI)' : 'Office Expense')).trim(),
-        description: String(r.description || r['DESCRIPTION'] || 'Imported entry').trim(),
-        qty: Number(r.qty || r['QTY'] || 1),
+        accountSource: String(r['ACCOUNT SOURCE'] || r.accountSource || 'Abmehut Telebirr').trim(),
+        fromPerson: String(r['PAID TO / VENDOR'] || r.fromPerson || '').trim(),
+        category: String(r['CATEGORY'] || r.category || (typeRaw === 'GEBI' ? 'Cash In (GEBI)' : 'Office Expense')).trim(),
+        description: String(r['DESCRIPTION'] || r.description || 'Imported entry').trim(),
+        qty: 1,
         amount: amt,
-        linkedJobRef: String(r.linkedJobRef || r['JOB REF'] || '').trim(),
-        nbNote: String(r.nbNote || r['N.B'] || '').trim(),
+        linkedJobRef: String(r['LINKED JOB REF'] || r.linkedJobRef || '').trim(),
         createdAt: new Date().toISOString()
       });
       importedCount++;
@@ -3170,33 +3187,30 @@ app.post('/api/admin/import', (req, res) => {
   } else if (targetType === 'TRANSPORT') {
     if (!db.transportDispatches) db.transportDispatches = [];
     rows.forEach((r, idx) => {
-      const plate = String(r.truckPlate || r['PLATE'] || r['TRUCK PLATE'] || '').trim();
-      const wb = String(r.waybillNo || r['WAYBILL'] || '').trim();
+      const plate = String(r['TRUCK PLATE NO'] || r.truckPlate || '').trim();
+      const wb = String(r['WAYBILL NO'] || r.waybillNo || '').trim();
       if (!plate && !wb) {
         skippedCount++;
         return;
       }
       db.transportDispatches.push({
-        id: `tr-imp-${Date.now()}-${idx}`,
-        jobId: '',
-        fileRef: String(r.fileRef || r['JOB REF'] || '').trim(),
-        containerNumber: String(r.containerNumber || r['CONTAINER'] || '').trim(),
+        id: String(r['DISPATCH REF'] || `tr-imp-${Date.now()}-${idx}`).trim(),
         waybillNo: wb,
         truckPlate: plate,
-        driverName: String(r.driverName || r['DRIVER'] || '').trim(),
-        driverPhone: String(r.driverPhone || r['PHONE'] || '').trim(),
-        route: String(r.route || r['ROUTE'] || 'Djibouti -> Mojo').trim(),
-        dispatchDate: String(r.dispatchDate || r['DATE'] || new Date().toISOString().split('T')[0]).trim(),
-        deliveryDate: '',
-        totalFreightEtb: Number(r.totalFreightEtb || r['FREIGHT'] || 0),
-        advancePaidEtb: Number(r.advancePaidEtb || r['ADVANCE'] || 0),
-        paidBy: String(r.paidBy || r['PAID BY'] || '').trim(),
-        status: String(r.status || 'IN_TRANSIT').toUpperCase(),
-        remarks: String(r.remarks || '').trim(),
+        driverName: String(r['DRIVER NAME'] || r.driverName || '').trim(),
+        driverPhone: String(r['DRIVER PHONE'] || r.driverPhone || '').trim(),
+        route: `${r['ORIGIN'] || 'Djibouti'} -> ${r['DESTINATION'] || 'Mojo'}`,
+        dispatchDate: String(r['DISPATCH DATE'] || r.dispatchDate || new Date().toISOString().split('T')[0]).trim(),
+        cargoType: String(r['CARGO TYPE'] || 'Container Freight').trim(),
+        totalFreightEtb: Number(r['FREIGHT AMOUNT (ETB)'] || r.totalFreightEtb || 0),
+        advancePaidEtb: Number(r['ADVANCE PAID (ETB)'] || r.advancePaidEtb || 0),
+        status: String(r['STATUS'] || 'IN_TRANSIT').toUpperCase(),
         createdAt: new Date().toISOString()
       });
       importedCount++;
     });
+  } else if (targetType === 'INVOICES' || targetType === 'CLIENTS') {
+    skippedCount += rows.length;
   } else {
     return res.status(400).json({ error: 'Invalid import targetType' });
   }

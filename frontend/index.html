@@ -3406,20 +3406,24 @@
             </div>
             <div class="grid grid-cols-1 md:grid-cols-3 gap-4 items-end">
               <div>
-                <label class="block text-xs font-bold text-slate-700 mb-1.5">1. Select Target Module</label>
-                <select id="importTargetType" class="w-full border border-slate-300 rounded-lg px-3 py-2 text-xs bg-white">
-                  <option value="JOBS">Module 1: Job Files (ABM / HALAL / Finalised)</option>
-                  <option value="PETTY_CASH">Module 2: Office Petty Cash (GEBI / WOCHI)</option>
-                  <option value="TRANSPORT">Module 3: Inland Transport (Fleet &amp; Waybills)</option>
+                <label class="block text-xs font-bold text-slate-700 mb-1.5">1. Select Target Master Module</label>
+                <select id="importTargetType" class="w-full border border-slate-300 rounded-lg px-3 py-2 text-xs font-bold text-slate-900 bg-white focus:border-[#c68a00]">
+                  <option value="JOBS">1. Job Files (ABM &amp; HALAL - 13 Columns)</option>
+                  <option value="DJ">2. ONLY DJ Sheet (Djibouti Costs - 14 Columns)</option>
+                  <option value="PETTY_CASH">3. Petty Cash (GEBI / WOCHI - 8 Columns)</option>
+                  <option value="TRANSPORT">4. Inland Fleet (Waybills &amp; Freight - 13 Columns)</option>
+                  <option value="INVOICES">5. Client Invoices (S. Charge &amp; Billed - 11 Columns)</option>
+                  <option value="CLIENTS">6. Client Ledger (Running Balances)</option>
                 </select>
               </div>
               <div>
-                <label class="block text-xs font-bold text-slate-700 mb-1.5">2. Choose Excel / CSV File</label>
+                <label class="block text-xs font-bold text-slate-700 mb-1.5">2. Choose Excel (.xlsx/.xls) or CSV File</label>
                 <input type="file" id="importExcelFileInput" accept=".xlsx,.xls,.csv" onchange="handleImportFileSelect(event)" class="w-full text-xs text-slate-600 file:mr-3 file:py-2 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-bold file:bg-[#fef9ec] file:text-[#c68a00]">
               </div>
               <div>
-                <button id="confirmImportBtn" onclick="confirmBulkImport()" disabled class="w-full px-4 py-2.5 text-xs font-bold bg-[#c68a00] disabled:bg-slate-300 hover:bg-[#a87400] text-white rounded-lg shadow-xs transition cursor-pointer">
-                  Confirm &amp; Import Rows
+                <button id="confirmImportBtn" onclick="confirmBulkImport()" disabled class="w-full px-4 py-2.5 text-xs font-bold bg-[#c68a00] disabled:bg-slate-300 hover:bg-[#a87400] text-white rounded-lg shadow-xs transition cursor-pointer flex items-center justify-center gap-1.5">
+                  <i data-lucide="upload" class="w-4 h-4"></i>
+                  <span>Confirm &amp; Import Rows</span>
                 </button>
               </div>
             </div>
