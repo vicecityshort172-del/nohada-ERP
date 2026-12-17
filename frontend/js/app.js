@@ -6263,18 +6263,7 @@ function resetCpoFilters() {
 }
 
 function filterAndRenderCpos() {
-  let list = currentCpos || [];
-
-  // Search filter
-  if (cpoSearchTerm) {
-    list = list.filter(c =>
-      (c.fileRefNumber || '').toLowerCase().includes(cpoSearchTerm) ||
-      (c.consigneeName || '').toLowerCase().includes(cpoSearchTerm) ||
-      (c.blNumber || '').toLowerCase().includes(cpoSearchTerm) ||
-      (c.bank || '').toLowerCase().includes(cpoSearchTerm) ||
-      (c.type || '').toLowerCase().includes(cpoSearchTerm) ||
-function filterAndRenderCpos() {
-  let list = [...currentCpos];
+  let list = [...(currentCpos || [])];
 
   // Quick search
   if (cpoSearchTerm) {
