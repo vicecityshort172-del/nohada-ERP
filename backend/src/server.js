@@ -728,16 +728,17 @@ app.post('/api/jobs', (req, res) => {
   const jobId = generatedRef.replace(/\//g, '-');
 
   const initialDeposits = [];
-  if (initialDepositAmount && Number(initialDepositAmount) > 0 && initialDepositCategory) {
+  if (initialDepositAmount && Number(initialDepositAmount) > 0) {
+    const cat = initialDepositCategory || (initialDepositType === 'CPO Guarantee' ? 'GUARANTEE_CPO' : 'OPERATIONAL_CASH');
     initialDeposits.push({
       id: `dep-${Date.now()}`,
       date: openingDate || new Date().toISOString().split('T')[0],
       amount: Number(initialDepositAmount),
-      type: initialDepositType || 'CPO Guarantee',
+      type: initialDepositType || 'Bank Deposit',
       bank: initialDepositBank || 'Bank of Abyssinia (BOA)',
-      category: initialDepositCategory,
-      purpose: initialDepositCategory === 'GUARANTEE_CPO' ? 'Container Empty Return Guarantee' : 'Initial Shipment Deposit',
-      status: initialDepositCategory === 'GUARANTEE_CPO' ? 'HELD' : 'ACTIVE',
+      category: cat,
+      purpose: cat === 'GUARANTEE_CPO' ? 'Container Empty Return Guarantee' : 'Initial Operational Deposit',
+      status: cat === 'GUARANTEE_CPO' ? 'HELD' : 'ACTIVE',
       returnedTo: null,
       returnDate: null,
       remarks: 'Registered upon file opening',

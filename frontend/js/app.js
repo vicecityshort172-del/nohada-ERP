@@ -1302,7 +1302,27 @@ function openReturnCpoModal(depositId, amount, bank) {
   document.getElementById('returnDateInput').value = new Date().toISOString().split('T')[0];
   document.getElementById('returnPersonInput').value = 'Yeshak (Customer Representative)';
   document.getElementById('returnRemarksInput').value = 'Interchange empty return document verified from Djibouti; guarantee released.';
-  
+
+  // Check client net debt balance
+  const depositsList = activeCockpitJob?.deposits || [];
+  const expensesList = activeCockpitJob?.expenses || [];
+  const opCash = depositsList
+    .filter(d => d.category === 'OPERATIONAL_CASH' || (d.type && d.type !== 'CPO Guarantee'))
+    .reduce((s, d) => s + (Number(d.amount) || 0), 0);
+  const expSum = expensesList.reduce((s, e) => s + (Number(e.amount) || 0), 0);
+  const svc = Number(activeCockpitJob?.billing?.serviceChargeEtb || 0) + Number(activeCockpitJob?.billing?.officeChargeEtb || 0);
+  const netBal = opCash - (expSum + svc);
+
+  const warningBox = document.getElementById('returnModalDebtWarning');
+  const debtAmtEl = document.getElementById('returnModalDebtAmount');
+
+  if (netBal < 0) {
+    if (warningBox) warningBox.classList.remove('hidden');
+    if (debtAmtEl) debtAmtEl.textContent = `${Math.abs(netBal).toLocaleString('en-US', { minimumFractionDigits: 2 })} ETB`;
+  } else {
+    if (warningBox) warningBox.classList.add('hidden');
+  }
+
   document.getElementById('modalReturnCpo').classList.remove('hidden');
 }
 
@@ -1312,8 +1332,23 @@ async function confirmReturnCpo() {
   const remarks = document.getElementById('returnRemarksInput').value;
 
   if (!returnedTo) {
-    alert('Please enter who the CPO was returned to.');
+    showToast('Please enter who the CPO was returned to.', 'warning');
     return;
+  }
+
+  const depositsList = activeCockpitJob?.deposits || [];
+  const expensesList = activeCockpitJob?.expenses || [];
+  const opCash = depositsList
+    .filter(d => d.category === 'OPERATIONAL_CASH' || (d.type && d.type !== 'CPO Guarantee'))
+    .reduce((s, d) => s + (Number(d.amount) || 0), 0);
+  const expSum = expensesList.reduce((s, e) => s + (Number(e.amount) || 0), 0);
+  const svc = Number(activeCockpitJob?.billing?.serviceChargeEtb || 0) + Number(activeCockpitJob?.billing?.officeChargeEtb || 0);
+  const netBal = opCash - (expSum + svc);
+
+  if (netBal < 0) {
+    if (!confirm(`⚠️ CLIENT OUTSTANDING DEBT WARNING!\n\nThis client owes Nohada ${Math.abs(netBal).toLocaleString()} ETB.\n\nAre you sure you want to release the CPO Guarantee before settling this debt?`)) {
+      return;
+    }
   }
 
   try {
@@ -1325,18 +1360,18 @@ async function confirmReturnCpo() {
 
     if (res.ok) {
       closeModal('modalReturnCpo');
-      alert(`✅ CPO Guarantee successfully recorded as RETURNED to ${returnedTo}!`);
-      // Reload current job cockpit and dashboard
+      showToast(`✅ CPO Guarantee successfully recorded as RETURNED to ${returnedTo}!`, 'success');
       if (activeCockpitJob) {
         await loadJobCockpit(activeCockpitJob.id);
       }
       await loadDashboardData();
       await loadCpoTable();
     } else {
-      alert('Failed to update CPO status.');
+      showToast('Failed to update CPO status.', 'error');
     }
   } catch (err) {
     console.error('Error confirming CPO return:', err);
+    showToast('Error confirming CPO return: ' + err.message, 'error');
   }
 }
 
@@ -7706,10 +7741,10 @@ async function submitNewJobFromPage() {
         containerNumber: 'PENDING',
         containers: [],
         openingDate: openingDate || null,
-        initialDepositAmount: initialDepositCategory ? initialDepositAmount : '',
-        initialDepositBank: initialDepositCategory ? initialDepositBank : '',
-        initialDepositType: initialDepositCategory ? initialDepositType : '',
-        initialDepositCategory,
+        initialDepositAmount: depositAmtNum > 0 ? depositAmtNum : '',
+        initialDepositBank: depositAmtNum > 0 ? (initialDepositBank || 'Bank of Abyssinia (BOA)') : '',
+        initialDepositType: depositAmtNum > 0 ? (initialDepositType || 'CPO Guarantee') : '',
+        initialDepositCategory: depositAmtNum > 0 ? (initialDepositCategory || (initialDepositType === 'CPO Guarantee' ? 'GUARANTEE_CPO' : 'OPERATIONAL_CASH')) : '',
         initialDepositAttachment: pendingAttachments.newjobDeposit || null
       })
     });

@@ -4156,6 +4156,17 @@
           <span class="text-slate-800 font-bold ml-1" id="returnModalBank">Bank of Abyssinia (BOA)</span>
         </div>
 
+        <!-- Smart Debt Check Warning Box -->
+        <div id="returnModalDebtWarning" class="hidden p-3 bg-rose-50 border border-rose-200 rounded-xl space-y-1 text-xs">
+          <div class="flex items-center gap-1.5 font-bold text-rose-700">
+            <i data-lucide="alert-triangle" class="w-4 h-4 text-rose-600"></i>
+            <span>Outstanding Client Debt Alert</span>
+          </div>
+          <p class="text-rose-800 text-[11px] leading-relaxed">
+            Client owes <strong id="returnModalDebtAmount" class="font-black text-rose-900">0.00 ETB</strong> to Nohada. Please confirm debt settlement or deduction before releasing CPO.
+          </p>
+        </div>
+
         <div>
           <label class="font-bold text-slate-700 block mb-1">Returned To (Person / Agent) *</label>
           <input type="text" id="returnPersonInput" placeholder="e.g. Yeshak, Hamdu, Abdurahim..." class="w-full border border-slate-300 rounded px-3 py-2 focus:ring-1 focus:ring-sky-500">
