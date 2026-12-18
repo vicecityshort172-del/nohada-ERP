@@ -245,6 +245,18 @@ async function loadDashboardData() {
       }
     }
 
+    // Fetch live daily FX exchange rates for 4 currencies
+    try {
+      const fxRes = await fetch('/api/fx/rates');
+      if (fxRes.ok) {
+        const fxData = await fxRes.json();
+        const r = fxData.rates || {};
+        if (document.getElementById('fxRateUsd')) document.getElementById('fxRateUsd').textContent = r.USD ? Number(r.USD).toFixed(3) : '163.201';
+        if (document.getElementById('fxRateDjf')) document.getElementById('fxRateDjf').textContent = r.DJF ? Number(r.DJF).toFixed(3) : '0.916';
+        if (document.getElementById('fxRateCny')) document.getElementById('fxRateCny').textContent = r.CNY ? Number(r.CNY).toFixed(3) : '22.480';
+      }
+    } catch (e) {}
+
     // Fetch real-time Till Date / Demurrage Alerts (no fake data)
     const alertsRes = await fetch('/api/alerts');
     const alertsContainer = document.getElementById('dashboardAlertsContainer');

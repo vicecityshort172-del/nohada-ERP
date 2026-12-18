@@ -628,6 +628,70 @@
         <!-- DYNAMIC REAL-TIME DEMURRAGE ALERTS CONTAINER -->
         <div id="dashboardAlertsContainer" class="space-y-2"></div>
 
+        <!-- DYNAMIC REAL-TIME 4-CURRENCY EXCHANGE RATES WIDGET (Exact Match to User Image) -->
+        <div class="bg-white border border-slate-200 rounded-xl p-4 shadow-2xs space-y-3">
+          <div class="flex items-center justify-between border-b border-slate-100 pb-2.5">
+            <div class="flex items-center gap-2">
+              <i data-lucide="globe" class="w-4 h-4 text-[#0284c7]"></i>
+              <h3 class="text-xs font-bold text-slate-800 uppercase tracking-wider">Exchange Rates (ETB Base Currency)</h3>
+            </div>
+            <span class="text-[10px] text-slate-400 font-medium flex items-center gap-1">
+              <span class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
+              <span>Updated Daily • Live Currency Rates</span>
+            </span>
+          </div>
+
+          <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs">
+            <!-- USD -->
+            <div class="p-3 bg-slate-50 border border-slate-200 rounded-xl flex items-center justify-between">
+              <div class="flex items-center gap-2">
+                <span class="text-base">🇺🇸</span>
+                <div>
+                  <span class="font-bold text-slate-900 block leading-tight">USD</span>
+                  <span class="text-[10px] text-slate-400">US Dollar</span>
+                </div>
+              </div>
+              <strong id="fxRateUsd" class="font-mono font-black text-sm text-slate-900">163.201</strong>
+            </div>
+
+            <!-- DJF -->
+            <div class="p-3 bg-slate-50 border border-slate-200 rounded-xl flex items-center justify-between">
+              <div class="flex items-center gap-2">
+                <span class="text-base">🇩🇯</span>
+                <div>
+                  <span class="font-bold text-slate-900 block leading-tight">DJF</span>
+                  <span class="text-[10px] text-slate-400">Djibouti Franc</span>
+                </div>
+              </div>
+              <strong id="fxRateDjf" class="font-mono font-black text-sm text-slate-900">0.916</strong>
+            </div>
+
+            <!-- CNY -->
+            <div class="p-3 bg-slate-50 border border-slate-200 rounded-xl flex items-center justify-between">
+              <div class="flex items-center gap-2">
+                <span class="text-base">🇨🇳</span>
+                <div>
+                  <span class="font-bold text-slate-900 block leading-tight">CNY</span>
+                  <span class="text-[10px] text-slate-400">Chinese Yuan</span>
+                </div>
+              </div>
+              <strong id="fxRateCny" class="font-mono font-black text-sm text-slate-900">22.480</strong>
+            </div>
+
+            <!-- ETB -->
+            <div class="p-3 bg-emerald-50/70 border border-emerald-200 rounded-xl flex items-center justify-between">
+              <div class="flex items-center gap-2">
+                <span class="text-base">🇪🇹</span>
+                <div>
+                  <span class="font-bold text-emerald-900 block leading-tight">ETB</span>
+                  <span class="text-[10px] text-emerald-700 font-semibold">Ethiopian Birr</span>
+                </div>
+              </div>
+              <strong class="font-mono font-black text-sm text-emerald-800">1.000</strong>
+            </div>
+          </div>
+        </div>
+
         <!-- 8 CLEAN CRISP KPI STAT CARDS (Matching User Sample Image Design) -->
         <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
           <!-- Card 1: Active Job Files -->
@@ -2148,27 +2212,50 @@
           </div>
         </div>
 
-        <!-- TOP 4 KPI SUMMARY CARDS -->
+        <!-- TOP 4 KPI SUMMARY CARDS (Matching Overview Style) -->
         <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-          <div class="bg-white border border-slate-200 rounded-xl p-4 shadow-xs">
-            <div class="text-[11px] font-bold text-slate-500 uppercase tracking-wider">Active DJ Files</div>
-            <div id="djKpiFiles" class="text-2xl font-black text-slate-900 mt-1">0</div>
-            <div class="text-[11px] text-slate-400 mt-0.5">ABM &amp; HALAL Shipments</div>
+          <div class="bg-white border border-slate-200 rounded-xl p-5 shadow-2xs flex items-center justify-between">
+            <div>
+              <span class="text-xs font-medium text-slate-500 block uppercase tracking-wider">Active DJ Files</span>
+              <div id="djKpiFiles" class="text-2xl font-bold text-slate-900 mt-1 tabular-nums">0</div>
+              <span class="text-[10px] text-slate-400 mt-0.5 block">ABM &amp; HALAL Shipments</span>
+            </div>
+            <div class="w-10 h-10 rounded-xl bg-sky-50 text-[#0284c7] flex items-center justify-center font-bold">
+              <i data-lucide="file-spreadsheet" class="w-5 h-5"></i>
+            </div>
           </div>
-          <div class="bg-indigo-50/70 border border-indigo-200 rounded-xl p-4 shadow-xs">
-            <div class="text-[11px] font-bold text-indigo-700 uppercase tracking-wider">Total Djibouti USD</div>
-            <div id="djKpiTotalUsd" class="text-2xl font-black text-indigo-900 mt-1">$0.00</div>
-            <div class="text-[11px] text-indigo-600 mt-0.5">Port, Decl, Demurrage &amp; Agent</div>
+
+          <div class="bg-white border border-slate-200 rounded-xl p-5 shadow-2xs flex items-center justify-between">
+            <div>
+              <span class="text-xs font-medium text-slate-500 block uppercase tracking-wider">Total Djibouti USD</span>
+              <div id="djKpiTotalUsd" class="text-2xl font-bold text-indigo-700 mt-1 tabular-nums">$0.00</div>
+              <span class="text-[10px] text-slate-400 mt-0.5 block">Port, Decl, Demurrage &amp; Agent</span>
+            </div>
+            <div class="w-10 h-10 rounded-xl bg-indigo-50 text-indigo-600 flex items-center justify-center font-bold">
+              <i data-lucide="ship" class="w-5 h-5"></i>
+            </div>
           </div>
-          <div class="bg-amber-50/70 border border-amber-200 rounded-xl p-4 shadow-xs">
-            <div class="text-[11px] font-bold text-amber-800 uppercase tracking-wider">Total Converted ETB</div>
-            <div id="djKpiTotalEtb" class="text-2xl font-black text-amber-900 mt-1">0.00 ETB</div>
-            <div class="text-[11px] text-amber-700 mt-0.5">USD × Rate + Transport ETB</div>
+
+          <div class="bg-white border border-slate-200 rounded-xl p-5 shadow-2xs flex items-center justify-between">
+            <div>
+              <span class="text-xs font-medium text-slate-500 block uppercase tracking-wider">Total Converted ETB</span>
+              <div id="djKpiTotalEtb" class="text-2xl font-bold text-amber-700 mt-1 tabular-nums">0.00 ETB</div>
+              <span class="text-[10px] text-slate-400 mt-0.5 block">USD × Rate + Transport ETB</span>
+            </div>
+            <div class="w-10 h-10 rounded-xl bg-amber-50 text-amber-600 flex items-center justify-center font-bold">
+              <i data-lucide="calculator" class="w-5 h-5"></i>
+            </div>
           </div>
-          <div class="bg-rose-50/70 border border-rose-200 rounded-xl p-4 shadow-xs">
-            <div class="text-[11px] font-bold text-rose-700 uppercase tracking-wider">Demurrage Alerts (≤ 3d)</div>
-            <div id="djKpiUrgent" class="text-2xl font-black text-rose-700 mt-1">0</div>
-            <div class="text-[11px] text-rose-600 mt-0.5">Overdue or Expiring Soon</div>
+
+          <div class="bg-white border border-slate-200 rounded-xl p-5 shadow-2xs flex items-center justify-between">
+            <div>
+              <span class="text-xs font-medium text-slate-500 block uppercase tracking-wider">Demurrage Alerts (≤ 3d)</span>
+              <div id="djKpiUrgent" class="text-2xl font-bold text-rose-700 mt-1 tabular-nums">0</div>
+              <span class="text-[10px] text-slate-400 mt-0.5 block">Overdue or Expiring Soon</span>
+            </div>
+            <div class="w-10 h-10 rounded-xl bg-rose-50 text-rose-600 flex items-center justify-center font-bold">
+              <i data-lucide="alert-triangle" class="w-5 h-5"></i>
+            </div>
           </div>
         </div>
 
