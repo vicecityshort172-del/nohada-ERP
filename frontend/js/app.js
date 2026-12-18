@@ -7835,6 +7835,18 @@ function resetNewJobForm() {
   clearNewJobValidation();
 }
 
+function togglePortOtherSelect(val) {
+  const customInp = document.getElementById('njPortOther');
+  if (customInp) {
+    if (val === 'OTHER') {
+      customInp.classList.remove('hidden');
+      customInp.focus();
+    } else {
+      customInp.classList.add('hidden');
+    }
+  }
+}
+
 async function submitNewJobFromPage() {
   clearNewJobValidation();
 
@@ -7847,13 +7859,13 @@ async function submitNewJobFromPage() {
   const consigneeTin = (tinEl?.value || '').trim();
   const consigneePhone = (phoneEl?.value || '').trim();
 
-  let operationPort = document.querySelector('input[name="njPort"]:checked')?.value || 'MOJ';
+  let operationPort = document.getElementById('njPortSelect')?.value || 'MOJ';
   if (operationPort === 'OTHER') {
     const customPort = (portOtherEl?.value || '').trim();
     if (!customPort) {
       markFieldInvalid(portOtherEl, 'Please specify the custom Dry Port / Customs Office');
       portOtherEl?.scrollIntoView({ behavior: 'smooth', block: 'center' });
-      alert('⚠️ Please specify the custom Dry Port / Customs Office name.');
+      showToast('⚠️ Please specify the custom Dry Port / Customs Office name.', 'warning');
       return;
     }
     operationPort = customPort;
