@@ -1239,9 +1239,23 @@ app.get('/api/cpo', (req, res) => {
 
   let allDeposits = [];
   db.jobs.forEach(job => {
-    (job.deposits || []).forEach(dep => {
+    const depositsList = job.deposits || [];
+    const expensesList = job.expenses || [];
+    const opCash = depositsList.reduce((s, d) => s + (Number(d.amount) || 0), 0);
+    const expSum = expensesList.reduce((s, e) => s + (Number(e.amount) || 0), 0);
+    const svc = Number(job.billing?.serviceChargeEtb || 0) + Number(job.billing?.officeChargeEtb || 0);
+    const netBalance = opCash - (expSum + svc);
+
+    depositsList.forEach(dep => {
+      let resolvedStatus = dep.status;
+      if (netBalance < 0 && dep.status !== 'RETURNED') {
+        resolvedStatus = 'UNPAID';
+      }
+
       allDeposits.push({
         ...dep,
+        status: resolvedStatus,
+        netBalance,
         jobId: job.id,
         fileRefNumber: job.fileRefNumber,
         consigneeName: job.consignee?.name || 'N/A',

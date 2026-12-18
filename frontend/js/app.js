@@ -4998,6 +4998,33 @@ async function confirmBulkImport() {
 // -----------------------------------------------------------------------------
 let cachedInvoicesList = [];
 
+function autoCalcFreightTariff() {
+  const mode = document.getElementById('trTariffModeSelect')?.value || 'MANUAL';
+  const quintalBox = document.getElementById('trQuintalTariffBox');
+  const containerFlatBox = document.getElementById('trContainerFlatBox');
+  const totalFreightInp = document.getElementById('trTotalFreightInput');
+
+  if (quintalBox) quintalBox.classList.toggle('hidden', mode !== 'QUINTAL');
+  if (containerFlatBox) containerFlatBox.classList.toggle('hidden', mode !== 'CONTAINER_FLAT');
+
+  if (mode === 'QUINTAL') {
+    const qty = Number(document.getElementById('trQuintalQtyInput')?.value || 0);
+    const rate = Number(document.getElementById('trQuintalRateInput')?.value || 0);
+    if (qty > 0 && rate > 0 && totalFreightInp) {
+      totalFreightInp.value = Math.round(qty * rate);
+    }
+  } else if (mode === 'CONTAINER_FLAT') {
+    const flatType = document.getElementById('trContainerFlatType')?.value || '20000';
+    if (flatType === 'CUSTOM') {
+      const customVal = Number(document.getElementById('trContainerFlatCustomInput')?.value || 0);
+      if (customVal > 0 && totalFreightInp) totalFreightInp.value = customVal;
+    } else {
+      const flatVal = Number(flatType || 20000);
+      if (totalFreightInp) totalFreightInp.value = flatVal;
+    }
+  }
+}
+
 async function loadInvoicesView() {
   const status = document.getElementById('invStatusFilter')?.value || 'ALL';
   const search = document.getElementById('invSearchInput')?.value || '';
