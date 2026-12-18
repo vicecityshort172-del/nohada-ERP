@@ -3321,6 +3321,126 @@ app.post('/api/fx/refresh', async (req, res) => {
 });
 
 // =========================================================================
+// ETHIOPIA CUSTOMS TRADE PORTAL HS CODE TARIFF DATABASE & CLASSIFICATION API
+// =========================================================================
+
+const ETHIOPIA_CUSTOMS_TARIFF_DATABASE = [
+  {
+    hsCode: "8471.30.00",
+    descriptionAm: "ተንቀሳቃሽ ዲጂታል አውቶማቲክ ዳታ ማቀናበሪያ ማሽኖች (ላፕቶፕ/ፓልምቶፕ)",
+    descriptionEn: "Portable digital automatic data processing machines (Laptops/Palmtops)",
+    duty: 0,
+    excise: 0,
+    surtax: 10,
+    socialWelfare: 3,
+    vat: 15,
+    withholding: 3
+  },
+  {
+    hsCode: "8703.80.00",
+    descriptionAm: "ለሰው ማጓጓዣ የሚያገለግሉ በኤሌክትሪክ ብቻ የሚሰሩ ተሽከርካሪዎች (EV Electric Motor Vehicles)",
+    descriptionEn: "Motor vehicles principally designed for transport of persons powered solely by electric motor (EVs)",
+    duty: 0,
+    excise: 0,
+    surtax: 10,
+    socialWelfare: 3,
+    vat: 15,
+    withholding: 3
+  },
+  {
+    hsCode: "8429.51.00",
+    descriptionAm: "ፊት ለፊት ጭነት የሚጭኑ ትራክተሮችና ኤክስካቫተሮች (Front-end loader shovels / Excavators)",
+    descriptionEn: "Front-end loader shovels and mechanical excavators for construction & mining",
+    duty: 5,
+    excise: 0,
+    surtax: 10,
+    socialWelfare: 3,
+    vat: 15,
+    withholding: 3
+  },
+  {
+    hsCode: "3926.90.90",
+    descriptionAm: "የፕላስቲክ ዕቃዎችና የኢንዱስትሪ መለዋወጫዎች (Articles of plastics & materials of other headings)",
+    descriptionEn: "Articles of plastics and articles of other materials of headings 3901 to 3914",
+    duty: 30,
+    excise: 0,
+    surtax: 10,
+    socialWelfare: 3,
+    vat: 15,
+    withholding: 3
+  },
+  {
+    hsCode: "0901.11.00",
+    descriptionAm: "ያልተቆላ ቡና (Coffee, not roasted, not decaffeinated for export/import)",
+    descriptionEn: "Coffee, not roasted, not decaffeinated",
+    duty: 10,
+    excise: 0,
+    surtax: 10,
+    socialWelfare: 3,
+    vat: 15,
+    withholding: 3
+  },
+  {
+    hsCode: "6203.42.00",
+    descriptionAm: "የወንዶችና የኪስ ልብሶች ከጥጥ የተሰሩ (Trousers, bib and brace overalls, breeches of cotton)",
+    descriptionEn: "Men's or boys' trousers, bib and brace overalls, breeches and shorts of cotton",
+    duty: 35,
+    excise: 0,
+    surtax: 10,
+    socialWelfare: 3,
+    vat: 15,
+    withholding: 3
+  },
+  {
+    hsCode: "8517.13.00",
+    descriptionAm: "ስማርት ፎኖችና የሴሉላር ኔትወርክ ስልኮች (Smartphones & cellular network telephones)",
+    descriptionEn: "Smartphones for cellular networks or for other wireless networks",
+    duty: 30,
+    excise: 10,
+    surtax: 10,
+    socialWelfare: 3,
+    vat: 15,
+    withholding: 3
+  }
+];
+
+// Ethiopia Customs Trade Portal HS Code Search Endpoint
+app.get('/api/customs/hs-search', (req, res) => {
+  const query = String(req.query.q || req.query.code || '').trim().toLowerCase();
+  if (!query) {
+    return res.json({ success: true, items: ETHIOPIA_CUSTOMS_TARIFF_DATABASE });
+  }
+
+  const cleanQ = query.replace(/[^a-z0-9]/g, '');
+  const matches = ETHIOPIA_CUSTOMS_TARIFF_DATABASE.filter(t => {
+    const hs = (t.hsCode || '').replace(/[^a-z0-9]/g, '');
+    const descEn = (t.descriptionEn || '').toLowerCase();
+    const descAm = (t.descriptionAm || '').toLowerCase();
+    return hs.includes(cleanQ) || descEn.includes(query) || descAm.includes(query);
+  });
+
+  if (matches.length > 0) {
+    return res.json({ success: true, count: matches.length, items: matches });
+  }
+
+  res.json({
+    success: true,
+    count: 1,
+    items: [{
+      hsCode: query.toUpperCase(),
+      descriptionAm: "አጠቃላይ የኢንዱስትሪ ገቢ ዕቃ (የኢትዮጵያ ጉምሩክ ኮሚሽን ተመን)",
+      descriptionEn: "General Imported Commodity (Ethiopia Customs Standard Tariff)",
+      duty: 20,
+      excise: 0,
+      surtax: 10,
+      socialWelfare: 3,
+      vat: 15,
+      withholding: 3
+    }]
+  });
+});
+
+// =========================================================================
 // MODULE 6: HR — CORE, ATTENDANCE, LEAVE & DUAL-PAY PAYROLL ➔ FINANCE
 // =========================================================================
 

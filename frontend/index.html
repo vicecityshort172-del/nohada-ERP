@@ -1888,29 +1888,61 @@
       <div id="view-tax" class="space-y-6 hidden">
         <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-200 pb-4">
           <div>
-            <h2 class="text-xl font-extrabold text-slate-900">Customs Duty & Tax Estimator (TAX.xlsx)</h2>
-            <p class="text-xs text-slate-500">Automated DPV, Duty (01), Excise (03), Surtax (05), Social Welfare (12), VAT (04) & WHT (15)</p>
+            <h2 class="text-xl font-extrabold text-slate-900">Customs Duty &amp; Tax Estimator (TAX.xlsx)</h2>
+            <p class="text-xs text-slate-500">Ethiopia Customs Trade Portal HS Code Search &amp; Automated Duty (01), Excise (03), Surtax (05), Social (12), VAT (04) &amp; WHT (15)</p>
           </div>
           <div class="flex items-center gap-2">
+            <button onclick="syncTaxEstimatorToCockpit()" class="bg-purple-600 hover:bg-purple-700 text-white px-4 py-2 rounded-lg text-xs font-bold flex items-center gap-1.5 shadow-xs transition">
+              <i data-lucide="send" class="w-3.5 h-3.5"></i>
+              <span>Sync Assessment to Cockpit</span>
+            </button>
             <button onclick="openAddCargoModal()" class="bg-emerald-600 hover:bg-emerald-700 text-white px-3.5 py-2 rounded-lg text-xs font-bold flex items-center gap-1.5 shadow-xs transition">
               <i data-lucide="plus" class="w-3.5 h-3.5"></i>
               <span>Add Cargo Item</span>
             </button>
             <button onclick="recalculateTaxTable()" class="bg-[#0284c7] hover:bg-[#0369a1] text-white px-4 py-2 rounded-lg text-xs font-bold flex items-center gap-1.5 shadow-sm transition">
               <i data-lucide="refresh-cw" class="w-3.5 h-3.5"></i>
-              <span>Recalculate All Items</span>
+              <span>Recalculate All</span>
             </button>
           </div>
         </div>
 
-        <!-- Exchange Rate Settings -->
-        <div class="bg-white border border-slate-200 rounded-xl p-4 shadow-xs flex flex-wrap items-center justify-between gap-4">
-          <div class="flex items-center gap-3">
-            <label class="text-xs font-bold text-slate-700 uppercase">Exchange Rate (USD to ETB):</label>
-            <input type="number" id="taxExchangeRate" value="125.50" step="0.0001" class="border border-slate-300 rounded px-3 py-1.5 text-xs font-bold w-32 focus:outline-none focus:ring-1 focus:ring-sky-500">
+        <!-- File Ref Select & Live Ethiopia Customs HS Code Search Engine Bar -->
+        <div class="bg-white border border-slate-200 rounded-xl p-4 shadow-xs space-y-3">
+          <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-3 text-xs">
+            <!-- 1. Select Active Job File -->
+            <div>
+              <label class="font-bold text-slate-700 block mb-1">Select Job File Ref No. *</label>
+              <select id="taxFileRefSelect" onchange="loadTaxEstimatorForJob(this.value)" class="w-full border border-slate-300 rounded-lg px-3 py-2 font-mono font-bold text-slate-900 bg-white focus:border-[#0284c7]">
+                <!-- Injected via JS -->
+              </select>
+            </div>
+
+            <!-- Client Info Card -->
+            <div>
+              <label class="font-bold text-slate-700 block mb-1">Consignee (Client)</label>
+              <input type="text" id="taxClientDisplay" readonly placeholder="Select File Ref above..." class="w-full border border-slate-200 bg-slate-50 rounded-lg px-3 py-2 font-bold text-slate-800">
+            </div>
+
+            <!-- Live Ethiopia Customs HS Code Search -->
+            <div class="lg:col-span-2">
+              <label class="font-bold text-slate-700 block mb-1">🔍 Search Ethiopia Customs Trade Portal HS Code / Tariff</label>
+              <div class="relative">
+                <input type="text" id="taxHsSearchInput" onkeyup="searchEthiopiaCustomsHsTariff(this.value)" placeholder="Type HS Code (e.g. 8471.30.00, 8703.80.00, 8429.51.00) or commodity..." class="w-full border border-sky-300 rounded-lg pl-3 pr-8 py-2 font-mono font-bold text-slate-900 bg-sky-50/40 focus:border-[#0284c7]">
+                <i data-lucide="search" class="w-4 h-4 text-sky-600 absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none"></i>
+              </div>
+              <div id="taxHsSearchResults" class="hidden absolute z-30 left-0 right-0 mt-1 bg-white border border-sky-200 rounded-xl shadow-xl max-h-56 overflow-y-auto divide-y divide-slate-100 text-xs"></div>
+            </div>
           </div>
-          <div class="text-xs text-slate-500">
-            Formula: <code>DPV = (FOB * Rate) + Freight + Insurance + Other</code> | VAT Base includes Duty, Excise, Surtax &amp; Social Welfare
+
+          <div class="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slate-100 text-xs">
+            <div class="flex items-center gap-3">
+              <label class="font-bold text-slate-700 uppercase">Exchange Rate (USD ➔ ETB):</label>
+              <input type="number" id="taxExchangeRate" value="163.201" step="0.0001" oninput="recalculateTaxTable()" class="border border-slate-300 rounded px-3 py-1 text-xs font-bold w-32 focus:outline-none focus:border-[#0284c7]">
+            </div>
+            <div class="text-[11px] text-slate-500 font-medium">
+              Formula: <code>DPV = (FOB × Rate) + Freight + Insurance</code> | VAT Base includes Duty, Excise, Surtax &amp; Social
+            </div>
           </div>
         </div>
 

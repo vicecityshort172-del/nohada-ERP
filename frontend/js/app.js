@@ -1131,9 +1131,174 @@ async function advanceCockpitStage() {
   await setCockpitStage(currentStep + 1);
 }
 
-// -----------------------------------------------------------------------------
-// 3c. CUSTOMS ASSESSMENT NOTICE & TAX ESTIMATOR INTEGRATION
-// -----------------------------------------------------------------------------
+let currentTaxJobRef = '';
+
+async function loadTaxView() {
+  if (!currentJobs || currentJobs.length === 0) {
+    try {
+      const res = await fetch('/api/jobs');
+      if (res.ok) currentJobs = await res.json();
+    } catch (e) {}
+  }
+
+  const selectEl = document.getElementById('taxFileRefSelect');
+  if (selectEl) {
+    const jobs = currentJobs || [];
+    let options = `<option value="">— Select active Job File Ref No. —</option>`;
+    options += jobs.map(j => {
+      const ref = j.fileRefNumber || j.id;
+      const isSelected = activeCockpitJob && (activeCockpitJob.fileRefNumber === ref || activeCockpitJob.id === ref);
+      return `<option value="${escapeHtml(ref)}" ${isSelected ? 'selected' : ''}>${escapeHtml(ref)} — ${escapeHtml(j.consignee?.name || 'Client')}</option>`;
+    }).join('');
+    selectEl.innerHTML = options;
+
+    if (selectEl.value) {
+      loadTaxEstimatorForJob(selectEl.value);
+    }
+  }
+
+  recalculateTaxTable();
+}
+
+function loadTaxEstimatorForJob(fileRef) {
+  currentTaxJobRef = fileRef;
+  const job = (currentJobs || []).find(j => (j.fileRefNumber || j.id) === fileRef);
+  const clientDisplay = document.getElementById('taxClientDisplay');
+
+  if (job && clientDisplay) {
+    clientDisplay.value = `${job.consignee?.name || 'Client'} (${job.consignee?.phone || 'No phone'})`;
+    if (job.cargoDescription && taxItems.length > 0) {
+      taxItems[0].name = job.cargoDescription;
+    }
+    if (job.exchangeRate) {
+      const rateInp = document.getElementById('taxExchangeRate');
+      if (rateInp) rateInp.value = job.exchangeRate;
+    }
+  } else if (clientDisplay) {
+    clientDisplay.value = '';
+  }
+  recalculateTaxTable();
+}
+
+async function searchEthiopiaCustomsHsTariff(q) {
+  const box = document.getElementById('taxHsSearchResults');
+  if (!box) return;
+
+  if (!q || !q.trim()) {
+    box.classList.add('hidden');
+    return;
+  }
+
+  try {
+    const res = await fetch(`/api/customs/hs-search?q=${encodeURIComponent(q.trim())}`);
+    const data = await res.json();
+
+    if (data.success && Array.isArray(data.items) && data.items.length > 0) {
+      box.innerHTML = data.items.map(t => `
+        <div onclick="selectHsTariffItem('${escapeHtml(t.hsCode)}', '${escapeHtml(t.descriptionEn)}', ${t.duty}, ${t.excise}, ${t.surtax}, ${t.socialWelfare}, ${t.vat}, ${t.withholding})" class="p-2.5 hover:bg-sky-50 cursor-pointer transition flex items-center justify-between">
+          <div>
+            <div class="font-bold font-mono text-sky-800 text-xs">${escapeHtml(t.hsCode)} — ${escapeHtml(t.descriptionEn)}</div>
+            <div class="text-[10px] text-slate-500 mt-0.5">${escapeHtml(t.descriptionAm || '')}</div>
+          </div>
+          <div class="flex gap-1 font-mono text-[9.5px] font-bold text-slate-600 shrink-0">
+            <span class="px-1.5 py-0.5 rounded bg-sky-100 text-sky-800">Duty ${t.duty}%</span>
+            <span class="px-1.5 py-0.5 rounded bg-amber-100 text-amber-800">VAT ${t.vat}%</span>
+          </div>
+        </div>
+      `).join('');
+      box.classList.remove('hidden');
+    } else {
+      box.classList.add('hidden');
+    }
+  } catch (err) {
+    console.error('HS search error:', err);
+  }
+}
+
+function selectHsTariffItem(hsCode, name, duty, excise, surtax, socialWelfare, vat, withholding) {
+  const box = document.getElementById('taxHsSearchResults');
+  if (box) box.classList.add('hidden');
+
+  if (taxItems.length > 0) {
+    const first = taxItems[0];
+    first.hsCode = hsCode;
+    first.name = name;
+    first.dutyRate = duty / 100;
+    first.exciseRate = excise / 100;
+    first.surtaxRate = surtax / 100;
+    first.socialRate = socialWelfare / 100;
+    first.vatRate = vat / 100;
+    first.whtRate = withholding / 100;
+  } else {
+    taxItems.push({
+      id: Date.now(),
+      hsCode,
+      name,
+      qty: 1,
+      invoUsd: 1000,
+      fobUsd: 1000,
+      frtEtb: 0,
+      insEtb: 0,
+      otherEtb: 0,
+      dutyRate: duty / 100,
+      exciseRate: excise / 100,
+      surtaxRate: surtax / 100,
+      socialRate: socialWelfare / 100,
+      vatRate: vat / 100,
+      whtRate: withholding / 100
+    });
+  }
+
+  const searchInp = document.getElementById('taxHsSearchInput');
+  if (searchInp) searchInp.value = `${hsCode} - ${name}`;
+
+  showToast(`Applied Official Ethiopian Customs Tariff for HS Code ${hsCode}!`, 'success');
+  recalculateTaxTable();
+}
+
+async function syncTaxEstimatorToCockpit() {
+  const fileRef = document.getElementById('taxFileRefSelect')?.value || currentTaxJobRef;
+  if (!fileRef) {
+    showToast('Please select a Job File Ref No. first', 'warning');
+    return;
+  }
+
+  const job = (currentJobs || []).find(j => (j.fileRefNumber || j.id) === fileRef) || activeCockpitJob;
+  if (!job) {
+    showToast('Selected Job File not found', 'error');
+    return;
+  }
+
+  const safeId = (job.id || job.fileRefNumber || '').replace(/\//g, '-');
+  const totalTax = Number(document.getElementById('taxGrandTotal')?.textContent?.replace(/[^0-9.]/g, '') || 0);
+
+  try {
+    const res = await fetch(`/api/jobs/${safeId}/declaration`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        duty: Number(document.getElementById('taxGrandDuty')?.textContent?.replace(/,/g, '') || 0),
+        excise: Number(document.getElementById('taxGrandExcise')?.textContent?.replace(/,/g, '') || 0),
+        surtax: Number(document.getElementById('taxGrandSurtax')?.textContent?.replace(/,/g, '') || 0),
+        socialWelfare: Number(document.getElementById('taxGrandSocial')?.textContent?.replace(/,/g, '') || 0),
+        vat: Number(document.getElementById('taxGrandVat')?.textContent?.replace(/,/g, '') || 0),
+        withholding: Number(document.getElementById('taxGrandWht')?.textContent?.replace(/,/g, '') || 0),
+        totalTaxPaid: totalTax
+      })
+    });
+
+    const data = await res.json();
+    if (data.success || res.ok) {
+      showToast(`Customs Assessment synced to Job Cockpit (${job.fileRefNumber})! Total Tax: ${totalTax.toLocaleString()} ETB`, 'success');
+      await loadJobCockpit(job.id);
+      switchView('cockpit');
+    } else {
+      showToast(data.error || 'Failed to sync to cockpit', 'error');
+    }
+  } catch (err) {
+    showToast('Error syncing to cockpit: ' + err.message, 'error');
+  }
+}
 function renderCockpitTaxAssessment(job) {
   if (!job) return;
   const dec = job.declaration || {};
@@ -2083,6 +2248,9 @@ function switchView(viewName) {
   } else if (viewName === 'dj') {
     breadcrumb.textContent = 'Djibouti Port & Loading Cost Sheet (ONLY DJ)';
     loadDjSheet();
+  } else if (viewName === 'tax') {
+    breadcrumb.textContent = 'Customs Duty & Tax Estimator (TAX.xlsx)';
+    loadTaxView();
   } else if (viewName === 'finance-overview') {
     breadcrumb.textContent = 'Finance & Treasury Overview';
     loadFinanceOverview();
