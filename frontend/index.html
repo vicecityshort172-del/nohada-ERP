@@ -2588,22 +2588,39 @@
           </div>
         </div>
 
-        <!-- Top 3 Summary Cards (GEBI / WOCHI / BALANCE) -->
+        <!-- Top 3 KPI Summary Cards (Matching Overview Style) -->
         <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
-          <div class="bg-sky-50 border border-sky-200 rounded-xl p-4 shadow-xs">
-            <span class="text-[11px] font-bold text-sky-800 uppercase tracking-wider">GEBI (Total Cash / Telebirr In)</span>
-            <div class="text-2xl font-black text-sky-900 mt-1" id="pcTotalGebi">0.00 ETB</div>
-            <span class="text-[10px] text-sky-700 mt-1 block">From Hayat, Semira &amp; Office Treasury</span>
+          <div class="bg-white border border-slate-200 rounded-xl p-5 shadow-2xs flex items-center justify-between">
+            <div>
+              <span class="text-xs font-medium text-slate-500 block uppercase tracking-wider">GEBI (Total Cash / Telebirr In)</span>
+              <div class="text-2xl font-bold text-slate-900 mt-1 tabular-nums" id="pcTotalGebi">0.00 ETB</div>
+              <span class="text-[10px] text-slate-400 mt-0.5 block">From Hayat, Semira &amp; Office Treasury</span>
+            </div>
+            <div class="w-10 h-10 rounded-xl bg-sky-50 text-[#0284c7] flex items-center justify-center font-bold">
+              <i data-lucide="arrow-down-left" class="w-5 h-5"></i>
+            </div>
           </div>
-          <div class="bg-orange-50 border border-orange-200 rounded-xl p-4 shadow-xs">
-            <span class="text-[11px] font-bold text-orange-800 uppercase tracking-wider">WOCHI (Total Office Expenses)</span>
-            <div class="text-2xl font-black text-orange-900 mt-1" id="pcTotalWochi">0.00 ETB</div>
-            <span class="text-[10px] text-orange-700 mt-1 block">DHL, Tele Bill, Cleaner, Adama/MOJ Docs</span>
+
+          <div class="bg-white border border-slate-200 rounded-xl p-5 shadow-2xs flex items-center justify-between">
+            <div>
+              <span class="text-xs font-medium text-slate-500 block uppercase tracking-wider">WOCHI (Total Office Expenses)</span>
+              <div class="text-2xl font-bold text-rose-700 mt-1 tabular-nums" id="pcTotalWochi">0.00 ETB</div>
+              <span class="text-[10px] text-slate-400 mt-0.5 block">DHL, Tele Bill, Cleaner, Adama/MOJ Docs</span>
+            </div>
+            <div class="w-10 h-10 rounded-xl bg-rose-50 text-rose-600 flex items-center justify-center font-bold">
+              <i data-lucide="arrow-up-right" class="w-5 h-5"></i>
+            </div>
           </div>
-          <div class="bg-emerald-50 border-2 border-emerald-300 rounded-xl p-4 shadow-xs">
-            <span class="text-[11px] font-bold text-emerald-800 uppercase tracking-wider">Remaining Petty Cash Balance</span>
-            <div class="text-2xl font-black text-emerald-900 mt-1" id="pcNetBalance">0.00 ETB</div>
-            <span class="text-[10px] text-emerald-700 mt-1 block">Available in Telebirr / Cash Box</span>
+
+          <div class="bg-white border border-slate-200 rounded-xl p-5 shadow-2xs flex items-center justify-between">
+            <div>
+              <span class="text-xs font-medium text-slate-500 block uppercase tracking-wider">Remaining Petty Cash Balance</span>
+              <div class="text-2xl font-bold text-emerald-700 mt-1 tabular-nums" id="pcNetBalance">0.00 ETB</div>
+              <span class="text-[10px] text-slate-400 mt-0.5 block">Available in Telebirr / Cash Box</span>
+            </div>
+            <div class="w-10 h-10 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center font-bold">
+              <i data-lucide="wallet" class="w-5 h-5"></i>
+            </div>
           </div>
         </div>
 

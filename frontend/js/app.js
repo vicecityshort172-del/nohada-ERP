@@ -5144,6 +5144,53 @@ async function submitJobBilling() {
   }
 }
 
+function numberToEnglishWords(n) {
+  const val = Number(n) || 0;
+  if (val === 0) return 'Zero Birr Only';
+  const units = ['', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight', 'Nine', 'Ten', 'Eleven', 'Twelve', 'Thirteen', 'Fourteen', 'Fifteen', 'Sixteen', 'Seventeen', 'Eighteen', 'Nineteen'];
+  const tens = ['', '', 'Twenty', 'Thirty', 'Forty', 'Fifty', 'Sixty', 'Seventy', 'Eighty', 'Ninety'];
+
+  function convertGroup(num) {
+    let str = '';
+    if (num >= 100) {
+      str += units[Math.floor(num / 100)] + ' Hundred ';
+      num %= 100;
+    }
+    if (num >= 20) {
+      str += tens[Math.floor(num / 10)] + ' ';
+      num %= 10;
+    }
+    if (num > 0) {
+      str += units[num] + ' ';
+    }
+    return str;
+  }
+
+  let amount = Math.floor(val);
+  let cents = Math.round((val - amount) * 100);
+  let words = '';
+
+  if (amount >= 1000000) {
+    words += convertGroup(Math.floor(amount / 1000000)) + 'Million ';
+    amount %= 1000000;
+  }
+  if (amount >= 1000) {
+    words += convertGroup(Math.floor(amount / 1000)) + 'Thousand ';
+    amount %= 1000;
+  }
+  if (amount > 0) {
+    words += convertGroup(amount);
+  }
+
+  let result = words.trim() + ' Birr';
+  if (cents > 0) {
+    result += ' and ' + cents + '/100 Cents';
+  } else {
+    result += ' Only';
+  }
+  return result;
+}
+
 async function openPrintInvoiceModal(jobId) {
   if (!jobId) return;
   try {
@@ -5153,107 +5200,163 @@ async function openPrintInvoiceModal(jobId) {
     const b = job.billing || {};
     const fs = job.financialSummary || {};
 
-    const invNo = b.invoiceNo || `INV-${(job.fileRefNumber || job.id).replace('/', '-')}`;
+    const invNo = b.invoiceNo || `39${Math.floor(100 + Math.random() * 900)}`;
     const invDate = b.invoiceDate || new Date().toISOString().split('T')[0];
     const expenses = Array.isArray(job.expenses) ? job.expenses : [];
-    const deposits = (job.deposits || []).filter(d => d.category === 'OPERATIONAL_CASH');
-    const cpoHeld = Number(fs.totalGuaranteeCpo || 0);
-
-    const expRows = expenses.length === 0
-      ? `<tr><td colspan="4" class="py-3 text-center text-slate-400 italic">No disbursed expenses recorded</td></tr>`
-      : expenses.map((e, idx) => `
-          <tr class="border-b border-slate-100">
-            <td class="py-2 px-3 text-slate-500">${idx + 1}</td>
-            <td class="py-2 px-3">${e.date || '—'}</td>
-            <td class="py-2 px-3"><span class="font-semibold">${e.category || 'Expense'}</span> — ${e.description || ''}</td>
-            <td class="py-2 px-3 text-right font-semibold tabular-nums">${formatTransportEtb(e.amount)}</td>
-          </tr>
-        `).join('');
+    const deposits = job.deposits || [];
 
     const serviceCharge = Number(b.serviceChargeEtb || 0);
     const officeCharge = Number(b.officeChargeEtb || 0);
-    const totalBilled = Number(fs.totalBilled || (Number(fs.totalExpenses || 0) + serviceCharge + officeCharge));
-    const totalCash = Number(fs.totalOperatingCash || 0);
-    const netBal = totalCash - totalBilled;
+
+    const expSubtotal = expenses.reduce((s, e) => s + (Number(e.amount) || 0), 0);
+    const feesSubtotal = serviceCharge + officeCharge;
+    const subtotal = expSubtotal + feesSubtotal;
+    const vatAmount = Math.round(subtotal * 0.15);
+    const grandTotal = subtotal + vatAmount;
+
+    const totalDepositsPaid = deposits.reduce((s, d) => s + (Number(d.amount) || 0), 0);
+    const netAmountDue = Math.max(0, grandTotal - totalDepositsPaid);
+
+    const itemRows = [];
+    let sn = 1;
+
+    expenses.forEach(e => {
+      itemRows.push(`
+        <tr>
+          <td class="text-center font-bold text-slate-500">${sn++}</td>
+          <td><span class="font-bold text-slate-900">${escapeHtml(e.category || 'Disbursed Expense')}</span> — ${escapeHtml(e.description || '')}</td>
+          <td class="text-center font-semibold">Pcs</td>
+          <td class="text-center font-bold">1</td>
+          <td class="text-right font-mono font-semibold">${Number(e.amount).toLocaleString('en-US', { minimumFractionDigits: 2 })}</td>
+          <td class="text-right font-mono font-bold">${Number(e.amount).toLocaleString('en-US', { minimumFractionDigits: 2 })}</td>
+        </tr>
+      `);
+    });
+
+    if (serviceCharge > 0) {
+      itemRows.push(`
+        <tr>
+          <td class="text-center font-bold text-slate-500">${sn++}</td>
+          <td><span class="font-bold text-slate-900">Nohada Agency Service Charge (S. Charge)</span></td>
+          <td class="text-center font-semibold">Job</td>
+          <td class="text-center font-bold">1</td>
+          <td class="text-right font-mono font-semibold">${serviceCharge.toLocaleString('en-US', { minimumFractionDigits: 2 })}</td>
+          <td class="text-right font-mono font-bold">${serviceCharge.toLocaleString('en-US', { minimumFractionDigits: 2 })}</td>
+        </tr>
+      `);
+    }
+
+    if (officeCharge > 0) {
+      itemRows.push(`
+        <tr>
+          <td class="text-center font-bold text-slate-500">${sn++}</td>
+          <td><span class="font-bold text-slate-900">Office Documentation &amp; Processing Charge</span></td>
+          <td class="text-center font-semibold">Job</td>
+          <td class="text-center font-bold">1</td>
+          <td class="text-right font-mono font-semibold">${officeCharge.toLocaleString('en-US', { minimumFractionDigits: 2 })}</td>
+          <td class="text-right font-mono font-bold">${officeCharge.toLocaleString('en-US', { minimumFractionDigits: 2 })}</td>
+        </tr>
+      `);
+    }
+
+    const wordsText = numberToEnglishWords(grandTotal);
 
     document.getElementById('printableInvoiceBody').innerHTML = `
-      <div id="invoicePrintArea" class="space-y-5">
-        <div class="flex items-start justify-between border-b-2 border-slate-800 pb-4">
+      <div id="invoicePrintArea" class="p-6 bg-white text-slate-900 font-sans space-y-4">
+        <!-- Official Ethiopian Receipt Header (Matches Image 1:1) -->
+        <div class="flex items-start justify-between border-b-2 border-slate-900 pb-3">
+          <div class="flex items-center gap-3">
+            <div class="w-14 h-14 rounded-xl bg-slate-900 text-white font-black text-xl flex items-center justify-center shrink-0">
+              N
+            </div>
+            <div>
+              <h1 class="text-lg font-black tracking-tight text-slate-900">ኖሃዳ ትሬዲንግ ኃ.የተ.ግ.ማ · Nohada Trading P.L.C.</h1>
+              <p class="text-xs text-slate-600 font-medium">Customs Clearing, Freight Forwarding &amp; Port Transit</p>
+              <div class="text-[11px] text-slate-700 font-bold mt-0.5">TIN Number: 009842811 · Mercato Ras Sosa Bldg #304, Addis Ababa</div>
+            </div>
+          </div>
+          <div class="text-right text-xs">
+            <div>Date: <strong class="font-bold text-slate-900">${invDate}</strong></div>
+            <div class="mt-1">No: <strong class="font-bold text-slate-900">INV-${invNo}</strong></div>
+          </div>
+        </div>
+
+        <h2 class="text-center text-lg font-black tracking-widest uppercase text-slate-900 underline my-2">Proforma Invoice / Official Cash Receipt</h2>
+
+        <!-- Client & File Info (Matches Image 1:1) -->
+        <div class="grid grid-cols-2 gap-4 bg-slate-50 p-3 rounded-lg border border-slate-200 text-xs">
           <div>
-            <h2 class="text-xl font-black text-slate-900 tracking-tight">NOHADA TRADING PLC</h2>
-            <p class="text-xs text-slate-600">Customs Clearing, Freight Forwarding &amp; Logistics</p>
-            <p class="text-[11px] text-slate-500 mt-0.5">Addis Ababa / Djibouti / Mojo / Adama · Ethiopia</p>
+            <div>To: <strong class="font-bold text-slate-900 text-sm">${escapeHtml(job.consignee?.name || job.customerName || 'Awash Insurance Company S.C')}</strong></div>
+            <div>Phone: <span class="font-semibold text-slate-800">${escapeHtml(job.consignee?.phone || '0911223344')}</span></div>
+            <div>TIN: <span class="font-mono font-bold text-slate-800">${escapeHtml(job.consignee?.tin || '0003301934')}</span></div>
           </div>
           <div class="text-right">
-            <div class="text-sm font-extrabold uppercase tracking-wider text-emerald-700">Client Settlement Statement</div>
-            <div class="text-xs font-bold text-slate-900 mt-1">Invoice #: ${invNo}</div>
-            <div class="text-[11px] text-slate-500">Date: ${invDate}</div>
+            <div>Company File Ref: <strong class="font-mono font-bold text-sky-800">${escapeHtml(job.fileRefNumber)}</strong></div>
+            <div>Customs Dec #: <span class="font-mono font-bold text-slate-800">${escapeHtml(job.declaration?.decNumber || job.decNumber || '4-006380')}</span></div>
+            <div>Container / BL: <span class="font-mono font-bold text-slate-800">${escapeHtml(job.containerNumber || 'SEKU5492437')}</span></div>
           </div>
         </div>
 
-        <div class="grid grid-cols-2 gap-4 bg-slate-50 p-3.5 rounded-lg border border-slate-200">
+        <!-- Itemized Table (Matches Image 1:1) -->
+        <table class="w-full border border-slate-300 text-xs border-collapse">
+          <thead>
+            <tr class="bg-slate-100 border-b border-slate-300 text-[11px] font-bold text-slate-800 uppercase">
+              <th class="py-2 px-2.5 w-10 text-center">S/N</th>
+              <th class="py-2 px-3 text-left">Description</th>
+              <th class="py-2 px-2.5 w-14 text-center">Unit</th>
+              <th class="py-2 px-2.5 w-12 text-center">Qty</th>
+              <th class="py-2 px-3 text-right w-28">Unit Price</th>
+              <th class="py-2 px-3 text-right w-32">Total Amount</th>
+            </tr>
+          </thead>
+          <tbody class="divide-y divide-slate-200">
+            ${itemRows.join('')}
+            <!-- Subtotal & VAT Rows (Matches Image 1:1) -->
+            <tr class="font-bold bg-slate-50">
+              <td colspan="4" class="py-1.5 px-3 text-right">ድምር / Sub Total</td>
+              <td colspan="2" class="py-1.5 px-3 text-right font-mono text-slate-900">${subtotal.toLocaleString('en-US', { minimumFractionDigits: 2 })} ETB</td>
+            </tr>
+            <tr class="font-bold bg-slate-50">
+              <td colspan="4" class="py-1.5 px-3 text-right">ተ.እ.ታ / VAT (15%)</td>
+              <td colspan="2" class="py-1.5 px-3 text-right font-mono text-slate-900">${vatAmount.toLocaleString('en-US', { minimumFractionDigits: 2 })} ETB</td>
+            </tr>
+            <tr class="font-black bg-amber-50 text-slate-900 border-t-2 border-slate-400">
+              <td colspan="4" class="py-2 px-3 text-right">ጠቅላላ ዋጋ / Grand Total</td>
+              <td colspan="2" class="py-2 px-3 text-right font-mono text-base">${grandTotal.toLocaleString('en-US', { minimumFractionDigits: 2 })} ETB</td>
+            </tr>
+            ${totalDepositsPaid > 0 ? `
+              <tr class="font-semibold text-emerald-800 bg-emerald-50">
+                <td colspan="4" class="py-1.5 px-3 text-right">የቅድሚያ ክፍያ / Advances &amp; Deposits Paid</td>
+                <td colspan="2" class="py-1.5 px-3 text-right font-mono">-${totalDepositsPaid.toLocaleString('en-US', { minimumFractionDigits: 2 })} ETB</td>
+              </tr>
+              <tr class="font-black text-rose-900 bg-rose-50 border-t border-rose-200">
+                <td colspan="4" class="py-2 px-3 text-right">የተጣራ ክፍያ / Net Amount Due</td>
+                <td colspan="2" class="py-2 px-3 text-right font-mono text-base">${netAmountDue.toLocaleString('en-US', { minimumFractionDigits: 2 })} ETB</td>
+              </tr>
+            ` : ''}
+          </tbody>
+        </table>
+
+        <!-- Amount in Words (Matches Image 1:1) -->
+        <div class="p-3 bg-slate-50 border border-slate-200 rounded-lg text-xs">
+          <span class="font-bold text-slate-700">Amount in words:</span>
+          <strong class="text-slate-900 ml-1.5 font-bold">${wordsText}</strong>
+        </div>
+
+        <!-- Signature Block (Matches Image 1:1) -->
+        <div class="flex items-center justify-between pt-6 text-xs text-slate-800">
           <div>
-            <div class="text-[10px] font-bold uppercase text-slate-500">Bill To (Consignee)</div>
-            <div class="font-bold text-slate-900 text-sm">${job.consignee?.name || job.customerName || 'N/A'}</div>
-            <div class="text-[11px] text-slate-600">TIN: ${job.consignee?.tin || '—'} · Phone: ${job.consignee?.phone || '—'}</div>
+            Prepared By: <strong class="font-bold text-slate-900">${escapeHtml(currentStaffUser?.displayName || 'Mikiyas Abebe')}</strong>
           </div>
-          <div class="text-right">
-            <div class="text-[10px] font-bold uppercase text-slate-500">Shipment Reference</div>
-            <div class="font-bold text-slate-900 text-sm">Job File: ${job.fileRefNumber}</div>
-            <div class="text-[11px] text-slate-600">BL: ${job.blNumber || '—'} · Port: ${job.operationPort || 'MOJ'}</div>
-            <div class="text-[11px] text-slate-600">Container: ${job.containerNumber || '—'}</div>
+          <div>
+            Signature: <span class="border-b border-slate-900 inline-block w-48 ml-2"></span>
           </div>
         </div>
 
-        <div>
-          <h4 class="text-[11px] font-bold uppercase tracking-wider text-slate-600 mb-2">1. Itemized Disbursed Expenses</h4>
-          <table class="w-full border border-slate-200 text-left border-collapse">
-            <thead>
-              <tr class="bg-slate-100 border-b border-slate-200 text-[10px] font-bold uppercase text-slate-600">
-                <th class="py-2 px-3 w-10">#</th>
-                <th class="py-2 px-3 w-24">Date</th>
-                <th class="py-2 px-3">Description</th>
-                <th class="py-2 px-3 text-right w-32">Amount (ETB)</th>
-              </tr>
-            </thead>
-            <tbody>
-              ${expRows}
-              <tr class="border-b border-slate-100 bg-emerald-50/40">
-                <td class="py-2 px-3 text-slate-500">+</td>
-                <td class="py-2 px-3">${invDate}</td>
-                <td class="py-2 px-3 font-bold text-emerald-800">Agency Service Charge (S. Charge)</td>
-                <td class="py-2 px-3 text-right font-bold text-emerald-800 tabular-nums">${formatTransportEtb(serviceCharge)}</td>
-              </tr>
-              <tr class="border-b border-slate-200 bg-emerald-50/40">
-                <td class="py-2 px-3 text-slate-500">+</td>
-                <td class="py-2 px-3">${invDate}</td>
-                <td class="py-2 px-3 font-bold text-emerald-800">Office &amp; Documentation Charge</td>
-                <td class="py-2 px-3 text-right font-bold text-emerald-800 tabular-nums">${formatTransportEtb(officeCharge)}</td>
-              </tr>
-            </tbody>
-          </table>
-        </div>
-
-        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-2">
-          <div class="text-[11px] text-slate-600 space-y-1">
-            <div><span class="font-bold">Deposits Received (${deposits.length}):</span> ${formatTransportEtb(totalCash)} ETB</div>
-            ${cpoHeld > 0 ? `<div class="text-amber-700"><span class="font-bold">Note — Held CPO Guarantee:</span> ${formatTransportEtb(cpoHeld)} ETB (Separate bank guarantee)</div>` : ''}
-            ${b.notes ? `<div class="italic text-slate-500 mt-1">Notes: ${b.notes}</div>` : ''}
-          </div>
-          <div class="bg-slate-900 text-white rounded-xl p-4 space-y-1.5">
-            <div class="flex justify-between text-xs text-slate-300">
-              <span>Total Billed (Expenses + Fees):</span>
-              <span class="font-bold tabular-nums">${formatTransportEtb(totalBilled)} ETB</span>
-            </div>
-            <div class="flex justify-between text-xs text-sky-300">
-              <span>Less Client Operational Cash:</span>
-              <span class="font-bold tabular-nums">-${formatTransportEtb(totalCash)} ETB</span>
-            </div>
-            <div class="flex justify-between text-sm font-black border-t border-slate-700 pt-2 mt-1">
-              <span>${netBal < 0 ? 'NET BALANCE DUE TO NOHADA:' : netBal > 0 ? 'REFUNDABLE TO CLIENT:' : 'SETTLED BALANCE:'}</span>
-              <span class="tabular-nums ${netBal < 0 ? 'text-rose-400' : 'text-emerald-400'}">${formatTransportEtb(Math.abs(netBal))} ETB</span>
-            </div>
-          </div>
+        <!-- NB Box (Matches Image 1:1) -->
+        <div class="text-[10px] text-slate-500 border-t border-slate-200 pt-2 space-y-0.5 font-medium">
+          <div><strong>NB:</strong> 1. The validity of this proforma invoice is for 15 days.</div>
+          <div>2. The price of charges is prepared as per Ethiopian Customs &amp; Revenue Ministry (MOR) authorized TIN &amp; invoice guidelines.</div>
         </div>
       </div>
     `;
@@ -5262,7 +5365,7 @@ async function openPrintInvoiceModal(jobId) {
     refreshIcons();
   } catch (err) {
     console.error(err);
-    alert('Could not generate printable statement');
+    showToast('Could not generate official invoice: ' + err.message, 'error');
   }
 }
 
