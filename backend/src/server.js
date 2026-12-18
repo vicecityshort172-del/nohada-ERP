@@ -951,6 +951,28 @@ app.put('/api/jobs/:id/dj-costs', (req, res) => {
   if (c.tillDate !== undefined) job.tillDate = c.tillDate;
   if (c.djInvDate !== undefined) job.djInvDate = c.djInvDate;
 
+  // Auto-sync Djibouti Costs to Itemized Disbursed Job Expenses
+  if (!job.expenses) job.expenses = [];
+  const existingDjExpIdx = job.expenses.findIndex(e => (e.category || '').includes('Djibouti Port') || (e.description || '').includes('ONLY DJ'));
+  const djExpenseItem = {
+    id: existingDjExpIdx !== -1 ? job.expenses[existingDjExpIdx].id : `exp-dj-${Date.now()}`,
+    date: job.djCosts.updatedAt || new Date().toISOString().split('T')[0],
+    category: 'Djibouti Port & Loading',
+    description: `[ONLY DJ Sheet] Djibouti Port, Demurrage & Transit Costs ($${totalUsd.toFixed(2)} USD @ ${rate.toFixed(2)})`,
+    currency: 'ETB',
+    originalAmount: totalUsd,
+    exchangeRate: rate,
+    amount: totalEtb,
+    paidTo: job.djAgent || 'DJIBODDA TRANSIT',
+    receiptNo: `DJ-${job.fileRefNumber.slice(-4)}`
+  };
+
+  if (existingDjExpIdx !== -1) {
+    job.expenses[existingDjExpIdx] = djExpenseItem;
+  } else {
+    job.expenses.push(djExpenseItem);
+  }
+
   writeDB(db);
   res.json({ success: true, djCosts: job.djCosts, tillDate: job.tillDate });
 });
@@ -2008,6 +2030,31 @@ app.put('/api/jobs/:id/billing', (req, res) => {
     paymentStatus: paymentStatus ? String(paymentStatus).toUpperCase() : (existing.paymentStatus || 'UNPAID'),
     notes: notes !== undefined ? String(notes).trim() : (existing.notes || '')
   };
+
+  // Auto-sync Service Charge & Office Fees into Itemized Disbursed Job Expenses
+  if (!job.expenses) job.expenses = [];
+  const totalSvcFee = job.billing.serviceChargeEtb + job.billing.officeChargeEtb;
+  if (totalSvcFee > 0) {
+    const existingSvcExpIdx = job.expenses.findIndex(e => (e.category || '').includes('Agency Service Fee') || (e.description || '').includes('S. Charge'));
+    const svcExpenseItem = {
+      id: existingSvcExpIdx !== -1 ? job.expenses[existingSvcExpIdx].id : `exp-svc-${Date.now()}`,
+      date: job.billing.invoiceDate || new Date().toISOString().split('T')[0],
+      category: 'Nohada Agency Service Fee',
+      description: `[S. Charge & Billing] Agency Service Charge (${job.billing.serviceChargeEtb.toLocaleString()} ETB) + Office Fee (${job.billing.officeChargeEtb.toLocaleString()} ETB)`,
+      currency: 'ETB',
+      originalAmount: totalSvcFee,
+      exchangeRate: 1,
+      amount: totalSvcFee,
+      paidTo: 'Nohada Trading PLC',
+      receiptNo: job.billing.invoiceNo
+    };
+
+    if (existingSvcExpIdx !== -1) {
+      job.expenses[existingSvcExpIdx] = svcExpenseItem;
+    } else {
+      job.expenses.push(svcExpenseItem);
+    }
+  }
 
   writeDB(db);
   res.json({ success: true, billing: job.billing });

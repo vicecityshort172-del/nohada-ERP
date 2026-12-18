@@ -1695,7 +1695,11 @@ function recalculateExpenseEtb() {
   }
 }
 
+let isSubmittingExpense = false;
+
 async function submitNewExpense() {
+  if (isSubmittingExpense) return;
+
   const category = document.getElementById('expenseCategoryInput').value;
   const description = document.getElementById('expenseDescriptionInput').value.trim();
   const currency = document.getElementById('expenseCurrencyInput')?.value || 'ETB';
@@ -1716,6 +1720,7 @@ async function submitNewExpense() {
   }
 
   const jobId = activeCockpitJob ? activeCockpitJob.id : 'ABM00240-26';
+  isSubmittingExpense = true;
 
   try {
     const res = await fetch('/api/expenses', {
@@ -1737,7 +1742,7 @@ async function submitNewExpense() {
     if (res.ok) {
       clearAttachment('expense');
       closeModal('modalAddExpense');
-      alert('✅ Job Expense successfully added! Net balance automatically updated.');
+      showToast('✅ Job Expense successfully added! Net balance automatically updated.', 'success');
       if (activeCockpitJob) {
         await loadJobCockpit(activeCockpitJob.id);
       }
@@ -1745,6 +1750,8 @@ async function submitNewExpense() {
     }
   } catch (err) {
     console.error('Error adding expense:', err);
+  } finally {
+    isSubmittingExpense = false;
   }
 }
 
@@ -1764,7 +1771,11 @@ function openDepositModal() {
   document.getElementById('modalAddDeposit').classList.remove('hidden');
 }
 
+let isSubmittingDeposit = false;
+
 async function submitNewDeposit() {
+  if (isSubmittingDeposit) return;
+
   const category = document.getElementById('depositCategoryInput').value;
   const type = document.getElementById('depositTypeInput').value;
   let bank = document.getElementById('depositBankInput').value;
@@ -1789,6 +1800,7 @@ async function submitNewDeposit() {
   }
 
   const jobId = activeCockpitJob ? activeCockpitJob.id : 'ABM00240-26';
+  isSubmittingDeposit = true;
 
   try {
     const res = await fetch('/api/cpo/deposit', {
@@ -1803,7 +1815,7 @@ async function submitNewDeposit() {
     if (res.ok) {
       clearAttachment('deposit');
       closeModal('modalAddDeposit');
-      alert('✅ Client Deposit / CPO successfully registered!');
+      showToast('✅ Client Deposit successfully registered!', 'success');
       if (activeCockpitJob) {
         await loadJobCockpit(activeCockpitJob.id);
       }
@@ -1811,6 +1823,8 @@ async function submitNewDeposit() {
     }
   } catch (err) {
     console.error('Error adding deposit:', err);
+  } finally {
+    isSubmittingDeposit = false;
   }
 }
 
