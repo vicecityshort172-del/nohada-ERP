@@ -3725,6 +3725,8 @@ function initStaffSession() {
 
   if (gate) gate.classList.add('hidden');
   applyStaffSessionUI();
+  switchView('dashboard');
+  loadDashboardData();
 }
 
 let systemRolesList = [];
