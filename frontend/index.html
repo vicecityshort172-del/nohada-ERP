@@ -628,79 +628,71 @@
         <!-- DYNAMIC REAL-TIME DEMURRAGE ALERTS CONTAINER -->
         <div id="dashboardAlertsContainer" class="space-y-2"></div>
 
-        <!-- DYNAMIC REAL-TIME 4-CURRENCY EXCHANGE RATES WIDGET (Crisp SVG Flag Badges) -->
-        <div class="bg-white border border-slate-200/90 rounded-2xl p-5 shadow-sm space-y-3.5">
-          <div class="flex items-center justify-between border-b border-slate-100 pb-3">
+        <!-- DYNAMIC REAL-TIME 4-CURRENCY EXCHANGE RATES WIDGET (Clean Compact Layout) -->
+        <div class="bg-white border border-slate-200/90 rounded-2xl p-4 sm:p-5 shadow-sm space-y-3">
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-slate-100 pb-2.5">
             <div class="flex items-center gap-2.5">
-              <div class="w-8 h-8 rounded-xl bg-sky-50 text-[#0284c7] flex items-center justify-center font-bold border border-sky-100">
+              <div class="w-8 h-8 rounded-xl bg-sky-50 text-[#0284c7] flex items-center justify-center font-bold border border-sky-100 shrink-0">
                 <i data-lucide="globe" class="w-4 h-4"></i>
               </div>
               <div>
                 <h3 class="text-xs font-bold text-slate-900 uppercase tracking-wider">Live Daily Exchange Rates</h3>
-                <p class="text-[10px] text-slate-400 font-medium">Ethiopian Birr (ETB) Base Currency Equivalent</p>
+                <p class="text-[10px] text-slate-400 font-medium">ETB Base Currency Equivalent</p>
               </div>
             </div>
-            <span class="text-[10px] text-slate-500 font-bold bg-slate-100 px-2.5 py-1 rounded-full flex items-center gap-1.5">
+            <span class="text-[10px] text-slate-500 font-bold bg-slate-100 px-2.5 py-1 rounded-full flex items-center gap-1.5 self-start sm:self-auto">
               <span class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
-              <span>Central Bank &amp; Market Rates</span>
+              <span>Updated Daily</span>
             </span>
           </div>
 
-          <div class="grid grid-cols-2 sm:grid-cols-4 gap-3.5 text-xs">
+          <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs">
             <!-- USD -->
-            <div class="p-3.5 bg-slate-50/80 border border-slate-200 rounded-xl flex items-center justify-between shadow-2xs hover:border-sky-300 transition">
-              <div class="flex items-center gap-2.5">
-                <div class="w-7 h-7 rounded-lg bg-white border border-slate-200 flex items-center justify-center shadow-2xs overflow-hidden shrink-0">
-                  <svg class="w-5 h-5 rounded-xs" viewBox="0 0 640 480"><g fill-rule="evenodd"><g stroke-width="1pt"><path fill="#bd3d44" d="M0 0h640v480H0z"/><path fill="#fff" d="M0 36.9h640v36.9H0zm0 73.8h640v36.9H0zm0 73.9h640v36.9H0zm0 73.8h640v36.9H0zm0 73.9h640v36.9H0zm0 73.8h640v36.9H0z"/><path fill="#192f5d" d="M0 0h256v258.5H0z"/></g><path fill="#fff" d="M16 12l2.3 7.1H26l-6 4.4 2.3 7.1-6.1-4.4-6 4.4 2.3-7.1-6-4.4h7.5zm48 0l2.3 7.1H74l-6 4.4 2.3 7.1-6.1-4.4-6 4.4 2.3-7.1-6-4.4h7.5zm48 0l2.3 7.1H122l-6 4.4 2.3 7.1-6-4.4-6.1 4.4 2.3-7.1-6-4.4h7.5zm48 0l2.3 7.1H170l-6 4.4 2.3 7.1-6-4.4-6.1 4.4 2.3-7.1-6-4.4h7.5z"/></g></svg>
-                </div>
-                <div>
-                  <span class="font-bold text-slate-900 block text-xs leading-tight">USD</span>
-                  <span class="text-[10px] text-slate-400 font-medium">US Dollar ($)</span>
+            <div class="p-3 bg-slate-50/80 border border-slate-200 rounded-xl flex items-center justify-between gap-2 shadow-2xs hover:border-sky-300 transition min-w-0">
+              <div class="flex items-center gap-2 min-w-0">
+                <span class="text-lg shrink-0">🇺🇸</span>
+                <div class="min-w-0">
+                  <span class="font-bold text-slate-900 block text-xs leading-none">USD</span>
+                  <span class="text-[9.5px] text-slate-400 font-medium truncate block mt-0.5">Dollar ($)</span>
                 </div>
               </div>
-              <strong id="fxRateUsd" class="font-mono font-black text-sm text-[#0284c7]">163.201</strong>
+              <strong id="fxRateUsd" class="font-mono font-black text-xs sm:text-sm text-[#0284c7] shrink-0">163.201</strong>
             </div>
 
             <!-- DJF -->
-            <div class="p-3.5 bg-slate-50/80 border border-slate-200 rounded-xl flex items-center justify-between shadow-2xs hover:border-sky-300 transition">
-              <div class="flex items-center gap-2.5">
-                <div class="w-7 h-7 rounded-lg bg-white border border-slate-200 flex items-center justify-center shadow-2xs overflow-hidden shrink-0">
-                  <svg class="w-5 h-5 rounded-xs" viewBox="0 0 640 480"><path fill="#fff" d="M0 0h640v480H0z"/><path fill="#699" d="M0 0h640v240H0z"/><path fill="#128a16" d="M0 240h640v240H0z"/><path fill="#fff" d="M0 0l280 240L0 480z"/><path fill="#d21034" d="M96 240l-22.6-16.4 8.6-26.6 22.7 16.4h28l-22.7 16.5 8.7 26.6z"/></svg>
-                </div>
-                <div>
-                  <span class="font-bold text-slate-900 block text-xs leading-tight">DJF</span>
-                  <span class="text-[10px] text-slate-400 font-medium">Djibouti Franc</span>
+            <div class="p-3 bg-slate-50/80 border border-slate-200 rounded-xl flex items-center justify-between gap-2 shadow-2xs hover:border-sky-300 transition min-w-0">
+              <div class="flex items-center gap-2 min-w-0">
+                <span class="text-lg shrink-0">🇩🇯</span>
+                <div class="min-w-0">
+                  <span class="font-bold text-slate-900 block text-xs leading-none">DJF</span>
+                  <span class="text-[9.5px] text-slate-400 font-medium truncate block mt-0.5">Franc</span>
                 </div>
               </div>
-              <strong id="fxRateDjf" class="font-mono font-black text-sm text-[#0284c7]">0.916</strong>
+              <strong id="fxRateDjf" class="font-mono font-black text-xs sm:text-sm text-[#0284c7] shrink-0">0.916</strong>
             </div>
 
             <!-- CNY -->
-            <div class="p-3.5 bg-slate-50/80 border border-slate-200 rounded-xl flex items-center justify-between shadow-2xs hover:border-sky-300 transition">
-              <div class="flex items-center gap-2.5">
-                <div class="w-7 h-7 rounded-lg bg-white border border-slate-200 flex items-center justify-center shadow-2xs overflow-hidden shrink-0">
-                  <svg class="w-5 h-5 rounded-xs" viewBox="0 0 640 480"><path fill="#de2910" d="M0 0h640v480H0z"/><path fill="#ffde00" d="M120 160l-37.6-27.3h46.5L142.8 86l14.4 46.7h46.5L166 160l14.4 46.7-37.6-27.4-37.6 27.4z"/></svg>
-                </div>
-                <div>
-                  <span class="font-bold text-slate-900 block text-xs leading-tight">CNY</span>
-                  <span class="text-[10px] text-slate-400 font-medium">Chinese Yuan (¥)</span>
+            <div class="p-3 bg-slate-50/80 border border-slate-200 rounded-xl flex items-center justify-between gap-2 shadow-2xs hover:border-sky-300 transition min-w-0">
+              <div class="flex items-center gap-2 min-w-0">
+                <span class="text-lg shrink-0">🇨🇳</span>
+                <div class="min-w-0">
+                  <span class="font-bold text-slate-900 block text-xs leading-none">CNY</span>
+                  <span class="text-[9.5px] text-slate-400 font-medium truncate block mt-0.5">Yuan (¥)</span>
                 </div>
               </div>
-              <strong id="fxRateCny" class="font-mono font-black text-sm text-[#0284c7]">22.480</strong>
+              <strong id="fxRateCny" class="font-mono font-black text-xs sm:text-sm text-[#0284c7] shrink-0">22.480</strong>
             </div>
 
             <!-- ETB -->
-            <div class="p-3.5 bg-emerald-50/80 border border-emerald-200 rounded-xl flex items-center justify-between shadow-2xs">
-              <div class="flex items-center gap-2.5">
-                <div class="w-7 h-7 rounded-lg bg-white border border-emerald-200 flex items-center justify-center shadow-2xs overflow-hidden shrink-0">
-                  <svg class="w-5 h-5 rounded-xs" viewBox="0 0 640 480"><path fill="#128a16" d="M0 0h640v160H0z"/><path fill="#ffde00" d="M0 160h640v160H0z"/><path fill="#d21034" d="M0 320h640v160H0z"/><circle cx="320" cy="240" r="70" fill="#0033a0"/><path fill="#ffde00" d="M320 180l16 48h50l-40 30 15 48-41-30-41 30 15-48-40-30h50z"/></svg>
-                </div>
-                <div>
-                  <span class="font-bold text-emerald-950 block text-xs leading-tight">ETB</span>
-                  <span class="text-[10px] text-emerald-700 font-semibold">Base Currency</span>
+            <div class="p-3 bg-emerald-50/80 border border-emerald-200 rounded-xl flex items-center justify-between gap-2 shadow-2xs min-w-0">
+              <div class="flex items-center gap-2 min-w-0">
+                <span class="text-lg shrink-0">🇪🇹</span>
+                <div class="min-w-0">
+                  <span class="font-bold text-emerald-950 block text-xs leading-none">ETB</span>
+                  <span class="text-[9.5px] text-emerald-700 font-semibold truncate block mt-0.5">Base</span>
                 </div>
               </div>
-              <strong class="font-mono font-black text-sm text-emerald-800">1.000</strong>
+              <strong class="font-mono font-black text-xs sm:text-sm text-emerald-800 shrink-0">1.000</strong>
             </div>
           </div>
         </div>
