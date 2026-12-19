@@ -1,0 +1,29 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  --brand-gold: #c68a00;
+  --brand-gold-hover: #a87400;
+  --brand-gold-soft: #fef9ec;
+  --brand-gold-border: #fde68a;
+}
+
+body {
+  background-color: #f8fafc;
+  color: #1e293b;
+  font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+}
+
+input:focus,
+select:focus,
+textarea:focus {
+  outline: none !important;
+  border-color: var(--brand-gold) !important;
+  box-shadow: 0 0 0 3px rgba(198, 138, 0, 0.16) !important;
+}
+
+input[type='checkbox'],
+input[type='radio'] {
+  accent-color: var(--brand-gold);
+}

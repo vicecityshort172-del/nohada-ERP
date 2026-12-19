@@ -1,0 +1,10 @@
+{
+  "name": "nohada-public-website",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Nohada Trading PLC - Public Client-Facing Website (Landing, Tracking & Online Booking Portal)",
+  "scripts": {
+    "dev": "npx serve . -l 3001",
+    "start": "npx serve . -l 3001"
+  }
+}
