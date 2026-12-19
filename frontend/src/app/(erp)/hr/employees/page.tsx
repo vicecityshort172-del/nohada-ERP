@@ -58,23 +58,27 @@ export default function EmployeesPage() {
 
   const handleSave = async () => {
     if (!fullName.trim() || !phone.trim()) return;
-    await apiFetch('/api/hr/employees', {
-      method: 'POST',
-      body: JSON.stringify({
-        fullName,
-        phone,
-        jobTitle,
-        department,
-        baseSalary: Number(baseSalary || 0),
-        status: 'Active'
-      })
-    });
-    setModalOpen(false);
-    setFullName('');
-    setPhone('');
-    setJobTitle('');
-    setBaseSalary('0');
-    load();
+    try {
+      await apiFetch('/api/hr/employees', {
+        method: 'POST',
+        body: JSON.stringify({
+          fullName,
+          phone,
+          jobTitle,
+          department,
+          baseSalary: Number(baseSalary || 0),
+          status: 'Active'
+        })
+      });
+      setModalOpen(false);
+      setFullName('');
+      setPhone('');
+      setJobTitle('');
+      setBaseSalary('0');
+      load();
+    } catch (err) {
+      alert((err as Error).message);
+    }
   };
 
   return (

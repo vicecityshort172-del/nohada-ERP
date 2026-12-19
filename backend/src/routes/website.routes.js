@@ -3,30 +3,37 @@ const fs = require('fs');
 const path = require('path');
 
 function mountStaticAndHealth(app) {
-  const customerWebDir = path.join(__dirname, '../../../customer-web');
-  const customerWebOutDir = path.join(customerWebDir, 'out');
-  const customerWebPublicDir = path.join(customerWebDir, 'public');
-  const activeCustomerDir = fs.existsSync(path.join(customerWebOutDir, 'index.html'))
-    ? customerWebOutDir
-    : customerWebDir;
+  const customerWebOutDir = path.join(__dirname, '../../../customer-web/out');
+  const customerWebPublicDir = path.join(__dirname, '../../../customer-web/public');
+  const frontendOutDir = path.join(__dirname, '../../../frontend/out');
 
-  const frontendDir = path.join(__dirname, '../../../frontend');
-  const frontendOutDir = path.join(frontendDir, 'out');
-  const activeErpDir = fs.existsSync(path.join(frontendOutDir, 'index.html'))
-    ? frontendOutDir
-    : frontendDir;
-
-  // Serve Public Customer Website (customer-web/out or customer-web/public)
-  app.use(express.static(activeCustomerDir, { index: false }));
+  // Serve Public Customer Website (customer-web/out & customer-web/public)
   if (fs.existsSync(customerWebPublicDir)) {
     app.use(express.static(customerWebPublicDir, { index: false }));
   }
+  if (fs.existsSync(customerWebOutDir)) {
+    app.use(express.static(customerWebOutDir, { index: false, extensions: ['html'] }));
+  }
 
-  // Serve ERP Frontend static files (frontend/)
-  app.use(express.static(activeErpDir, { index: false }));
+  // Serve Next.js ERP Frontend static export (frontend/out)
+  if (fs.existsSync(frontendOutDir)) {
+    app.use(express.static(frontendOutDir, { index: false, extensions: ['html'] }));
+  }
 
-  app.get(['/Login', '/login', '/erp', '/erp/*'], (req, res) => {
-    res.sendFile(path.join(activeErpDir, 'index.html'));
+  app.get(['/Login', '/login'], (req, res) => {
+    const loginHtml = path.join(frontendOutDir, 'login.html');
+    if (fs.existsSync(loginHtml)) {
+      return res.sendFile(loginHtml);
+    }
+    return res.status(503).send('ERP frontend not built yet. Run npm run build.');
+  });
+
+  app.get(['/erp', '/erp/*'], (req, res) => {
+    const dashHtml = path.join(frontendOutDir, 'dashboard.html');
+    if (fs.existsSync(dashHtml)) {
+      return res.sendFile(dashHtml);
+    }
+    return res.status(503).send('ERP frontend not built yet. Run npm run build.');
   });
 
   app.get('/health', (req, res) => {
@@ -41,7 +48,11 @@ function mountStaticAndHealth(app) {
     if (req.path.startsWith('/api')) {
       return res.status(404).json({ error: 'Endpoint not found' });
     }
-    res.sendFile(path.join(activeCustomerDir, 'index.html'));
+    const customerIndex = path.join(customerWebOutDir, 'index.html');
+    if (fs.existsSync(customerIndex)) {
+      return res.sendFile(customerIndex);
+    }
+    return res.status(200).send('Customer website is building. Run npm run build.');
   });
 }
 

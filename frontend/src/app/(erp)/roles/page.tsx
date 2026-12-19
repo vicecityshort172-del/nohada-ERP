@@ -32,15 +32,19 @@ export default function RolesPage() {
 
   const handleCreateUser = async () => {
     if (!username.trim() || !password.trim() || !displayName.trim()) return;
-    await apiFetch('/api/admin/users', {
-      method: 'POST',
-      body: JSON.stringify({ username, password, displayName, role })
-    });
-    setModalOpen(false);
-    setUsername('');
-    setDisplayName('');
-    setPassword('');
-    load();
+    try {
+      await apiFetch('/api/admin/users', {
+        method: 'POST',
+        body: JSON.stringify({ username, password, displayName, role })
+      });
+      setModalOpen(false);
+      setUsername('');
+      setDisplayName('');
+      setPassword('');
+      load();
+    } catch (err) {
+      alert((err as Error).message);
+    }
   };
 
   return (

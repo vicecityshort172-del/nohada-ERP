@@ -21,7 +21,7 @@ interface ChatMessage {
 }
 
 export default function ChatPage() {
-  const me = getStoredUser() || { username: 'admin', displayName: 'Admin', role: 'ADMIN' };
+  const [me, setMe] = useState({ username: 'admin', displayName: 'Admin', role: 'ADMIN' });
   const [users, setUsers] = useState<ChatUser[]>([]);
   const [recipient, setRecipient] = useState('all');
   const [recipientLabel, setRecipientLabel] = useState('#general-office');
@@ -30,12 +30,17 @@ export default function ChatPage() {
   const [search, setSearch] = useState('');
   const [text, setText] = useState('');
 
-  const loadDirectoryAndUnread = async () => {
+  useEffect(() => {
+    const stored = getStoredUser();
+    if (stored) setMe(stored);
+  }, []);
+
+  const loadDirectoryAndUnread = async (activeUser = me) => {
     try {
       const rolesRes = await apiFetch<{ success: boolean; users: ChatUser[] }>('/api/admin/roles');
       if (rolesRes.success) setUsers(rolesRes.users || []);
       const unreadRes = await apiFetch<{ success: boolean; unreadBySender: Record<string, number> }>(
-        `/api/chat/unread?user=${encodeURIComponent(me.username)}&role=${encodeURIComponent(me.role)}`
+        `/api/chat/unread?user=${encodeURIComponent(activeUser.username)}&role=${encodeURIComponent(activeUser.role)}`
       );
       if (unreadRes.success) setUnreadMap(unreadRes.unreadBySender || {});
     } catch {
@@ -43,10 +48,10 @@ export default function ChatPage() {
     }
   };
 
-  const loadMessages = async (target = recipient) => {
+  const loadMessages = async (target = recipient, activeUser = me) => {
     try {
       const res = await apiFetch<{ success: boolean; messages: ChatMessage[] }>(
-        `/api/chat/messages?recipient=${encodeURIComponent(target)}&user=${encodeURIComponent(me.username)}`
+        `/api/chat/messages?recipient=${encodeURIComponent(target)}&user=${encodeURIComponent(activeUser.username)}`
       );
       if (res.success) setMessages(res.messages || []);
     } catch {
@@ -55,25 +60,29 @@ export default function ChatPage() {
   };
 
   useEffect(() => {
-    loadDirectoryAndUnread();
-    loadMessages(recipient);
+    loadDirectoryAndUnread(me);
+    loadMessages(recipient, me);
     const timer = setInterval(() => {
-      loadDirectoryAndUnread();
-      loadMessages(recipient);
+      loadDirectoryAndUnread(me);
+      loadMessages(recipient, me);
     }, 3000);
     return () => clearInterval(timer);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [recipient]);
+  }, [recipient, me.username]);
 
   const handleSend = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!text.trim()) return;
-    await apiFetch('/api/chat/send', {
-      method: 'POST',
-      body: JSON.stringify({ recipient, text: text.trim(), senderUser: me })
-    });
-    setText('');
-    await loadMessages(recipient);
+    try {
+      await apiFetch('/api/chat/send', {
+        method: 'POST',
+        body: JSON.stringify({ recipient, text: text.trim(), senderUser: me })
+      });
+      setText('');
+      await loadMessages(recipient, me);
+    } catch (err) {
+      alert((err as Error).message);
+    }
   };
 
   const filteredUsers = users.filter(

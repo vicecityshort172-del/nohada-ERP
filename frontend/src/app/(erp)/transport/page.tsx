@@ -43,14 +43,18 @@ export default function TransportPage() {
 
   const handleSave = async () => {
     if (!truckPlate.trim()) return;
-    await apiFetch('/api/transport', {
-      method: 'POST',
-      body: JSON.stringify({ fileRef, truckPlate, waybillNo, driverName, totalFreightEtb: Number(totalFreightEtb || 0), route: 'Djibouti -> Mojo' })
-    });
-    setModalOpen(false);
-    setTruckPlate('');
-    setWaybillNo('');
-    load();
+    try {
+      await apiFetch('/api/transport', {
+        method: 'POST',
+        body: JSON.stringify({ fileRef, truckPlate, waybillNo, driverName, totalFreightEtb: Number(totalFreightEtb || 0), route: 'Djibouti -> Mojo' })
+      });
+      setModalOpen(false);
+      setTruckPlate('');
+      setWaybillNo('');
+      load();
+    } catch (err) {
+      alert((err as Error).message);
+    }
   };
 
   return (

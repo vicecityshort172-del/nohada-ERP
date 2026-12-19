@@ -4,7 +4,7 @@
   "description": "Nohada Trading PLC - 3-Folder Monorepo (backend: Node.js API, customer-web: Next.js Customer Portal, frontend: Next.js ERP)",
   "main": "backend/src/server.js",
   "scripts": {
-    "build": "npm --prefix customer-web install && npm --prefix customer-web run build",
+    "build": "npm --prefix customer-web install && npm --prefix customer-web run build && npm --prefix frontend install && npm --prefix frontend run build",
     "start": "node backend/src/server.js",
     "dev": "node backend/src/server.js",
     "build:frontend": "npm --prefix frontend install && npm --prefix frontend run build",

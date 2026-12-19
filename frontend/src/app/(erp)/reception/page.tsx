@@ -54,21 +54,29 @@ export default function ReceptionPage() {
 
   const handleCreate = async () => {
     if (!fullName.trim() || !phone.trim() || !address.trim()) return;
-    await apiFetch('/api/reception', {
-      method: 'POST',
-      body: JSON.stringify({ fullName, companyName, phone, address, cargoType, source: 'RECEPTION_DESK', uploadedDocs: [] })
-    });
-    setModalOpen(false);
-    setFullName('');
-    setCompanyName('');
-    setPhone('');
-    setAddress('');
-    load();
+    try {
+      await apiFetch('/api/reception', {
+        method: 'POST',
+        body: JSON.stringify({ fullName, companyName, phone, address, cargoType, source: 'RECEPTION_DESK', uploadedDocs: [] })
+      });
+      setModalOpen(false);
+      setFullName('');
+      setCompanyName('');
+      setPhone('');
+      setAddress('');
+      load();
+    } catch (err) {
+      alert((err as Error).message);
+    }
   };
 
   const handleConvert = async (id: string) => {
-    await apiFetch(`/api/reception/${encodeURIComponent(id)}/convert-to-job`, { method: 'POST' });
-    load();
+    try {
+      await apiFetch(`/api/reception/${encodeURIComponent(id)}/convert-to-job`, { method: 'POST' });
+      load();
+    } catch (err) {
+      alert((err as Error).message);
+    }
   };
 
   return (

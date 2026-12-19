@@ -42,12 +42,19 @@ export default function ShipmentPage() {
 
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!selectedId) return;
-    await apiFetch(`/api/jobs/${encodeURIComponent(selectedId)}/shipment`, {
-      method: 'PUT',
-      body: JSON.stringify({ blNumber, containerNumber, shippingLine, vesselName, cargoDescription })
-    });
-    alert('Shipment & Cargo details saved!');
+    if (!selectedId) {
+      alert('Please select a File Ref No. first.');
+      return;
+    }
+    try {
+      await apiFetch(`/api/jobs/${encodeURIComponent(selectedId)}/shipment`, {
+        method: 'PUT',
+        body: JSON.stringify({ blNumber, containerNumber, shippingLine, vesselName, cargoDescription })
+      });
+      alert('Shipment & Cargo details saved!');
+    } catch (err) {
+      alert((err as Error).message);
+    }
   };
 
   return (
