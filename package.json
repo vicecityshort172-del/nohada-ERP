@@ -1,16 +1,11 @@
 {
   "name": "nohada-trading-erp",
-  "version": "2.0.0",
-  "description": "Nohada Trading PLC - 3-Folder Monorepo (backend: Node.js API, customer-web: Next.js Customer Portal, frontend: Next.js ERP)",
+  "version": "1.0.0",
+  "description": "Nohada Trading PLC - Customs Clearing, Inland Freight & Multi-Bank CPO Registry ERP",
   "main": "backend/src/server.js",
   "scripts": {
-    "build": "npm --prefix customer-web install && npm --prefix customer-web run build && npm --prefix frontend install && npm --prefix frontend run build",
     "start": "node backend/src/server.js",
-    "dev": "node backend/src/server.js",
-    "build:frontend": "npm --prefix frontend install && npm --prefix frontend run build",
-    "start:frontend": "npm --prefix frontend run start",
-    "build:customer": "npm --prefix customer-web install && npm --prefix customer-web run build",
-    "start:customer": "npm --prefix customer-web run start"
+    "dev": "node backend/src/server.js"
   },
   "dependencies": {
     "cors": "^2.8.5",
