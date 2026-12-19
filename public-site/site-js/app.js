@@ -237,16 +237,10 @@
         <div class="relative w-full overflow-hidden">
           <div class="absolute left-0 top-0 bottom-0 w-16 bg-gradient-to-r from-white to-transparent z-10 pointer-events-none"></div>
           <div class="absolute right-0 top-0 bottom-0 w-16 bg-gradient-to-l from-white to-transparent z-10 pointer-events-none"></div>
-          <div class="animate-nh-marquee items-center gap-4 sm:gap-6 px-4">
+          <div class="animate-nh-marquee items-center gap-5 sm:gap-7 px-4">
             ${list.map(p => `
-              <div class="flex items-center gap-3 shrink-0 px-5 py-3 rounded-2xl bg-[#F8FAFC] border border-slate-200 hover:border-[#E5A93C] hover:bg-white transition-all shadow-sm" title="${esc(t(p.nameAm, p.nameEn))}">
-                <div class="w-10 h-10 rounded-xl flex items-center justify-center text-white font-black text-xs tracking-wider shrink-0 shadow-sm" style="background:${p.color}; border-bottom: 3px solid ${p.accent};">
-                  ${esc(p.abbr)}
-                </div>
-                <div class="text-left">
-                  <div class="text-sm font-black text-[#0F2C59] leading-tight whitespace-nowrap">${esc(t(p.nameAm, p.nameEn))}</div>
-                  <div class="text-[10px] font-bold text-slate-500 whitespace-nowrap mt-0.5">${esc(t(p.tagAm, p.tagEn))}</div>
-                </div>
+              <div class="flex items-center justify-center shrink-0 px-6 py-4 rounded-2xl bg-white border-2 border-slate-200/90 hover:border-[#E5A93C] hover:shadow-lg transition-all shadow-sm" title="${esc(t(p.nameAm, p.nameEn))}">
+                <img src="${p.logo}" alt="${esc(t(p.nameAm, p.nameEn))}" class="h-14 sm:h-16 w-auto max-w-[220px] object-contain" loading="lazy" />
               </div>
             `).join('')}
           </div>
@@ -351,6 +345,51 @@
               <span>${esc(t('ሁሉንም አገልግሎቶች ይመልከቱ', 'Explore All Services'))}</span>
               <i data-lucide="arrow-right" class="w-4 h-4 text-[#E5A93C]"></i>
             </button>
+          </div>
+        </div>
+      </section>
+
+      <!-- Client Reviews / Testimonials -->
+      <section class="py-16 md:py-20 bg-[#F8FAFC] border-t border-slate-200">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+          <div class="text-center max-w-2xl mx-auto mb-12">
+            <span class="text-xs font-black uppercase tracking-widest text-[#D97706] bg-[#FEF3C7] px-3.5 py-1 rounded-full border border-[#E5A93C] inline-block mb-2">
+              ${esc(t('የደንበኞች አስተያየት', 'CLIENT REVIEWS'))}
+            </span>
+            <h2 class="text-2xl sm:text-4xl font-black text-[#0F2C59] tracking-tight">
+              ${esc(t('ደንበኞቻችን ስለ እኛ ምን ይላሉ?', 'What Our Clients Say About Us'))}
+            </h2>
+            <p class="text-xs sm:text-sm text-slate-600 font-medium mt-2">
+              ${esc(t('ከቻይና፣ ዱባይና ጅቡቲ ጋር አብረውን ከሚሰሩ አስመጪዎች የተሰጡ እውነተኛ አስተያየቶች', 'Trusted feedback from importers shipping across China, Dubai, Djibouti & Ethiopia'))}
+            </p>
+          </div>
+          <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
+            ${(D.reviews || []).map(rev => `
+              <div class="bg-white rounded-3xl p-7 border-2 border-slate-200 hover:border-[#E5A93C] shadow-sm hover:shadow-xl transition-all flex flex-col justify-between gap-5">
+                <div class="space-y-4">
+                  <div class="flex items-center justify-between">
+                    <div class="flex items-center gap-1 text-[#E5A93C]">
+                      ${'★'.repeat(rev.rating || 5)}
+                    </div>
+                    <span class="text-[10px] font-black uppercase tracking-wider px-2.5 py-1 rounded-full bg-blue-50 text-[#0F2C59] border border-blue-200 font-mono">
+                      ${esc(rev.route)}
+                    </span>
+                  </div>
+                  <p class="text-sm text-slate-700 leading-relaxed font-medium">
+                    “${esc(t(rev.textAm, rev.textEn))}”
+                  </p>
+                </div>
+                <div class="pt-4 border-t border-slate-100 flex items-center gap-3">
+                  <div class="w-10 h-10 rounded-full bg-[#0F2C59] text-[#E5A93C] font-black text-sm flex items-center justify-center border-2 border-[#E5A93C] shrink-0">
+                    ${esc((t(rev.nameAm, rev.nameEn) || 'N').charAt(0))}
+                  </div>
+                  <div>
+                    <div class="text-sm font-black text-[#0F2C59] leading-tight">${esc(t(rev.nameAm, rev.nameEn))}</div>
+                    <div class="text-xs font-semibold text-slate-500 mt-0.5">${esc(t(rev.roleAm, rev.roleEn))}</div>
+                  </div>
+                </div>
+              </div>
+            `).join('')}
           </div>
         </div>
       </section>

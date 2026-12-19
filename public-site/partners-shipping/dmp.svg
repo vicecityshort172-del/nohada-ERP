@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 225 72" width="225" height="72">
+  <rect x="4" y="10" width="52" height="52" rx="10" fill="#065F46"/>
+  <path d="M15 43 C20 35, 25 35, 30 43 C35 51, 40 51, 45 43" fill="none" stroke="#34D399" stroke-width="3.5" stroke-linecap="round"/>
+  <path d="M19 31 L30 21 L41 31" fill="none" stroke="#FFFFFF" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/>
+  <text x="66" y="40" font-family="Inter, Arial, sans-serif" font-weight="900" font-size="26" letter-spacing="1.4" fill="#0F2C59">DMP</text>
+  <text x="67" y="56" font-family="Inter, Arial, sans-serif" font-weight="700" font-size="9" letter-spacing="0.7" fill="#059669">DJIBOUTI PORT</text>
+</svg>

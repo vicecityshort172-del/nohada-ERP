@@ -9,6 +9,7 @@ function mountStaticAndHealth(app) {
   app.use('/site-css', express.static(path.join(publicSitePath, 'site-css')));
   app.use('/site-js', express.static(path.join(publicSitePath, 'site-js')));
   app.use('/partners', express.static(path.join(publicSitePath, 'partners')));
+  app.use('/partners-shipping', express.static(path.join(publicSitePath, 'partners-shipping')));
   app.use('/assets', express.static(path.join(publicSitePath, 'assets')));
   app.use(express.static(publicSitePath, { index: false }));
 

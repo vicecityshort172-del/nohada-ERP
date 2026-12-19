@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 220 72" width="220" height="72">
+  <rect x="4" y="10" width="52" height="52" rx="10" fill="#00246B"/>
+  <path d="M12 46 L50 18 L50 26 L20 48 Z" fill="#E30613"/>
+  <path d="M12 54 L50 28 L50 35 L20 56 Z" fill="#FFFFFF" opacity="0.9"/>
+  <text x="66" y="40" font-family="Inter, Arial, sans-serif" font-weight="900" font-size="24" letter-spacing="0.8" fill="#00246B">CMA CGM</text>
+  <rect x="66" y="45" width="118" height="3.5" rx="1.5" fill="#E30613"/>
+  <text x="66" y="59" font-family="Inter, Arial, sans-serif" font-weight="700" font-size="9.5" letter-spacing="0.8" fill="#64748B">RED SEA &amp; DJIBOUTI</text>
+</svg>

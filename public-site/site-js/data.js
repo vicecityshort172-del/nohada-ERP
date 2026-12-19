@@ -27,18 +27,51 @@ window.NOHADA_DATA = {
   ],
 
   partners: [
-    { id: 'maersk', abbr: 'MSK', nameEn: 'Maersk Line', nameAm: 'Maersk Line', tagEn: 'Global Ocean Carrier', tagAm: 'ዓለም አቀፍ መርከብ', color: '#0F2C59', accent: '#42B0D5' },
-    { id: 'msc', abbr: 'MSC', nameEn: 'MSC', nameAm: 'MSC Shipping', tagEn: 'Mediterranean Shipping Co.', tagAm: 'ዓለም አቀፍ መርከብ', color: '#1F2937', accent: '#E5A93C' },
-    { id: 'cma-cgm', abbr: 'CMA', nameEn: 'CMA CGM', nameAm: 'CMA CGM', tagEn: 'Red Sea & Djibouti Line', tagAm: 'ቀይ ባህርና ጅቡቲ', color: '#00246B', accent: '#E30613' },
-    { id: 'cosco', abbr: 'CSC', nameEn: 'COSCO Shipping', nameAm: 'COSCO Shipping', tagEn: 'China → Djibouti', tagAm: 'ቻይና → ጅቡቲ', color: '#003A70', accent: '#1D4ED8' },
-    { id: 'pil', abbr: 'PIL', nameEn: 'PIL', nameAm: 'PIL Lines', tagEn: 'China ↔ East Africa', tagAm: 'ቻይና ↔ ምስራቅ አፍሪካ', color: '#0F2C59', accent: '#D97706' },
-    { id: 'evergreen', abbr: 'EMC', nameEn: 'Evergreen Marine', nameAm: 'Evergreen Marine', tagEn: 'Asia / China → Red Sea', tagAm: 'እስያ / ቻይና → ቀይ ባህር', color: '#006B3F', accent: '#16A34A' },
-    { id: 'hapag', abbr: 'HL', nameEn: 'Hapag-Lloyd', nameAm: 'Hapag-Lloyd', tagEn: 'Global Container Line', tagAm: 'ዓለም አቀፍ ኮንቴይነር', color: '#0F2C59', accent: '#F97316' },
-    { id: 'oocl', abbr: 'OOCL', nameEn: 'OOCL', nameAm: 'OOCL Logistics', tagEn: 'China / Asia Freight', tagAm: 'ቻይና / እስያ ጭነት', color: '#1E293B', accent: '#DC2626' },
-    { id: 'sinotrans', abbr: 'SINO', nameEn: 'Sinotrans', nameAm: 'Sinotrans', tagEn: 'China Freight Forwarding', tagAm: 'ቻይና ፍሬይት ፎርዋርዲንግ', color: '#0F2C59', accent: '#2563EB' },
-    { id: 'esl', abbr: 'ESL', nameEn: 'ESLSE', nameAm: 'የኢትዮጵያ ባህር ትራንስፖርት', tagEn: 'Ethiopia Carrier & Dry Ports', tagAm: 'ኢትዮጵያ መርከብና ደረቅ ወደብ', color: '#0F2C59', accent: '#E5A93C' },
-    { id: 'sgtd', abbr: 'SGTD', nameEn: 'SGTD Doraleh', nameAm: 'SGTD ዶራሌህ', tagEn: 'Djibouti Container Terminal', tagAm: 'ጅቡቲ ኮንቴይነር ተርሚናል', color: '#1D3575', accent: '#0EA5E9' },
-    { id: 'dmp', abbr: 'DMP', nameEn: 'DMP Djibouti', nameAm: 'DMP ጅቡቲ ወደብ', tagEn: 'Doraleh Multipurpose Port', tagAm: 'ዶራሌህ ጅቡቲ ወደብ', color: '#0F2C59', accent: '#10B981' }
+    { id: 'maersk', nameEn: 'Maersk Line', nameAm: 'Maersk Line', logo: '/partners-shipping/maersk.svg' },
+    { id: 'msc', nameEn: 'MSC Shipping', nameAm: 'MSC Shipping', logo: '/partners-shipping/msc.svg' },
+    { id: 'cma-cgm', nameEn: 'CMA CGM', nameAm: 'CMA CGM', logo: '/partners-shipping/cma-cgm.svg' },
+    { id: 'cosco', nameEn: 'COSCO Shipping', nameAm: 'COSCO Shipping', logo: '/partners-shipping/cosco.svg' },
+    { id: 'pil', nameEn: 'PIL Lines', nameAm: 'PIL Lines', logo: '/partners-shipping/pil.svg' },
+    { id: 'evergreen', nameEn: 'Evergreen Marine', nameAm: 'Evergreen Marine', logo: '/partners-shipping/evergreen.svg' },
+    { id: 'hapag', nameEn: 'Hapag-Lloyd', nameAm: 'Hapag-Lloyd', logo: '/partners-shipping/hapag-lloyd.svg' },
+    { id: 'oocl', nameEn: 'OOCL Logistics', nameAm: 'OOCL Logistics', logo: '/partners-shipping/oocl.svg' },
+    { id: 'sinotrans', nameEn: 'Sinotrans', nameAm: 'Sinotrans', logo: '/partners-shipping/sinotrans.svg' },
+    { id: 'esl', nameEn: 'ESLSE', nameAm: 'የኢትዮጵያ ባህር ትራንስፖርት', logo: '/partners-shipping/eslse.svg' },
+    { id: 'sgtd', nameEn: 'SGTD Doraleh', nameAm: 'SGTD ዶራሌህ', logo: '/partners-shipping/sgtd.svg' },
+    { id: 'dmp', nameEn: 'DMP Djibouti', nameAm: 'DMP ጅቡቲ ወደብ', logo: '/partners-shipping/dmp.svg' }
+  ],
+
+  reviews: [
+    {
+      nameAm: 'ዳዊት በቀለ',
+      nameEn: 'Dawit Bekele',
+      roleAm: 'አትላስ ኢንዱስትሪያል ኢምፖርትስ',
+      roleEn: 'Atlas Industrial Imports PLC',
+      route: 'Ningbo → Modjo',
+      rating: 5,
+      textAm: 'ከቻይና የመጡልንን የኢንዱስትሪ ማሽነሪዎች በጅቡቲና በሞጆ ደረቅ ወደብ ያለምንም ዲመሬጅ በፍጥነት አስለቅቀውልናል። የሰነድ ክትትላቸው በጣም ግልጽና ታማኝ ነው።',
+      textEn: 'Nohada cleared our machinery shipments from China through Djibouti and Modjo dry port with zero demurrage. Their eCMS documentation and updates are transparent and reliable.'
+    },
+    {
+      nameAm: 'ሳራ ታደሰ',
+      nameEn: 'Sara Tadesse',
+      roleAm: 'ኢትዮ-ስታር ትሬዲንግ',
+      roleEn: 'Ethio-Star Trading',
+      route: 'Dubai → Kality',
+      rating: 5,
+      textAm: 'በኦንላይን ቦታ መያዝና ጭነትን በቀጥታ መከታተል መቻላችን ስራችንን በጣም አቃልሎልናል። ዕቃዎቻችን በተባለው ቀን ቃሊቲ መጋዘናችን ደርሰዋል።',
+      textEn: 'Online booking and live shipment tracking saved our team hours every week. Our containers arrived at our Kality warehouse right on schedule.'
+    },
+    {
+      nameAm: 'ሚኪያስ ታምሩ',
+      nameEn: 'Mikiyas Tamru',
+      roleAm: 'ጀነራል ትሬዲንግ ኃ/የተ/የግ/ማ',
+      roleEn: 'General Trading Importer',
+      route: 'Guangzhou → Djibouti',
+      rating: 5,
+      textAm: 'የባንክ ፈቃድ፣ የጉምሩክ ስሌትና የጅቡቲ ወደብ ወጪዎችን በግልጽነት ይሰራሉ። ለሁሉም አስመጪዎች የምመክረው ድርጅት ነው።',
+      textEn: 'Clear communication on bank permits, customs tax estimates, and Djibouti port charges. Highly recommended clearing and freight partner.'
+    }
   ],
 
   services: [
