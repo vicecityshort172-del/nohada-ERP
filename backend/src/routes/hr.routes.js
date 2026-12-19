@@ -1,0 +1,81 @@
+const express = require('express');
+const hrController = require('../controllers/hr.controller');
+
+const router = express.Router();
+
+router.get('/hr/data', hrController.getHrData);
+
+router.post('/hr/employees', hrController.createEmployee);
+router.put('/hr/employees/:id', hrController.updateEmployee);
+router.delete('/hr/employees/:id', hrController.deleteEmployee);
+
+router.post('/hr/contracts', hrController.createContract);
+router.delete('/hr/contracts/:id', hrController.deleteContract);
+
+router.post('/hr/grades', hrController.createGrade);
+router.put('/hr/grades/:id', hrController.updateGrade);
+router.delete('/hr/grades/:id', hrController.deleteGrade);
+
+router.post('/hr/allowances', hrController.createAllowance);
+router.delete('/hr/allowances/:id', hrController.deleteAllowance);
+
+router.post('/hr/attendance/scan', hrController.scanAttendance);
+router.post('/hr/attendance', hrController.recordAttendance);
+router.delete('/hr/attendance/:id', hrController.deleteAttendance);
+
+router.post('/hr/leave', hrController.createLeave);
+router.put('/hr/leave/:id', hrController.updateLeave);
+router.delete('/hr/leave/:id', hrController.deleteLeave);
+
+router.post('/hr/departments/seed-defaults', hrController.seedDefaultDepartments);
+router.post('/hr/departments', hrController.createDepartment);
+router.put('/hr/departments/:id', hrController.updateDepartment);
+router.delete('/hr/departments/:id', hrController.deleteDepartment);
+
+router.post('/hr/overtime', hrController.createOvertime);
+router.delete('/hr/overtime/:id', hrController.deleteOvertime);
+
+router.post('/hr/absences', hrController.createAbsence);
+router.delete('/hr/absences/:id', hrController.deleteAbsence);
+
+router.post('/hr/advances', hrController.createAdvance);
+router.delete('/hr/advances/:id', hrController.deleteAdvance);
+
+router.post('/hr/bonuses', hrController.createBonus);
+router.put('/hr/bonuses/:id', hrController.updateBonus);
+router.delete('/hr/bonuses/:id', hrController.deleteBonus);
+
+router.post('/hr/commissions', hrController.createCommission);
+router.put('/hr/commissions/:id', hrController.updateCommission);
+router.delete('/hr/commissions/:id', hrController.deleteCommission);
+
+router.post('/hr/loans', hrController.createLoan);
+router.put('/hr/loans/:id', hrController.updateLoan);
+router.delete('/hr/loans/:id', hrController.deleteLoan);
+
+router.post('/hr/promotions', hrController.createPromotion);
+router.delete('/hr/promotions/:id', hrController.deletePromotion);
+
+router.post('/hr/disciplinary', hrController.createDisciplinary);
+router.delete('/hr/disciplinary/:id', hrController.deleteDisciplinary);
+
+router.post('/hr/resignations', hrController.createResignation);
+router.put('/hr/resignations/:id', hrController.updateResignation);
+router.delete('/hr/resignations/:id', hrController.deleteResignation);
+
+router.post('/hr/severance', hrController.createSeverance);
+router.put('/hr/severance/:id', hrController.updateSeverance);
+router.delete('/hr/severance/:id', hrController.deleteSeverance);
+
+router.post('/hr/manpower', hrController.createManpower);
+router.put('/hr/manpower/:id', hrController.updateManpower);
+router.delete('/hr/manpower/:id', hrController.deleteManpower);
+
+router.post('/hr/recruitment', hrController.createRecruitment);
+router.put('/hr/recruitment/:id', hrController.updateRecruitment);
+router.delete('/hr/recruitment/:id', hrController.deleteRecruitment);
+
+router.post('/hr/payroll', hrController.runBatchPayroll);
+router.post('/hr/payroll/individual', hrController.runIndividualPayout);
+
+module.exports = router;
