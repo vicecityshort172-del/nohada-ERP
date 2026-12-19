@@ -27,15 +27,18 @@ window.NOHADA_DATA = {
   ],
 
   partners: [
-    { id: 'au', nameEn: 'African Union', nameAm: 'የአፍሪካ ህብረት', logo: '/partners/african-union.png' },
-    { id: 'uneca', nameEn: 'UNECA', nameAm: 'UNECA', logo: '/partners/uneca.svg' },
-    { id: 'abyssinia', nameEn: 'Bank of Abyssinia', nameAm: 'የዐቢሲንያ ባንክ', logo: '/partners/bank-of-abyssinia.png' },
-    { id: 'awash-bank', nameEn: 'Awash Bank', nameAm: 'አዋሽ ባንክ', logo: '/partners/awash-bank.png' },
-    { id: 'awash-insurance', nameEn: 'Awash Insurance', nameAm: 'አዋሽ ኢንሹራንስ', logo: '/partners/awash-insurance.png' },
-    { id: 'oromia-insurance', nameEn: 'Oromia Insurance', nameAm: 'ኦሮሚያ ኢንሹራንስ', logo: '/partners/oromia-insurance.png' },
-    { id: 'care', nameEn: 'CARE Ethiopia', nameAm: 'ኬር ኢትዮጵያ', logo: '/partners/care.svg' },
-    { id: 'technoserve', nameEn: 'TechnoServe', nameAm: 'ቴክኖሰርቭ', logo: '/partners/technoserve.png' },
-    { id: 'lampros', nameEn: 'Lampros Trading', nameAm: 'ላምፕሮስ ትሬዲንግ', logo: '/partners/lampros-trading.png' }
+    { id: 'maersk', abbr: 'MSK', nameEn: 'Maersk Line', nameAm: 'Maersk Line', tagEn: 'Global Ocean Carrier', tagAm: 'ዓለም አቀፍ መርከብ', color: '#0F2C59', accent: '#42B0D5' },
+    { id: 'msc', abbr: 'MSC', nameEn: 'MSC', nameAm: 'MSC Shipping', tagEn: 'Mediterranean Shipping Co.', tagAm: 'ዓለም አቀፍ መርከብ', color: '#1F2937', accent: '#E5A93C' },
+    { id: 'cma-cgm', abbr: 'CMA', nameEn: 'CMA CGM', nameAm: 'CMA CGM', tagEn: 'Red Sea & Djibouti Line', tagAm: 'ቀይ ባህርና ጅቡቲ', color: '#00246B', accent: '#E30613' },
+    { id: 'cosco', abbr: 'CSC', nameEn: 'COSCO Shipping', nameAm: 'COSCO Shipping', tagEn: 'China → Djibouti', tagAm: 'ቻይና → ጅቡቲ', color: '#003A70', accent: '#1D4ED8' },
+    { id: 'pil', abbr: 'PIL', nameEn: 'PIL', nameAm: 'PIL Lines', tagEn: 'China ↔ East Africa', tagAm: 'ቻይና ↔ ምስራቅ አፍሪካ', color: '#0F2C59', accent: '#D97706' },
+    { id: 'evergreen', abbr: 'EMC', nameEn: 'Evergreen Marine', nameAm: 'Evergreen Marine', tagEn: 'Asia / China → Red Sea', tagAm: 'እስያ / ቻይና → ቀይ ባህር', color: '#006B3F', accent: '#16A34A' },
+    { id: 'hapag', abbr: 'HL', nameEn: 'Hapag-Lloyd', nameAm: 'Hapag-Lloyd', tagEn: 'Global Container Line', tagAm: 'ዓለም አቀፍ ኮንቴይነር', color: '#0F2C59', accent: '#F97316' },
+    { id: 'oocl', abbr: 'OOCL', nameEn: 'OOCL', nameAm: 'OOCL Logistics', tagEn: 'China / Asia Freight', tagAm: 'ቻይና / እስያ ጭነት', color: '#1E293B', accent: '#DC2626' },
+    { id: 'sinotrans', abbr: 'SINO', nameEn: 'Sinotrans', nameAm: 'Sinotrans', tagEn: 'China Freight Forwarding', tagAm: 'ቻይና ፍሬይት ፎርዋርዲንግ', color: '#0F2C59', accent: '#2563EB' },
+    { id: 'esl', abbr: 'ESL', nameEn: 'ESLSE', nameAm: 'የኢትዮጵያ ባህር ትራንስፖርት', tagEn: 'Ethiopia Carrier & Dry Ports', tagAm: 'ኢትዮጵያ መርከብና ደረቅ ወደብ', color: '#0F2C59', accent: '#E5A93C' },
+    { id: 'sgtd', abbr: 'SGTD', nameEn: 'SGTD Doraleh', nameAm: 'SGTD ዶራሌህ', tagEn: 'Djibouti Container Terminal', tagAm: 'ጅቡቲ ኮንቴይነር ተርሚናል', color: '#1D3575', accent: '#0EA5E9' },
+    { id: 'dmp', abbr: 'DMP', nameEn: 'DMP Djibouti', nameAm: 'DMP ጅቡቲ ወደብ', tagEn: 'Doraleh Multipurpose Port', tagAm: 'ዶራሌህ ጅቡቲ ወደብ', color: '#0F2C59', accent: '#10B981' }
   ],
 
   services: [

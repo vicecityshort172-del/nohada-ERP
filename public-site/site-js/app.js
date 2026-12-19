@@ -223,21 +223,30 @@
     const list = [...D.partners, ...D.partners];
     return `
       <section class="bg-white py-12 border-b border-slate-100 overflow-hidden">
-        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 mb-6 text-center">
-          <span class="text-xs font-black uppercase tracking-widest text-[#0F2C59] bg-blue-50 px-3 py-1 rounded-full border border-blue-200 inline-block mb-2">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 mb-7 text-center">
+          <span class="text-xs font-black uppercase tracking-widest text-[#0F2C59] bg-blue-50 px-3.5 py-1 rounded-full border border-blue-200 inline-block mb-2">
             ${esc(t('አጋሮቻችን', 'OUR PARTNERS'))}
           </span>
           <h2 class="text-2xl sm:text-3xl font-black text-[#0F2C59] tracking-tight">
-            ${esc(t('ታማኝ አጋሮቻችንና ደንበኞቻችን', 'Trusted Trade & Institutional Partners'))}
+            ${esc(t('የመርከብ፣ የወደብና የሎጂስቲክስ አጋሮቻችን', 'Shipping, Port & Global Logistics Partners'))}
           </h2>
+          <p class="text-xs sm:text-sm text-slate-500 font-medium mt-1.5">
+            ${esc(t('ከቻይና እስከ ጅቡቲ ወደብ እና የኢትዮጵያ ደረቅ ወደቦች የሚሰሩ ታዋቂ አጋሮች', 'Connected ocean carriers and port terminals across China, Djibouti & Ethiopia'))}
+          </p>
         </div>
         <div class="relative w-full overflow-hidden">
           <div class="absolute left-0 top-0 bottom-0 w-16 bg-gradient-to-r from-white to-transparent z-10 pointer-events-none"></div>
           <div class="absolute right-0 top-0 bottom-0 w-16 bg-gradient-to-l from-white to-transparent z-10 pointer-events-none"></div>
-          <div class="animate-nh-marquee items-center gap-6 sm:gap-10 px-4">
+          <div class="animate-nh-marquee items-center gap-4 sm:gap-6 px-4">
             ${list.map(p => `
-              <div class="flex items-center justify-center shrink-0 px-6 py-3.5 rounded-2xl bg-[#F8FAFC] border border-slate-200 hover:border-[#E5A93C] transition-all shadow-sm" title="${esc(t(p.nameAm, p.nameEn))}">
-                <img src="${p.logo}" alt="${esc(t(p.nameAm, p.nameEn))}" class="h-9 sm:h-11 w-auto max-w-[140px] object-contain" loading="lazy" />
+              <div class="flex items-center gap-3 shrink-0 px-5 py-3 rounded-2xl bg-[#F8FAFC] border border-slate-200 hover:border-[#E5A93C] hover:bg-white transition-all shadow-sm" title="${esc(t(p.nameAm, p.nameEn))}">
+                <div class="w-10 h-10 rounded-xl flex items-center justify-center text-white font-black text-xs tracking-wider shrink-0 shadow-sm" style="background:${p.color}; border-bottom: 3px solid ${p.accent};">
+                  ${esc(p.abbr)}
+                </div>
+                <div class="text-left">
+                  <div class="text-sm font-black text-[#0F2C59] leading-tight whitespace-nowrap">${esc(t(p.nameAm, p.nameEn))}</div>
+                  <div class="text-[10px] font-bold text-slate-500 whitespace-nowrap mt-0.5">${esc(t(p.tagAm, p.tagEn))}</div>
+                </div>
               </div>
             `).join('')}
           </div>
