@@ -3,24 +3,30 @@ const fs = require('fs');
 const path = require('path');
 
 function mountStaticAndHealth(app) {
-  const websiteDir = path.join(__dirname, '../../../website');
-  const publicSiteFallbackDir = path.join(__dirname, '../../../public-site');
-  const websiteAssetsDir = path.join(websiteDir, 'assets');
-  const activeWebsiteDir = fs.existsSync(websiteAssetsDir) ? websiteDir : publicSiteFallbackDir;
+  const customerWebDir = path.join(__dirname, '../../../customer-web');
+  const customerWebOutDir = path.join(customerWebDir, 'out');
+  const customerWebPublicDir = path.join(customerWebDir, 'public');
+  const activeCustomerDir = fs.existsSync(path.join(customerWebOutDir, 'index.html'))
+    ? customerWebOutDir
+    : customerWebDir;
 
   const frontendDir = path.join(__dirname, '../../../frontend');
+  const frontendOutDir = path.join(frontendDir, 'out');
+  const activeErpDir = fs.existsSync(path.join(frontendOutDir, 'index.html'))
+    ? frontendOutDir
+    : frontendDir;
 
-  // Serve Public Client Website (website/ with public-site/ fallback for assets)
-  app.use(express.static(websiteDir, { index: false }));
-  if (activeWebsiteDir !== websiteDir) {
-    app.use(express.static(publicSiteFallbackDir, { index: false }));
+  // Serve Public Customer Website (customer-web/out or customer-web/public)
+  app.use(express.static(activeCustomerDir, { index: false }));
+  if (fs.existsSync(customerWebPublicDir)) {
+    app.use(express.static(customerWebPublicDir, { index: false }));
   }
 
-  // Serve ERP Frontend static files
-  app.use(express.static(frontendDir, { index: false }));
+  // Serve ERP Frontend static files (frontend/)
+  app.use(express.static(activeErpDir, { index: false }));
 
   app.get(['/Login', '/login', '/erp', '/erp/*'], (req, res) => {
-    res.sendFile(path.join(frontendDir, 'index.html'));
+    res.sendFile(path.join(activeErpDir, 'index.html'));
   });
 
   app.get('/health', (req, res) => {
@@ -35,10 +41,7 @@ function mountStaticAndHealth(app) {
     if (req.path.startsWith('/api')) {
       return res.status(404).json({ error: 'Endpoint not found' });
     }
-    const indexPath = fs.existsSync(path.join(websiteDir, 'index.html'))
-      ? path.join(websiteDir, 'index.html')
-      : path.join(publicSiteFallbackDir, 'index.html');
-    res.sendFile(indexPath);
+    res.sendFile(path.join(activeCustomerDir, 'index.html'));
   });
 }
 
