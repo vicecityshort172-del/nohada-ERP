@@ -1,0 +1,72 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  --nh-navy: #0F2C59;
+  --nh-navy-deep: #07152B;
+  --nh-topbar: #1D3575;
+  --nh-blue: #1D4ED8;
+  --nh-gold: #E5A93C;
+  --nh-gold-dark: #D97706;
+  --nh-cream: #FEF3C7;
+}
+
+html {
+  scroll-behavior: smooth;
+}
+
+body {
+  font-family: 'Inter', 'Noto Sans Ethiopic', -apple-system, BlinkMacSystemFont, sans-serif;
+  color: var(--nh-navy);
+  background: #ffffff;
+  margin: 0;
+  overflow-x: hidden;
+}
+
+.font-serif-brand {
+  font-family: 'Playfair Display', 'Noto Sans Ethiopic', Georgia, serif;
+}
+
+.reserve-clip {
+  clip-path: polygon(0 0, 100% 0, 100% 78%, 92% 100%, 0 100%);
+}
+
+@keyframes nh-marquee {
+  0% {
+    transform: translateX(0);
+  }
+  100% {
+    transform: translateX(-50%);
+  }
+}
+
+.animate-nh-marquee {
+  display: flex;
+  width: max-content;
+  animation: nh-marquee 30s linear infinite;
+}
+
+.animate-nh-marquee:hover {
+  animation-play-state: paused;
+}
+
+.nh-footer-dots {
+  background-image: radial-gradient(#CBD5E1 1px, transparent 1px);
+  background-size: 22px 22px;
+}
+
+@keyframes nh-toast-in {
+  from {
+    opacity: 0;
+    transform: translateY(16px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.nh-toast-animate {
+  animation: nh-toast-in 0.25s ease-out;
+}
