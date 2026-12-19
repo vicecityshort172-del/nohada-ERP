@@ -1,10 +1,34 @@
 'use client';
 
 import React, { useEffect, useState } from 'react';
-import { Ship, DollarSign, AlertTriangle, Folder } from 'lucide-react';
+import { Ship, DollarSign, AlertTriangle, Folder, Pencil } from 'lucide-react';
 import { apiFetch, formatEtb } from '@/lib/api';
 import { KpiCard } from '@/components/ui/KpiCard';
 import { FilterToolbar } from '@/components/ui/FilterToolbar';
+import { Modal } from '@/components/ui/Modal';
+import { useToast } from '@/components/ui/Toast';
+
+interface DjCosts {
+  tillDate?: string;
+  djInvDate?: string;
+  exchangeRate?: number;
+  transportEtb?: number;
+  declaration?: number;
+  demurrage?: number;
+  service?: number;
+  portCharges?: number;
+  agentFee?: number;
+  correction?: number;
+  capitainerie?: number;
+  seal?: number;
+  custom?: number;
+  ectn?: number;
+  offloading?: number;
+  labour?: number;
+  transferCharge?: number;
+  officeCharge?: number;
+  doct?: number;
+}
 
 interface DjRow {
   jobId: string;
@@ -16,15 +40,43 @@ interface DjRow {
   daysToTillDate?: number | null;
   totalUsd: number;
   grandTotalEtb: number;
+  djCosts?: DjCosts;
 }
 
+const USD_FIELDS: Array<{ key: keyof DjCosts; label: string }> = [
+  { key: 'declaration', label: 'Declaration ($)' },
+  { key: 'demurrage', label: 'Demurrage ($)' },
+  { key: 'service', label: 'Service ($)' },
+  { key: 'portCharges', label: 'Port Charges ($)' },
+  { key: 'agentFee', label: 'Agent Fee ($)' },
+  { key: 'correction', label: 'Correction ($)' },
+  { key: 'capitainerie', label: 'Capitainerie ($)' },
+  { key: 'seal', label: 'Seal ($)' },
+  { key: 'custom', label: 'Custom ($)' },
+  { key: 'ectn', label: 'ECTN ($)' },
+  { key: 'offloading', label: 'Offloading ($)' },
+  { key: 'labour', label: 'Labour ($)' },
+  { key: 'transferCharge', label: 'Transfer Charge ($)' },
+  { key: 'officeCharge', label: 'Office Charge ($)' },
+  { key: 'doct', label: 'Doct ($)' }
+];
+
 export default function DjiboutiCostSheetPage() {
+  const { showToast } = useToast();
   const [rows, setRows] = useState<DjRow[]>([]);
   const [search, setSearch] = useState('');
   const [divFilter, setDivFilter] = useState('ALL');
+  const [urgentFilter, setUrgentFilter] = useState('ALL');
+
+  const [editingRow, setEditingRow] = useState<DjRow | null>(null);
+  const [form, setForm] = useState<DjCosts>({ exchangeRate: 161.8102, transportEtb: 0 });
+
+  const load = () => {
+    apiFetch<DjRow[]>('/api/dj-sheet').then((d) => setRows(Array.isArray(d) ? d : [])).catch(() => {});
+  };
 
   useEffect(() => {
-    apiFetch<DjRow[]>('/api/dj-sheet').then((d) => setRows(Array.isArray(d) ? d : [])).catch(() => {});
+    load();
   }, []);
 
   const filtered = rows.filter((r) => {
@@ -35,17 +87,62 @@ export default function DjiboutiCostSheetPage() {
       (r.consigneeName || '').toLowerCase().includes(q) ||
       (r.containerNumber || '').toLowerCase().includes(q);
     const matchDiv = divFilter === 'ALL' || r.division === divFilter;
-    return matchQ && matchDiv;
+    const isUrgent = r.daysToTillDate !== null && r.daysToTillDate !== undefined && r.daysToTillDate <= 3;
+    const matchUrgent = urgentFilter === 'ALL' || (urgentFilter === 'URGENT' ? isUrgent : !isUrgent);
+    return matchQ && matchDiv && matchUrgent;
   });
 
   const totalUsd = filtered.reduce((s, r) => s + Number(r.totalUsd || 0), 0);
   const totalEtb = filtered.reduce((s, r) => s + Number(r.grandTotalEtb || 0), 0);
-  const urgent = filtered.filter((r) => r.daysToTillDate !== null && r.daysToTillDate !== undefined && r.daysToTillDate <= 3).length;
+  const urgentCount = filtered.filter((r) => r.daysToTillDate !== null && r.daysToTillDate !== undefined && r.daysToTillDate <= 3).length;
+
+  const openModal = (row: DjRow) => {
+    setEditingRow(row);
+    setForm({
+      tillDate: row.tillDate || row.djCosts?.tillDate || '',
+      djInvDate: row.djCosts?.djInvDate || '',
+      exchangeRate: row.djCosts?.exchangeRate || 161.8102,
+      transportEtb: row.djCosts?.transportEtb || 0,
+      declaration: row.djCosts?.declaration || 0,
+      demurrage: row.djCosts?.demurrage || 0,
+      service: row.djCosts?.service || 0,
+      portCharges: row.djCosts?.portCharges || 0,
+      agentFee: row.djCosts?.agentFee || 0,
+      correction: row.djCosts?.correction || 0,
+      capitainerie: row.djCosts?.capitainerie || 0,
+      seal: row.djCosts?.seal || 0,
+      custom: row.djCosts?.custom || 0,
+      ectn: row.djCosts?.ectn || 0,
+      offloading: row.djCosts?.offloading || 0,
+      labour: row.djCosts?.labour || 0,
+      transferCharge: row.djCosts?.transferCharge || 0,
+      officeCharge: row.djCosts?.officeCharge || 0,
+      doct: row.djCosts?.doct || 0
+    });
+  };
+
+  const modalUsdTotal = USD_FIELDS.reduce((s, f) => s + (Number(form[f.key]) || 0), 0);
+  const modalEtbTotal = modalUsdTotal * (Number(form.exchangeRate) || 161.8102) + (Number(form.transportEtb) || 0);
+
+  const handleSave = async () => {
+    if (!editingRow) return;
+    try {
+      await apiFetch(`/api/jobs/${encodeURIComponent(editingRow.jobId)}/dj-costs`, {
+        method: 'PUT',
+        body: JSON.stringify(form)
+      });
+      showToast('Djibouti Cost Sheet saved!', 'success');
+      setEditingRow(null);
+      load();
+    } catch (err) {
+      showToast((err as Error).message, 'error');
+    }
+  };
 
   return (
     <div className="space-y-5">
       <div>
-        <h1 className="text-2xl font-bold text-slate-900">Djibouti Port &amp; Loading Cost Sheet (ONLY DJ)</h1>
+        <h1 className="text-2xl font-bold text-slate-900">Djibouti Port &amp; Loading Cost Sheet (ONLY DJ / HALAL)</h1>
         <p className="text-xs text-slate-500 mt-0.5">Container-level Djibouti USD disbursements, Demurrage Till Date &amp; ETB conversion</p>
       </div>
 
@@ -53,7 +150,7 @@ export default function DjiboutiCostSheetPage() {
         <KpiCard label="Active DJ Files" value={filtered.length} icon={Folder} badgeText="ABM & HALAL" badgeTone="slate" />
         <KpiCard label="Total Djibouti USD" value={`$${totalUsd.toLocaleString('en-US', { minimumFractionDigits: 2 })}`} icon={DollarSign} badgeText="USD" badgeTone="sky" />
         <KpiCard label="Total Converted ETB" value={formatEtb(totalEtb)} icon={Ship} badgeText="ETB + Transport" badgeTone="amber" />
-        <KpiCard label="Demurrage Alerts (≤ 3d)" value={urgent} icon={AlertTriangle} badgeText="Urgent" badgeTone="rose" />
+        <KpiCard label="Demurrage Alerts (≤ 3d)" value={urgentCount} icon={AlertTriangle} badgeText="Urgent" badgeTone="rose" />
       </div>
 
       <FilterToolbar
@@ -68,6 +165,15 @@ export default function DjiboutiCostSheetPage() {
               { label: 'All Divisions', value: 'ALL' },
               { label: 'ABM Operations', value: 'ABM' },
               { label: 'HALAL Follow-up', value: 'HALAL' }
+            ]
+          },
+          {
+            value: urgentFilter,
+            onChange: setUrgentFilter,
+            options: [
+              { label: 'All Demurrage Statuses', value: 'ALL' },
+              { label: 'Urgent (≤ 3 Days)', value: 'URGENT' },
+              { label: 'Safe / Cleared', value: 'SAFE' }
             ]
           }
         ]}
@@ -84,12 +190,13 @@ export default function DjiboutiCostSheetPage() {
                 <th className="py-3 px-4">Till Date</th>
                 <th className="py-3 px-4 text-right">Total USD</th>
                 <th className="py-3 px-4 text-right">Grand Total (ETB)</th>
+                <th className="py-3 px-4 text-center">Edit Costs</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100">
               {filtered.length === 0 ? (
                 <tr>
-                  <td colSpan={6} className="py-8 text-center text-slate-400">
+                  <td colSpan={7} className="py-8 text-center text-slate-400">
                     No Djibouti cost records found.
                   </td>
                 </tr>
@@ -102,6 +209,16 @@ export default function DjiboutiCostSheetPage() {
                     <td className="py-3 px-4">{r.tillDate || '—'}</td>
                     <td className="py-3 px-4 text-right font-bold tabular-nums">${Number(r.totalUsd || 0).toFixed(2)}</td>
                     <td className="py-3 px-4 text-right font-bold tabular-nums">{formatEtb(r.grandTotalEtb)}</td>
+                    <td className="py-3 px-4 text-center">
+                      <button
+                        type="button"
+                        onClick={() => openModal(r)}
+                        className="inline-flex items-center gap-1 px-2.5 py-1 rounded bg-[#fef9ec] border border-amber-200 text-[#c68a00] font-bold cursor-pointer"
+                      >
+                        <Pencil className="w-3 h-3" />
+                        <span>Edit DJ Sheet</span>
+                      </button>
+                    </td>
                   </tr>
                 ))
               )}
@@ -109,6 +226,56 @@ export default function DjiboutiCostSheetPage() {
           </table>
         </div>
       </div>
+
+      <Modal
+        open={Boolean(editingRow)}
+        title={`Djibouti Port Cost Sheet — ${editingRow?.fileRefNumber || ''}`}
+        subtitle={editingRow?.consigneeName || ''}
+        onClose={() => setEditingRow(null)}
+        onSubmit={handleSave}
+        submitLabel="Save Djibouti Cost Sheet"
+      >
+        <div className="space-y-3">
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+            <div>
+              <label className="block font-bold mb-1">Till Date</label>
+              <input type="date" value={form.tillDate || ''} onChange={(e) => setForm({ ...form, tillDate: e.target.value })} className="w-full border border-slate-300 rounded px-2 py-1.5" />
+            </div>
+            <div>
+              <label className="block font-bold mb-1">DJ Inv Date</label>
+              <input type="date" value={form.djInvDate || ''} onChange={(e) => setForm({ ...form, djInvDate: e.target.value })} className="w-full border border-slate-300 rounded px-2 py-1.5" />
+            </div>
+            <div>
+              <label className="block font-bold mb-1">USD Rate (ETB)</label>
+              <input type="number" step="0.0001" value={form.exchangeRate || 161.8102} onChange={(e) => setForm({ ...form, exchangeRate: Number(e.target.value) })} className="w-full border border-slate-300 rounded px-2 py-1.5" />
+            </div>
+            <div>
+              <label className="block font-bold mb-1">Transport (ETB)</label>
+              <input type="number" value={form.transportEtb || 0} onChange={(e) => setForm({ ...form, transportEtb: Number(e.target.value) })} className="w-full border border-slate-300 rounded px-2 py-1.5" />
+            </div>
+          </div>
+
+          <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 pt-2 border-t border-slate-100">
+            {USD_FIELDS.map((f) => (
+              <div key={f.key}>
+                <label className="block font-semibold text-slate-600 mb-0.5 text-[11px]">{f.label}</label>
+                <input
+                  type="number"
+                  step="0.01"
+                  value={Number(form[f.key] || 0)}
+                  onChange={(e) => setForm({ ...form, [f.key]: Number(e.target.value) })}
+                  className="w-full border border-slate-300 rounded px-2 py-1.5"
+                />
+              </div>
+            ))}
+          </div>
+
+          <div className="bg-[#fef9ec] border border-amber-200 rounded-lg p-3 flex flex-wrap justify-between gap-2">
+            <span>Total Djibouti USD: <strong>${modalUsdTotal.toFixed(2)}</strong></span>
+            <span>Grand Total (ETB + Transport): <strong>{formatEtb(modalEtbTotal)}</strong></span>
+          </div>
+        </div>
+      </Modal>
     </div>
   );
 }

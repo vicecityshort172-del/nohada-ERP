@@ -1,5 +1,6 @@
 import type { Metadata } from 'next';
 import './globals.css';
+import { ToastProvider } from '@/components/ui/Toast';
 
 export const metadata: Metadata = {
   title: 'Nohada Trading PLC — Clearing & Freight ERP',
@@ -13,7 +14,9 @@ export default function RootLayout({
 }>) {
   return (
     <html lang="en">
-      <body className="antialiased bg-slate-50 text-slate-800">{children}</body>
+      <body className="antialiased bg-slate-50 text-slate-800">
+        <ToastProvider>{children}</ToastProvider>
+      </body>
     </html>
   );
 }

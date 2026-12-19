@@ -1,7 +1,32 @@
 'use client';
 
 import React, { useState } from 'react';
-import { Ship, ShieldCheck, Truck, FileCheck2, Search, Send, Phone, MapPin, CheckCircle2 } from 'lucide-react';
+import { Ship, ShieldCheck, Truck, FileCheck2, Search, Send, Phone, MapPin, CheckCircle2, Upload } from 'lucide-react';
+
+const CHECKLIST_DOCS = [
+  { code: 'DOC_INV', name: '1. Commercial Invoice' },
+  { code: 'DOC_PKG', name: '2. Packing List' },
+  { code: 'DOC_BOL', name: '3. Bill of Lading (B/L)' },
+  { code: 'DOC_FX', name: '4. Bank Permit / FX Approval' },
+  { code: 'DOC_COO', name: '5. Certificate of Origin' },
+  { code: 'DOC_DEC', name: '6. Customs Duty & Tax Declaration' },
+  { code: 'DOC_TIN', name: '7. TIN & Business License Copy' },
+  { code: 'DOC_INS', name: '8. Insurance Certificate' },
+  { code: 'DOC_QUAL', name: '9. Quality / Inspection Cert (ECA)' },
+  { code: 'DOC_AUTH', name: '10. Authorization & Support Letter' }
+];
+
+interface TrackResponse {
+  found: boolean;
+  trackingId?: string;
+  blNumber?: string;
+  containerNo?: string;
+  originEn?: string;
+  destinationEn?: string;
+  lastUpdateEn?: string;
+  lastUpdateAm?: string;
+  docsVerified?: number;
+}
 
 export default function CustomerWebsitePage() {
   const [fullName, setFullName] = useState('');
@@ -10,12 +35,26 @@ export default function CustomerWebsitePage() {
   const [address, setAddress] = useState('');
   const [cargoType, setCargoType] = useState('Customs Clearing & Djibouti Transit');
   const [blNumber, setBlNumber] = useState('');
+  const [uploadedDocs, setUploadedDocs] = useState<Record<string, { code: string; fileName: string; fileUrl: string }>>({});
   const [bookingRef, setBookingRef] = useState('');
   const [submitting, setSubmitting] = useState(false);
 
   const [trackQuery, setTrackQuery] = useState('');
-  const [trackResult, setTrackResult] = useState<{ fileRefNumber?: string; status?: string; operationPort?: string } | null>(null);
+  const [trackResult, setTrackResult] = useState<TrackResponse | null>(null);
   const [trackError, setTrackError] = useState('');
+
+  const handleDocUpload = (code: string, file?: File) => {
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = (e) => {
+      const url = String(e.target?.result || '');
+      setUploadedDocs((prev) => ({
+        ...prev,
+        [code]: { code, fileName: file.name, fileUrl: url }
+      }));
+    };
+    reader.readAsDataURL(file);
+  };
 
   const handleBooking = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -32,7 +71,7 @@ export default function CustomerWebsitePage() {
           cargoType,
           blNumber,
           source: 'CLIENT_PORTAL',
-          uploadedDocs: []
+          uploadedDocs: Object.values(uploadedDocs)
         })
       });
       const data = await res.json();
@@ -43,6 +82,7 @@ export default function CustomerWebsitePage() {
         setPhone('');
         setAddress('');
         setBlNumber('');
+        setUploadedDocs({});
       } else {
         alert(data.error || 'Failed to submit booking');
       }
@@ -59,12 +99,12 @@ export default function CustomerWebsitePage() {
     setTrackResult(null);
     if (!trackQuery.trim()) return;
     try {
-      const res = await fetch(`/api/jobs?search=${encodeURIComponent(trackQuery.trim())}`);
-      const list = await res.json();
-      if (Array.isArray(list) && list.length > 0) {
-        setTrackResult(list[0]);
+      const res = await fetch(`/api/track?q=${encodeURIComponent(trackQuery.trim())}`);
+      const data = (await res.json()) as TrackResponse;
+      if (res.ok && data.found) {
+        setTrackResult(data);
       } else {
-        setTrackError('No active shipment found for that File Ref or B/L.');
+        setTrackError('No active shipment found for that File Ref, B/L, Container, or Phone.');
       }
     } catch {
       setTrackError('Unable to check shipment status right now.');
@@ -73,31 +113,26 @@ export default function CustomerWebsitePage() {
 
   return (
     <div className="min-h-screen flex flex-col bg-white text-[#0F2C59]">
-      {/* Header */}
       <header className="sticky top-0 z-30 bg-white/95 backdrop-blur border-b border-slate-200">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 py-3.5 flex items-center justify-between gap-4">
           <div className="flex items-center gap-3">
             <img src="/nohada-logo.png" alt="Nohada Trading PLC" className="w-10 h-10 rounded-xl object-contain border border-slate-200 bg-white p-0.5" />
             <div>
-              <div className="font-extrabold text-sm sm:text-base tracking-tight">NOHADA TRADING PLC</div>
+              <div className="font-extrabold text-sm sm:text-base tracking-tight">ኖሃዳ ትሬዲንግ ኃ/የተ/የግ/ማ | NOHADA TRADING PLC</div>
               <div className="text-[11px] text-slate-500">Customs Clearing &amp; Freight Forwarding</div>
             </div>
           </div>
           <nav className="hidden md:flex items-center gap-6 text-xs font-bold text-slate-700">
             <a href="#services" className="hover:text-[#c68a00]">Services</a>
             <a href="#track" className="hover:text-[#c68a00]">Track Shipment</a>
-            <a href="#book" className="hover:text-[#c68a00]">Book Clearance</a>
+            <a href="#book" className="hover:text-[#c68a00]">10-Doc Booking</a>
           </nav>
-          <a
-            href="/Login"
-            className="px-4 py-2 rounded-lg bg-[#0F2C59] hover:bg-slate-900 text-white text-xs font-bold transition"
-          >
+          <a href="/Login" className="px-4 py-2 rounded-lg bg-[#0F2C59] hover:bg-slate-900 text-white text-xs font-bold transition">
             Staff ERP Login
           </a>
         </div>
       </header>
 
-      {/* Hero */}
       <section className="bg-gradient-to-br from-[#0F2C59] via-[#133870] to-[#0F2C59] text-white py-16 sm:py-24 px-4 sm:px-6">
         <div className="max-w-7xl mx-auto grid grid-cols-1 lg:grid-cols-12 gap-10 items-center">
           <div className="lg:col-span-7 space-y-5">
@@ -120,17 +155,16 @@ export default function CustomerWebsitePage() {
             </div>
           </div>
 
-          {/* Quick Track Card */}
           <div id="track" className="lg:col-span-5 bg-white text-[#0F2C59] rounded-2xl p-6 shadow-2xl space-y-4">
             <h2 className="text-lg font-extrabold">Live Shipment Status</h2>
-            <p className="text-xs text-slate-500">Enter your Nohada File Ref No. (e.g. ABM00240/26) or Bill of Lading #</p>
+            <p className="text-xs text-slate-500">Enter your Nohada File Ref No. (e.g. ABM00240/26), B/L, Container, or Phone</p>
             <form onSubmit={handleTrack} className="flex gap-2">
               <div className="relative flex-1">
                 <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
                 <input
                   value={trackQuery}
                   onChange={(e) => setTrackQuery(e.target.value)}
-                  placeholder="File Ref No. or B/L..."
+                  placeholder="File Ref No., B/L, or Phone..."
                   className="w-full border border-slate-300 rounded-lg pl-9 pr-3 py-2.5 text-xs font-semibold"
                 />
               </div>
@@ -140,10 +174,12 @@ export default function CustomerWebsitePage() {
             </form>
             {trackResult && (
               <div className="p-3.5 rounded-xl bg-emerald-50 border border-emerald-200 text-xs space-y-1">
-                <div className="font-bold text-emerald-900">File: {trackResult.fileRefNumber}</div>
+                <div className="font-bold text-emerald-900">Ref: {trackResult.trackingId} (B/L: {trackResult.blNumber})</div>
                 <div className="text-emerald-800">
-                  Port: <strong>{trackResult.operationPort || 'MOJ'}</strong> • Status: <strong>{trackResult.status || 'In Transit'}</strong>
+                  Route: <strong>{trackResult.originEn}</strong> → <strong>{trackResult.destinationEn}</strong>
                 </div>
+                <div className="text-emerald-700">{trackResult.lastUpdateEn}</div>
+                <div className="text-[11px] font-bold text-emerald-900">Verified Docs: {trackResult.docsVerified || 0} / 10</div>
               </div>
             )}
             {trackError && <div className="p-3 rounded-xl bg-amber-50 border border-amber-200 text-xs text-amber-900">{trackError}</div>}
@@ -151,7 +187,6 @@ export default function CustomerWebsitePage() {
         </div>
       </section>
 
-      {/* Services */}
       <section id="services" className="py-14 px-4 sm:px-6 max-w-7xl mx-auto w-full space-y-8">
         <div className="text-center max-w-2xl mx-auto space-y-2">
           <h2 className="text-2xl sm:text-3xl font-extrabold">Our Core Logistics Services</h2>
@@ -178,12 +213,11 @@ export default function CustomerWebsitePage() {
         </div>
       </section>
 
-      {/* Online Client Booking */}
       <section id="book" className="bg-slate-50 border-t border-slate-200 py-14 px-4 sm:px-6">
-        <div className="max-w-3xl mx-auto bg-white border border-slate-200 rounded-2xl p-6 sm:p-8 shadow-xs space-y-5">
+        <div className="max-w-4xl mx-auto bg-white border border-slate-200 rounded-2xl p-6 sm:p-8 shadow-xs space-y-5">
           <div>
-            <h2 className="text-2xl font-extrabold">Online Clearance &amp; Cargo Reservation</h2>
-            <p className="text-xs text-slate-500 mt-1">Submit your shipment details and our Reception Desk will open your File Ref No. immediately.</p>
+            <h2 className="text-2xl font-extrabold">Online Clearance &amp; 10-Point Checklist Booking</h2>
+            <p className="text-xs text-slate-500 mt-1">Submit your shipment details and attach your available customs documents for immediate review.</p>
           </div>
 
           {bookingRef && (
@@ -195,7 +229,7 @@ export default function CustomerWebsitePage() {
             </div>
           )}
 
-          <form onSubmit={handleBooking} className="space-y-4 text-xs">
+          <form onSubmit={handleBooking} className="space-y-5 text-xs">
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div>
                 <label className="block font-bold mb-1">Full Name *</label>
@@ -222,6 +256,40 @@ export default function CustomerWebsitePage() {
                 <input value={blNumber} onChange={(e) => setBlNumber(e.target.value)} className="w-full border border-slate-300 rounded-lg px-3 py-2.5 font-mono" />
               </div>
             </div>
+
+            <div className="border border-slate-200 rounded-xl p-4 bg-slate-50 space-y-3">
+              <div className="font-bold text-xs uppercase tracking-wider text-slate-800">
+                Attach Available 10-Point Customs Checklist Documents (PDF, PNG, JPG)
+              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                {CHECKLIST_DOCS.map((doc) => {
+                  const uploaded = uploadedDocs[doc.code];
+                  return (
+                    <label
+                      key={doc.code}
+                      className={`flex items-center justify-between gap-2 p-2.5 rounded-lg border cursor-pointer ${
+                        uploaded ? 'bg-emerald-50 border-emerald-300 text-emerald-900' : 'bg-white border-slate-200 text-slate-700'
+                      }`}
+                    >
+                      <div className="min-w-0">
+                        <div className="font-bold text-[11px] truncate">{doc.name}</div>
+                        <div className="text-[10px] text-slate-500 truncate">
+                          {uploaded ? `Attached: ${uploaded.fileName}` : 'Click to attach'}
+                        </div>
+                      </div>
+                      <Upload className="w-3.5 h-3.5 shrink-0 text-[#c68a00]" />
+                      <input
+                        type="file"
+                        accept=".pdf,image/*"
+                        className="hidden"
+                        onChange={(e) => handleDocUpload(doc.code, e.target.files?.[0])}
+                      />
+                    </label>
+                  );
+                })}
+              </div>
+            </div>
+
             <button
               type="submit"
               disabled={submitting}
@@ -234,7 +302,6 @@ export default function CustomerWebsitePage() {
         </div>
       </section>
 
-      {/* Footer */}
       <footer className="mt-auto bg-[#0F2C59] text-slate-300 py-8 px-4 sm:px-6 text-xs">
         <div className="max-w-7xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-4">
           <div className="flex flex-wrap items-center gap-4">
