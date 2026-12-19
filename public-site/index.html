@@ -1,18 +1,26 @@
 <!doctype html>
-<html lang="am">
+<html lang="en">
   <head>
     <meta charset="UTF-8" />
     <link rel="icon" type="image/png" href="/nohada-logo.png" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0" />
-    <title>ኖሃዳ ትሬዲንግ ኃ/የተ/የግ/ማ | NOHADA TRADING PLC</title>
-    <!-- Google Fonts: Plus Jakarta Sans, Inter, Noto Sans Ethiopic, Playfair Display -->
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+Ethiopic:wght@400;500;600;700&family=Playfair+Display:ital,wght@0,600;0,700;0,800;0,900;1,600&family=Plus+Jakarta+Sans:wght@700;800&display=swap" rel="stylesheet">
-    <script type="module" crossorigin src="/assets/index-Cz2F9wAn.js"></script>
-    <link rel="stylesheet" crossorigin href="/assets/index-CCrn1bcU.css">
+    <title>NOHADA TRADING PLC | ኖሃዳ ትሬዲንግ ኃ/የተ/የግ/ማ</title>
+    <!-- Google Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=Noto+Sans+Ethiopic:wght@400;500;600;700;900&family=Playfair+Display:wght@700;800;900&display=swap" rel="stylesheet" />
+    <!-- Tailwind CSS CDN & Lucide Icons -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <!-- Isolated Public Site Styles (does not collide with ERP frontend/css/styles.css) -->
+    <link rel="stylesheet" href="/site-css/site.css" />
   </head>
-  <body class="bg-white text-[#0F2C59] font-sans antialiased selection:bg-[#FEF3C7] selection:text-[#0F2C59]">
-    <div id="root"></div>
+  <body class="bg-white text-[#0F2C59] antialiased selection:bg-[#FEF3C7] selection:text-[#0F2C59]">
+    <div id="app"></div>
+
+    <!-- Isolated Public Site Scripts (does not collide with ERP frontend/js/*) -->
+    <script src="/site-js/data.js"></script>
+    <script src="/site-js/api.js"></script>
+    <script src="/site-js/app.js"></script>
   </body>
 </html>
