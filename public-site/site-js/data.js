@@ -170,6 +170,54 @@ window.NOHADA_DATA = {
     }
   ],
 
+  internationalCarriers: [
+    {
+      id: 'maersk', name: 'Maersk Line', logo: '/partners-shipping/maersk.svg',
+      prefixes: ['MAEU', 'MRKU', 'MSKU', 'SUDU'],
+      url: (q) => q ? `https://www.maersk.com/tracking/${encodeURIComponent(q)}` : 'https://www.maersk.com/tracking/'
+    },
+    {
+      id: 'msc', name: 'MSC', logo: '/partners-shipping/msc.svg',
+      prefixes: ['MSCU', 'MEDU', 'MSDU', 'TRHU'],
+      url: (q) => q ? `https://www.msc.com/en/track-a-shipment?trackingNumber=${encodeURIComponent(q)}` : 'https://www.msc.com/en/track-a-shipment'
+    },
+    {
+      id: 'cma-cgm', name: 'CMA CGM', logo: '/partners-shipping/cma-cgm.svg',
+      prefixes: ['CMAU', 'CGMU', 'APLU', 'ANLU'],
+      url: (q) => q ? `https://www.cma-cgm.com/ebusiness/tracking/search?Reference=${encodeURIComponent(q)}` : 'https://www.cma-cgm.com/ebusiness/tracking'
+    },
+    {
+      id: 'cosco', name: 'COSCO Shipping', logo: '/partners-shipping/cosco.svg',
+      prefixes: ['COSU', 'CSNU', 'CBHU', 'CCLU'],
+      url: (q) => q ? `https://elines.coscoshipping.com/ebusiness/cargoTracking?trackingType=BILLOFLADING&number=${encodeURIComponent(q)}` : 'https://elines.coscoshipping.com/ebusiness/cargoTracking'
+    },
+    {
+      id: 'evergreen', name: 'Evergreen Marine', logo: '/partners-shipping/evergreen.svg',
+      prefixes: ['EGLV', 'EGHU', 'EGSU', 'EMCU'],
+      url: () => 'https://ct.shipmentlink.com/servlet/TDB1_CargoTracking.do'
+    },
+    {
+      id: 'hapag', name: 'Hapag-Lloyd', logo: '/partners-shipping/hapag-lloyd.svg',
+      prefixes: ['HLXU', 'HLCU', 'HAMU', 'UACU'],
+      url: (q) => q ? `https://www.hapag-lloyd.com/en/online-business/track/track-by-container-solution.html?container=${encodeURIComponent(q)}` : 'https://www.hapag-lloyd.com/en/online-business/track/track-by-container-solution.html'
+    },
+    {
+      id: 'pil', name: 'PIL', logo: '/partners-shipping/pil.svg',
+      prefixes: ['PCIU', 'PILU'],
+      url: (q) => q ? `https://www.pilship.com/en--/120.html?ref=${encodeURIComponent(q)}` : 'https://www.pilship.com/en--/120.html'
+    },
+    {
+      id: 'oocl', name: 'OOCL', logo: '/partners-shipping/oocl.svg',
+      prefixes: ['OOLU'],
+      url: () => 'https://www.oocl.com/eng/ourservices/eservices/cargotracking/Pages/cargotracking.aspx'
+    },
+    {
+      id: 'eslse', name: 'ESLSE', logo: '/partners-shipping/eslse.svg',
+      prefixes: ['ESLU'],
+      url: () => 'https://www.eslse.et/'
+    }
+  ],
+
   quickTracks: [
     {
       trackingId: 'NHD-2026-8841',

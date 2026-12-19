@@ -20,6 +20,7 @@
     bookSubmitted: false,
     // Track state
     trackQuery: '',
+    trackCarrier: 'auto',
     trackResult: D.quickTracks[0],
     trackNotFound: false,
     trackLoading: false,
@@ -568,6 +569,64 @@
     `;
   }
 
+  function detectCarrierByRef(ref) {
+    const clean = String(ref || '').trim().toUpperCase().replace(/[^A-Z0-9]/g, '');
+    if (!clean) return null;
+    return (D.internationalCarriers || []).find(c =>
+      (c.prefixes || []).some(p => clean.startsWith(p))
+    ) || null;
+  }
+
+  function renderInternationalTrackPanel(refValue) {
+    const ref = String(refValue || '').trim();
+    const detected = detectCarrierByRef(ref);
+    const carriers = D.internationalCarriers || [];
+    return `
+      <div class="bg-white rounded-3xl p-6 sm:p-8 border-2 border-[#1D4ED8]/30 shadow-xl space-y-5">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-200 pb-4">
+          <div>
+            <span class="inline-flex items-center gap-1.5 text-[#1D4ED8] text-[10px] font-black uppercase tracking-widest bg-blue-50 px-3 py-1 rounded-full border border-blue-200">
+              <i data-lucide="globe" class="w-3.5 h-3.5"></i>
+              <span>${esc(t('ዓለም አቀፍ የመርከብ ክትትል', 'INTERNATIONAL CARRIER LIVE TRACKING'))}</span>
+            </span>
+            <h2 class="text-xl font-black text-[#0F2C59] mt-2">${esc(t('በቀጥታ በመርከብ ድርጅቱ ድረ-ገጽ ላይ ይከታተሉ', 'Track B/L or Container on Official Carrier Sites'))}</h2>
+            <p class="text-xs text-slate-600 mt-1">
+              ${esc(t(
+                'የ B/L ወይም Container ቁጥርዎን አስገብተው የመርከብ ድርጅቱን ይምረጡ — ቁጥሩ በቀጥታ ወደዚያ ድረ-ገጽ ይወሰዳል ወይም ይቀዳል (Auto-copy)።',
+                'Enter your B/L or Container number and click your shipping line — the number is sent directly or copied for instant tracking.'
+              ))}
+            </p>
+          </div>
+          ${detected ? `
+            <div class="px-3.5 py-2 rounded-xl bg-[#FEF3C7] border border-[#E5A93C] text-xs font-black text-[#0F2C59] shrink-0">
+              ${esc(t('የተገኘ መርከብ፡', 'Detected Carrier:'))} ${esc(detected.name)}
+            </div>
+          ` : ''}
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5">
+          ${carriers.map(c => {
+            const isMatch = detected && detected.id === c.id;
+            const href = c.url(ref);
+            return `
+              <a href="${href}" target="_blank" rel="noopener noreferrer" data-carrier-link="${esc(c.id)}" data-carrier-ref="${esc(ref)}"
+                class="group p-3.5 rounded-2xl border-2 transition-all flex items-center justify-between gap-3 ${
+                  isMatch
+                    ? 'bg-blue-50 border-[#1D4ED8] shadow-md'
+                    : 'bg-[#F8FAFC] border-slate-200 hover:border-[#E5A93C] hover:bg-white'
+                }">
+                <img src="${c.logo}" alt="${esc(c.name)}" class="h-10 w-auto max-w-[140px] object-contain" loading="lazy" />
+                <span class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-[#0F2C59] group-hover:bg-[#1D4ED8] text-white text-[10px] font-black uppercase shrink-0">
+                  <span>${esc(t('ክፈት', 'Track'))}</span>
+                  <i data-lucide="external-link" class="w-3 h-3 text-[#E5A93C]"></i>
+                </span>
+              </a>`;
+          }).join('')}
+        </div>
+      </div>
+    `;
+  }
+
   function renderTrack() {
     const stages = [
       { step: 1, am: 'ጥያቄ እና ግዥ', en: 'Order & Sourcing', icon: 'globe' },
@@ -599,6 +658,11 @@
                   placeholder="${esc(t('ምሳሌ፡ ABM00240/26, ZSN0899042 ወይም MSCU4829104', 'e.g. ABM00240/26, ZSN0899042, or MSCU4829104'))}"
                   class="w-full h-12 pl-12 pr-4 bg-slate-50 border-2 border-slate-200 focus:border-[#0F2C59] rounded-xl font-mono font-bold text-sm text-[#0F2C59] outline-none" />
               </div>
+              <select id="nhTrackCarrier" aria-label="Carrier"
+                class="h-12 px-3 bg-slate-50 border-2 border-slate-200 focus:border-[#0F2C59] rounded-xl text-xs font-extrabold text-[#0F2C59] outline-none sm:w-48 shrink-0">
+                <option value="auto" ${state.trackCarrier === 'auto' ? 'selected' : ''}>${esc(t('Nohada ERP (ወይም Auto)', 'Nohada ERP (Auto)'))}</option>
+                ${(D.internationalCarriers || []).map(c => `<option value="${esc(c.id)}" ${state.trackCarrier === c.id ? 'selected' : ''}>${esc(c.name)} (Live)</option>`).join('')}
+              </select>
               <button type="submit" class="h-12 px-8 rounded-xl bg-[#0F2C59] hover:bg-[#1D4ED8] text-white font-black text-sm flex items-center justify-center gap-2 shadow-md border border-[#E5A93C] shrink-0">
                 <i data-lucide="search" class="w-4 h-4 text-[#E5A93C]"></i>
                 <span>${esc(state.trackLoading ? t('በመፈለግ ላይ...', 'Searching...') : t('ፈልግ', 'Track Cargo'))}</span>
@@ -662,10 +726,12 @@
           ` : state.trackNotFound ? `
             <div class="bg-white rounded-3xl p-8 border-2 border-slate-200 text-center space-y-4 shadow-md">
               <i data-lucide="package" class="w-12 h-12 text-[#D97706] mx-auto"></i>
-              <h3 class="text-lg font-black text-[#0F2C59]">${esc(t('ጭነቱ አልተገኘም', 'Shipment Not Found'))}</h3>
-              <p class="text-xs text-slate-600 max-w-md mx-auto">${esc(t('ቁጥሩን አረጋግጠው እንደገና ይሞክሩ ወይም ቢሮአችንን ያነጋግሩ።', 'Please verify your Tracking ID, B/L, or Container number, or call our Merkato office.'))}</p>
+              <h3 class="text-lg font-black text-[#0F2C59]">${esc(t('ጭነቱ በ Nohada ERP ውስጥ አልተገኘም', 'Not Found in Nohada Internal Records'))}</h3>
+              <p class="text-xs text-slate-600 max-w-md mx-auto">${esc(t('ቁጥሩን ከታች ባሉት ዓለም አቀፍ የመርከብ ድርጅቶች ድረ-ገጽ ላይ በቀጥታ መከታተል ይችላሉ።', 'You can track this B/L or Container directly on the official international carrier website below.'))}</p>
             </div>
           ` : ''}
+
+          ${renderInternationalTrackPanel(state.trackQuery || (r && (r.blNumber || r.containerNo)) || '')}
         </div>
       </div>
     `;
@@ -1001,6 +1067,13 @@
     });
 
     // Track form
+    const carrierSelect = document.getElementById('nhTrackCarrier');
+    if (carrierSelect) {
+      carrierSelect.addEventListener('change', () => {
+        state.trackCarrier = carrierSelect.value || 'auto';
+      });
+    }
+
     const trackForm = document.getElementById('nhTrackForm');
     if (trackForm) {
       trackForm.addEventListener('submit', async (e) => {
@@ -1009,6 +1082,19 @@
         const q = (input?.value || '').trim();
         if (!q) return showToast(t('እባክዎ የመከታተያ ቁጥር ያስገቡ', 'Please enter a Tracking ID, B/L, or Container No.'), 'error');
         state.trackQuery = q;
+
+        // If user explicitly chose an international carrier, open its official live tracking page directly
+        if (state.trackCarrier && state.trackCarrier !== 'auto') {
+          const chosen = (D.internationalCarriers || []).find(c => c.id === state.trackCarrier);
+          if (chosen) {
+            if (navigator.clipboard) navigator.clipboard.writeText(q).catch(() => {});
+            window.open(chosen.url(q), '_blank', 'noopener,noreferrer');
+            showToast(t(`${chosen.name} ተከፍቷል — ${q} ተቀድቷል`, `Opening ${chosen.name} — ${q} copied`), 'success');
+            render();
+            return;
+          }
+        }
+
         state.trackLoading = true;
         render();
         try {
@@ -1028,6 +1114,16 @@
         render();
       });
     }
+
+    document.querySelectorAll('[data-carrier-link]').forEach(link => {
+      link.addEventListener('click', () => {
+        const ref = link.getAttribute('data-carrier-ref') || '';
+        if (ref && navigator.clipboard) {
+          navigator.clipboard.writeText(ref).catch(() => {});
+          showToast(t(`ቁጥሩ (${ref}) ተቀድቷል — በመርከብ ሳይቱ ላይ ይለጥፉ`, `Copied ${ref} to clipboard for carrier site`), 'info');
+        }
+      });
+    });
 
     document.querySelectorAll('[data-quick-track]').forEach(btn => {
       btn.addEventListener('click', async () => {
