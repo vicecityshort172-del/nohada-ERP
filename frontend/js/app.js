@@ -6468,15 +6468,6 @@ async function submitDjCostsModal() {
     }
   } catch (err) {
     console.error('Error saving DJ costs:', err);
-      alert('✅ Djibouti Cost Sheet & Till Date saved!');
-      await loadDjSheet();
-      if (activeCockpitJob && activeCockpitJob.id === activeDjModalJobId) {
-        await loadJobCockpit(activeDjModalJobId);
-      }
-      await loadDashboardData();
-    }
-  } catch (err) {
-    console.error('Error saving DJ costs:', err);
   }
 }
 
