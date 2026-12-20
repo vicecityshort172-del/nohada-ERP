@@ -16,7 +16,7 @@ export default function ShipmentCargoPage() {
     vesselName: '', voyageNumber: '', originPort: 'Nansha Pt (China)',
     deliveryTerms: 'FOB', cargoDescription: '', containerNumber: '',
     containerType: "1*40' HQ", sealNumber: '', packageQty: 0,
-    grossWeightKg: 0, cbm: 0, arrivalDate: '', freeDaysRemaining: 14, tillDate: ''
+    grossWeightKg: 0, cbm: 0, arrivalDate: '', freeDaysRemaining: 14, returnDate: '', tillDate: ''
   });
 
   useEffect(() => {
@@ -31,6 +31,7 @@ export default function ShipmentCargoPage() {
   const selectJob = (job) => {
     if (!job) return;
     setSelectedId(job.id);
+    const retDate = job.returnDate || job.tillDate || '';
     setForm({
       blNumber: job.blNumber || '',
       permitNo: job.permitNo || '',
@@ -49,7 +50,8 @@ export default function ShipmentCargoPage() {
       cbm: job.cbm || 0,
       arrivalDate: job.arrivalDate || '',
       freeDaysRemaining: job.freeDaysRemaining || 14,
-      tillDate: job.tillDate || ''
+      returnDate: retDate,
+      tillDate: retDate
     });
   };
 
@@ -65,6 +67,7 @@ export default function ShipmentCargoPage() {
     try {
       await api.put(`/api/jobs/${encodeURIComponent(selectedId)}`, {
         ...form,
+        tillDate: form.returnDate,
         packageQty: Number(form.packageQty) || 0,
         grossWeightKg: Number(form.grossWeightKg) || 0,
         cbm: Number(form.cbm) || 0,
@@ -121,39 +124,48 @@ export default function ShipmentCargoPage() {
         </div>
 
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-          {[
-            ['blNumber', 'Bill of Lading (B/L)', 'font-mono'],
-            ['permitNo', 'Bank Permit No.', 'font-mono'],
-            ['containerOpeningNo', 'Container Opening No.', 'font-mono'],
-            ['shippingLine', 'Shipping Line', ''],
-            ['vesselName', 'Vessel Name', ''],
-            ['voyageNumber', 'Voyage Number', 'font-mono'],
-            ['originPort', 'Origin Port', ''],
-            ['deliveryTerms', 'Delivery Terms (FOB/CIF)', ''],
-            ['containerNumber', 'Primary Container No.', 'font-mono'],
-            ['containerType', 'Container Type', ''],
-            ['sealNumber', 'Seal Number', 'font-mono']
-          ].map(([key, label, cls]) => (
-            <div key={key}>
-              <label className="block font-bold text-slate-700 mb-1">{label}</label>
-              <input
-                value={form[key]}
-                onChange={(e) => setForm({ ...form, [key]: e.target.value })}
-                className={`w-full h-10 px-3 rounded-lg border border-slate-300 focus:border-[#c28b00] outline-none ${cls}`}
-              />
-            </div>
-          ))}
           <div>
-            <label className="block font-bold text-slate-700 mb-1">Packages Qty</label>
-            <input type="number" value={form.packageQty} onChange={(e) => setForm({ ...form, packageQty: e.target.value })} className="w-full h-10 px-3 rounded-lg border border-slate-300 outline-none font-mono" />
+            <label className="block font-bold text-slate-700 mb-1">Bill of Lading (B/L)</label>
+            <input value={form.blNumber} onChange={(e) => setForm({ ...form, blNumber: e.target.value })} className="w-full h-10 px-3 rounded-lg border border-slate-300 focus:border-[#c28b00] outline-none font-mono" />
           </div>
           <div>
-            <label className="block font-bold text-slate-700 mb-1">Gross Weight (KG)</label>
-            <input type="number" value={form.grossWeightKg} onChange={(e) => setForm({ ...form, grossWeightKg: e.target.value })} className="w-full h-10 px-3 rounded-lg border border-slate-300 outline-none font-mono" />
+            <label className="block font-bold text-slate-700 mb-1">Bank Permit No.</label>
+            <input value={form.permitNo} onChange={(e) => setForm({ ...form, permitNo: e.target.value })} className="w-full h-10 px-3 rounded-lg border border-slate-300 focus:border-[#c28b00] outline-none font-mono" />
           </div>
           <div>
-            <label className="block font-bold text-slate-700 mb-1">CBM</label>
-            <input type="number" step="0.01" value={form.cbm} onChange={(e) => setForm({ ...form, cbm: e.target.value })} className="w-full h-10 px-3 rounded-lg border border-slate-300 outline-none font-mono" />
+            <label className="block font-bold text-slate-700 mb-1">Container Opening No.</label>
+            <input value={form.containerOpeningNo} onChange={(e) => setForm({ ...form, containerOpeningNo: e.target.value })} className="w-full h-10 px-3 rounded-lg border border-slate-300 focus:border-[#c28b00] outline-none font-mono" />
+          </div>
+          <div>
+            <label className="block font-bold text-slate-700 mb-1">Shipping Line</label>
+            <input value={form.shippingLine} onChange={(e) => setForm({ ...form, shippingLine: e.target.value })} className="w-full h-10 px-3 rounded-lg border border-slate-300 focus:border-[#c28b00] outline-none" />
+          </div>
+          <div>
+            <label className="block font-bold text-slate-700 mb-1">Vessel Name</label>
+            <input value={form.vesselName} onChange={(e) => setForm({ ...form, vesselName: e.target.value })} className="w-full h-10 px-3 rounded-lg border border-slate-300 focus:border-[#c28b00] outline-none" />
+          </div>
+          <div>
+            <label className="block font-bold text-slate-700 mb-1">Voyage Number</label>
+            <input value={form.voyageNumber} onChange={(e) => setForm({ ...form, voyageNumber: e.target.value })} className="w-full h-10 px-3 rounded-lg border border-slate-300 focus:border-[#c28b00] outline-none font-mono" />
+          </div>
+          <div>
+            <label className="block font-bold text-slate-700 mb-1">Primary Container No.</label>
+            <input value={form.containerNumber} onChange={(e) => setForm({ ...form, containerNumber: e.target.value })} className="w-full h-10 px-3 rounded-lg border border-slate-300 focus:border-[#c28b00] outline-none font-mono" />
+          </div>
+          <div>
+            <label className="block font-bold text-slate-700 mb-1">Container Type</label>
+            <select value={form.containerType} onChange={(e) => setForm({ ...form, containerType: e.target.value })} className="w-full h-10 px-3 rounded-lg border border-slate-300 focus:border-[#c28b00] outline-none font-bold bg-white">
+              <option value="1*20' GP">1×20' GP</option>
+              <option value="1*40' HQ">1×40' HQ</option>
+              <option value="45' HC">45' HC (45 Foot High Cube)</option>
+              <option value="1*40' GP">1×40' GP</option>
+              <option value="42GP">42GP</option>
+              <option value="20GP">20GP</option>
+            </select>
+          </div>
+          <div>
+            <label className="block font-bold text-slate-700 mb-1">Seal Number</label>
+            <input value={form.sealNumber} onChange={(e) => setForm({ ...form, sealNumber: e.target.value })} className="w-full h-10 px-3 rounded-lg border border-slate-300 focus:border-[#c28b00] outline-none font-mono" />
           </div>
           <div>
             <label className="block font-bold text-slate-700 mb-1">Arrival Date</label>
@@ -164,8 +176,8 @@ export default function ShipmentCargoPage() {
             <input type="number" value={form.freeDaysRemaining} onChange={(e) => setForm({ ...form, freeDaysRemaining: e.target.value })} className="w-full h-10 px-3 rounded-lg border border-slate-300 outline-none font-mono" />
           </div>
           <div>
-            <label className="block font-bold text-slate-700 mb-1">Till Date</label>
-            <input type="date" value={form.tillDate} onChange={(e) => setForm({ ...form, tillDate: e.target.value })} className="w-full h-10 px-3 rounded-lg border border-slate-300 outline-none" />
+            <label className="block font-bold text-slate-700 mb-1">Return Date (Container Return Expiry)</label>
+            <input type="date" value={form.returnDate} onChange={(e) => setForm({ ...form, returnDate: e.target.value, tillDate: e.target.value })} className="w-full h-10 px-3 rounded-lg border border-slate-300 outline-none font-semibold" />
           </div>
           <div className="sm:col-span-2 lg:col-span-3">
             <label className="block font-bold text-slate-700 mb-1">Cargo Description</label>

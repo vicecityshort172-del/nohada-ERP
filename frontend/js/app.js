@@ -6277,8 +6277,11 @@ function renderDjSheetTable() {
   list.forEach(job => {
     const dj = job.djCosts || {};
     const divLabel = job.division || 'ABM';
-    const ectnSeal = (Number(dj.ectn) || 0) + (Number(dj.seal) || 0) + (Number(dj.capitainerie) || 0) + (Number(dj.custom) || 0) + (Number(dj.correction) || 0);
-    const transLab = (Number(dj.transferCharge) || 0) + (Number(dj.labour) || 0) + (Number(dj.offloading) || 0);
+    const retDate = job.returnDate || job.tillDate || '';
+    const arrDate = job.arrivalDate || '—';
+    const ctrType = job.containerType || "1*20' GP";
+    const agentTariff = dj.agentTariff || dj.agent || job.djAgent || 'Alpha';
+
     const isUrgent = job.daysToTillDate !== null && job.daysToTillDate <= 3 && job.status !== 'Cleared';
     const tillClass = isUrgent
       ? 'text-rose-700 font-black bg-rose-50 px-2 py-0.5 rounded border border-rose-200'
@@ -6291,16 +6294,16 @@ function renderDjSheetTable() {
         <div class="font-extrabold text-sky-800 cursor-pointer hover:underline" onclick="loadJobCockpit('${job.id}')">${job.fileRefNumber}</div>
         <span class="text-[9px] font-bold px-1.5 py-0.5 rounded ${divLabel === 'HALAL' ? 'bg-purple-100 text-purple-800' : 'bg-slate-100 text-slate-700'}">${divLabel}</span>
       </td>
-      <td><div class="font-bold text-slate-900">${job.consignee?.name || 'N/A'}</div></td>
-      <td class="font-mono">${job.containerNumber || '—'}${job.containersCount > 1 ? ` <span class="text-[10px] bg-sky-100 text-sky-800 px-1 rounded">${job.containersCount}×</span>` : ''}</td>
-      <td><span class="${tillClass}">${job.tillDate || (job.freeDaysRemaining + 'd left')}</span></td>
-      <td class="text-right tabular-nums">${(Number(dj.declaration) || 0).toFixed(0)}</td>
-      <td class="text-right tabular-nums text-rose-700 font-semibold">${(Number(dj.demurrage) || 0).toFixed(0)}</td>
-      <td class="text-right tabular-nums">${(Number(dj.portCharges) || 0).toFixed(0)}</td>
-      <td class="text-right tabular-nums">${(Number(dj.service) || 0).toFixed(0)}</td>
-      <td class="text-right tabular-nums">${(Number(dj.agentFee) || 0).toFixed(0)}</td>
-      <td class="text-right tabular-nums">${ectnSeal.toFixed(0)}</td>
-      <td class="text-right tabular-nums">${transLab.toFixed(0)}</td>
+      <td><div class="font-bold text-slate-900">${job.consignee?.name || job.consigneeName || 'N/A'}</div></td>
+      <td>
+        <div class="font-mono text-xs font-bold text-slate-800">${job.containerNumber || '—'}</div>
+        <span class="inline-block text-[10px] font-bold bg-sky-100 text-sky-800 px-1.5 py-0.5 rounded mt-0.5">${ctrType}</span>
+      </td>
+      <td class="font-mono text-slate-600 text-xs">${arrDate}</td>
+      <td><span class="${tillClass}">${retDate || (job.freeDaysRemaining + 'd left')}</span></td>
+      <td>
+        <span class="px-2 py-0.5 rounded text-[10px] font-bold ${agentTariff === 'NIFAN' ? 'bg-indigo-100 text-indigo-800 border border-indigo-200' : 'bg-slate-100 text-slate-700'}">${agentTariff}</span>
+      </td>
       <td class="text-right tabular-nums font-black bg-indigo-50/70 text-indigo-900">$${(Number(dj.totalUsd) || 0).toLocaleString('en-US', { minimumFractionDigits: 2 })}</td>
       <td class="text-right tabular-nums">${Number(dj.exchangeRate || job.exchangeRate || 161.81).toFixed(2)}</td>
       <td class="text-right tabular-nums font-black bg-amber-50/70 text-amber-900">${(Number(dj.totalEtb) || 0).toLocaleString('en-US', { minimumFractionDigits: 2 })} ETB</td>
@@ -6315,6 +6318,21 @@ function renderDjSheetTable() {
   });
 }
 
+function applyAgentTariffPreset(agentName) {
+  if (agentName === 'NIFAN') {
+    if (document.getElementById('djAgentInput')) document.getElementById('djAgentInput').value = 150;
+    if (document.getElementById('djDeclInput')) document.getElementById('djDeclInput').value = 50;
+    if (document.getElementById('djPortInput')) document.getElementById('djPortInput').value = 120;
+    if (document.getElementById('djEctnInput')) document.getElementById('djEctnInput').value = 60;
+    if (document.getElementById('djServiceInput')) document.getElementById('djServiceInput').value = 100;
+  } else if (agentName === 'Alpha') {
+    if (document.getElementById('djAgentInput')) document.getElementById('djAgentInput').value = 120;
+    if (document.getElementById('djDeclInput')) document.getElementById('djDeclInput').value = 40;
+    if (document.getElementById('djPortInput')) document.getElementById('djPortInput').value = 100;
+  }
+  recalcDjModalTotals();
+}
+
 function openDjCostsModal(jobId) {
   const job = cachedDjJobs.find(j => j.id === jobId) || currentJobs.find(j => j.id === jobId) || activeCockpitJob;
   if (!job) return;
@@ -6322,10 +6340,11 @@ function openDjCostsModal(jobId) {
 
   const dj = job.djCosts || {};
   document.getElementById('djModalJobLabel').textContent = `File: ${job.fileRefNumber} • ${job.consignee?.name || ''} • ${job.containerNumber || ''}`;
-  document.getElementById('djTillDateInput').value = job.tillDate || '';
+  document.getElementById('djTillDateInput').value = job.returnDate || job.tillDate || '';
   document.getElementById('djInvDateInput').value = job.djInvDate || '';
   document.getElementById('djRateInput').value = dj.exchangeRate || job.exchangeRate || 161.8102;
   document.getElementById('djTransportEtbInput').value = dj.transportEtb || 0;
+  if (document.getElementById('djAgentTariffInput')) document.getElementById('djAgentTariffInput').value = dj.agentTariff || job.djAgent || 'Alpha';
 
   const map = {
     djDeclInput: dj.declaration,
@@ -6370,6 +6389,8 @@ function recalcDjModalTotals() {
 async function submitDjCostsModal() {
   if (!activeDjModalJobId) return;
   const payload = {
+    agentTariff: document.getElementById('djAgentTariffInput')?.value || 'Alpha',
+    returnDate: document.getElementById('djTillDateInput')?.value || null,
     tillDate: document.getElementById('djTillDateInput')?.value || null,
     djInvDate: document.getElementById('djInvDateInput')?.value || null,
     exchangeRate: Number(document.getElementById('djRateInput')?.value) || 161.8102,

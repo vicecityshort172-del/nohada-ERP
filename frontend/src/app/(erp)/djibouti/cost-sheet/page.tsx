@@ -9,6 +9,8 @@ import { Modal } from '@/components/ui/Modal';
 import { useToast } from '@/components/ui/Toast';
 
 interface DjCosts {
+  agentTariff?: string;
+  returnDate?: string;
   tillDate?: string;
   djInvDate?: string;
   exchangeRate?: number;
@@ -36,6 +38,9 @@ interface DjRow {
   division: string;
   consigneeName: string;
   containerNumber: string;
+  containerType?: string;
+  arrivalDate?: string;
+  returnDate?: string;
   tillDate?: string;
   daysToTillDate?: number | null;
   totalUsd: number;
@@ -69,7 +74,7 @@ export default function DjiboutiCostSheetPage() {
   const [urgentFilter, setUrgentFilter] = useState('ALL');
 
   const [editingRow, setEditingRow] = useState<DjRow | null>(null);
-  const [form, setForm] = useState<DjCosts>({ exchangeRate: 161.8102, transportEtb: 0 });
+  const [form, setForm] = useState<DjCosts>({ agentTariff: 'Alpha', exchangeRate: 161.8102, transportEtb: 0 });
 
   const load = () => {
     apiFetch<DjRow[]>('/api/dj-sheet').then((d) => setRows(Array.isArray(d) ? d : [])).catch(() => {});
@@ -85,7 +90,8 @@ export default function DjiboutiCostSheetPage() {
       !q ||
       (r.fileRefNumber || '').toLowerCase().includes(q) ||
       (r.consigneeName || '').toLowerCase().includes(q) ||
-      (r.containerNumber || '').toLowerCase().includes(q);
+      (r.containerNumber || '').toLowerCase().includes(q) ||
+      (r.containerType || '').toLowerCase().includes(q);
     const matchDiv = divFilter === 'ALL' || r.division === divFilter;
     const isUrgent = r.daysToTillDate !== null && r.daysToTillDate !== undefined && r.daysToTillDate <= 3;
     const matchUrgent = urgentFilter === 'ALL' || (urgentFilter === 'URGENT' ? isUrgent : !isUrgent);
@@ -99,7 +105,9 @@ export default function DjiboutiCostSheetPage() {
   const openModal = (row: DjRow) => {
     setEditingRow(row);
     setForm({
-      tillDate: row.tillDate || row.djCosts?.tillDate || '',
+      agentTariff: row.djCosts?.agentTariff || 'Alpha',
+      returnDate: row.returnDate || row.tillDate || row.djCosts?.returnDate || row.djCosts?.tillDate || '',
+      tillDate: row.returnDate || row.tillDate || '',
       djInvDate: row.djCosts?.djInvDate || '',
       exchangeRate: row.djCosts?.exchangeRate || 161.8102,
       transportEtb: row.djCosts?.transportEtb || 0,
@@ -121,6 +129,22 @@ export default function DjiboutiCostSheetPage() {
     });
   };
 
+  const handleAgentTariffChange = (agent: string) => {
+    const updated = { ...form, agentTariff: agent };
+    if (agent === 'NIFAN') {
+      updated.agentFee = 150;
+      updated.declaration = 50;
+      updated.portCharges = 120;
+      updated.ectn = 60;
+      updated.service = 100;
+    } else if (agent === 'Alpha') {
+      updated.agentFee = 120;
+      updated.declaration = 40;
+      updated.portCharges = 100;
+    }
+    setForm(updated);
+  };
+
   const modalUsdTotal = USD_FIELDS.reduce((s, f) => s + (Number(form[f.key]) || 0), 0);
   const modalEtbTotal = modalUsdTotal * (Number(form.exchangeRate) || 161.8102) + (Number(form.transportEtb) || 0);
 
@@ -129,7 +153,7 @@ export default function DjiboutiCostSheetPage() {
     try {
       await apiFetch(`/api/jobs/${encodeURIComponent(editingRow.jobId)}/dj-costs`, {
         method: 'PUT',
-        body: JSON.stringify(form)
+        body: JSON.stringify({ ...form, tillDate: form.returnDate })
       });
       showToast('Djibouti Cost Sheet saved!', 'success');
       setEditingRow(null);
@@ -143,7 +167,7 @@ export default function DjiboutiCostSheetPage() {
     <div className="space-y-5">
       <div>
         <h1 className="text-2xl font-bold text-slate-900">Djibouti Port &amp; Loading Cost Sheet (ONLY DJ / HALAL)</h1>
-        <p className="text-xs text-slate-500 mt-0.5">Container-level Djibouti USD disbursements, Demurrage Till Date &amp; ETB conversion</p>
+        <p className="text-xs text-slate-500 mt-0.5">Container-level Djibouti USD disbursements, Demurrage Return Date &amp; ETB conversion</p>
       </div>
 
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
@@ -186,8 +210,11 @@ export default function DjiboutiCostSheetPage() {
               <tr className="bg-slate-50 border-b border-slate-200 text-[11px] font-semibold text-slate-500">
                 <th className="py-3 px-4">File Ref No.</th>
                 <th className="py-3 px-4">Consignee</th>
-                <th className="py-3 px-4">Container</th>
-                <th className="py-3 px-4">Till Date</th>
+                <th className="py-3 px-4">Container No</th>
+                <th className="py-3 px-4">Container Type</th>
+                <th className="py-3 px-4">Arrival Date</th>
+                <th className="py-3 px-4">Return Date</th>
+                <th className="py-3 px-4">Agent / Tariff</th>
                 <th className="py-3 px-4 text-right">Total USD</th>
                 <th className="py-3 px-4 text-right">Grand Total (ETB)</th>
                 <th className="py-3 px-4 text-center">Edit Costs</th>
@@ -196,7 +223,7 @@ export default function DjiboutiCostSheetPage() {
             <tbody className="divide-y divide-slate-100">
               {filtered.length === 0 ? (
                 <tr>
-                  <td colSpan={7} className="py-8 text-center text-slate-400">
+                  <td colSpan={10} className="py-8 text-center text-slate-400">
                     No Djibouti cost records found.
                   </td>
                 </tr>
@@ -205,8 +232,21 @@ export default function DjiboutiCostSheetPage() {
                   <tr key={r.jobId} className="hover:bg-slate-50">
                     <td className="py-3 px-4 font-bold text-[#c68a00]">{r.fileRefNumber}</td>
                     <td className="py-3 px-4 font-semibold text-slate-900">{r.consigneeName}</td>
-                    <td className="py-3 px-4 font-mono">{r.containerNumber || 'PENDING'}</td>
-                    <td className="py-3 px-4">{r.tillDate || '—'}</td>
+                    <td className="py-3 px-4 font-mono font-bold text-slate-800">{r.containerNumber || 'PENDING'}</td>
+                    <td className="py-3 px-4">
+                      <span className="font-bold bg-sky-50 text-sky-800 px-2 py-0.5 rounded text-[10px]">
+                        {r.containerType || "1*20' GP"}
+                      </span>
+                    </td>
+                    <td className="py-3 px-4 font-mono">{r.arrivalDate || '—'}</td>
+                    <td className="py-3 px-4 font-semibold text-slate-800">{r.returnDate || r.tillDate || '—'}</td>
+                    <td className="py-3 px-4">
+                      <span className={`px-2 py-0.5 rounded font-bold text-[10px] ${
+                        r.djCosts?.agentTariff === 'NIFAN' ? 'bg-indigo-100 text-indigo-800' : 'bg-slate-100 text-slate-700'
+                      }`}>
+                        {r.djCosts?.agentTariff || 'Alpha'}
+                      </span>
+                    </td>
                     <td className="py-3 px-4 text-right font-bold tabular-nums">${Number(r.totalUsd || 0).toFixed(2)}</td>
                     <td className="py-3 px-4 text-right font-bold tabular-nums">{formatEtb(r.grandTotalEtb)}</td>
                     <td className="py-3 px-4 text-center">
@@ -236,10 +276,19 @@ export default function DjiboutiCostSheetPage() {
         submitLabel="Save Djibouti Cost Sheet"
       >
         <div className="space-y-3">
-          <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+          <div className="grid grid-cols-2 sm:grid-cols-5 gap-2">
             <div>
-              <label className="block font-bold mb-1">Till Date</label>
-              <input type="date" value={form.tillDate || ''} onChange={(e) => setForm({ ...form, tillDate: e.target.value })} className="w-full border border-slate-300 rounded px-2 py-1.5" />
+              <label className="block font-bold mb-1">Agent / Tariff</label>
+              <select value={form.agentTariff || 'Alpha'} onChange={(e) => handleAgentTariffChange(e.target.value)} className="w-full border border-slate-300 rounded px-2 py-1.5 font-bold bg-white">
+                <option value="Alpha">Alpha Djibouti Agent</option>
+                <option value="NIFAN">NIFAN Djibouti Agent</option>
+                <option value="DJIBODDA TRANSIT">DJIBODDA TRANSIT</option>
+                <option value="MULTI MODAL">MULTI MODAL</option>
+              </select>
+            </div>
+            <div>
+              <label className="block font-bold mb-1">Return Date</label>
+              <input type="date" value={form.returnDate || form.tillDate || ''} onChange={(e) => setForm({ ...form, returnDate: e.target.value, tillDate: e.target.value })} className="w-full border border-slate-300 rounded px-2 py-1.5" />
             </div>
             <div>
               <label className="block font-bold mb-1">DJ Inv Date</label>
@@ -271,7 +320,7 @@ export default function DjiboutiCostSheetPage() {
           </div>
 
           <div className="bg-[#fef9ec] border border-amber-200 rounded-lg p-3 flex flex-wrap justify-between gap-2">
-            <span>Total Djibouti USD: <strong>${modalUsdTotal.toFixed(2)}</strong></span>
+            <span>Total Djibouti USD ({form.agentTariff || 'Alpha'}): <strong>${modalUsdTotal.toFixed(2)}</strong></span>
             <span>Grand Total (ETB + Transport): <strong>{formatEtb(modalEtbTotal)}</strong></span>
           </div>
         </div>

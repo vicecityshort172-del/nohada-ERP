@@ -2239,13 +2239,16 @@
             </div>
             <div>
               <label class="block text-xs font-semibold text-slate-600 mb-1">Container Type</label>
-              <select id="njContainerType" class="w-full border border-slate-300 rounded-md px-3 py-2 text-xs bg-white">
+              <select id="njContainerType" onchange="toggleOtherInput(this, 'njContainerTypeOther')" class="w-full border border-slate-300 rounded-md px-3 py-2 text-xs bg-white">
                 <option value="1*20' GP">1×20' GP (20 Foot)</option>
                 <option value="1*40' HQ">1×40' HQ (40 Foot High Cube)</option>
+                <option value="45' HC">45' HC (45 Foot High Cube)</option>
                 <option value="1*40' GP">1×40' GP (40 Foot)</option>
                 <option value="42GP">42GP (40' High Cube)</option>
                 <option value="20GP">20GP</option>
+                <option value="Other">Other Container Type...</option>
               </select>
+              <input type="text" id="njContainerTypeOther" placeholder="Enter custom container type (e.g. 20' Flat Rack)..." class="hidden w-full mt-2 border border-sky-300 rounded-md px-3 py-1.5 text-xs bg-sky-50/50">
             </div>
             <div>
               <label class="block text-xs font-semibold text-slate-600 mb-1">Seal Number</label>
@@ -2260,7 +2263,7 @@
               <input type="number" id="njFreeDays" value="14" oninput="autoCalcNewJobTillDate()" class="w-full border border-slate-300 rounded-md px-3 py-2 text-xs">
             </div>
             <div>
-              <label class="block text-xs font-semibold text-slate-600 mb-1">Till Date (Demurrage Expiry)</label>
+              <label class="block text-xs font-semibold text-slate-600 mb-1">Return Date (Container Return Expiry)</label>
               <input type="date" id="njTillDate" class="w-full border border-amber-300 bg-amber-50/40 rounded-md px-3 py-2 text-xs font-semibold">
             </div>
             <div>
@@ -5032,9 +5035,18 @@
         </button>
       </div>
 
-      <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs">
+      <div class="grid grid-cols-2 sm:grid-cols-5 gap-3 text-xs">
         <div>
-          <label class="font-bold text-slate-600 block mb-1">Till Date (Demurrage)</label>
+          <label class="font-bold text-slate-600 block mb-1">Agent / Tariff Structure</label>
+          <select id="djAgentTariffInput" onchange="applyAgentTariffPreset(this.value)" class="w-full border border-slate-300 rounded px-2.5 py-1.5 font-bold bg-white text-xs">
+            <option value="Alpha">Alpha Djibouti Agent</option>
+            <option value="NIFAN">NIFAN Djibouti Agent</option>
+            <option value="DJIBODDA TRANSIT">DJIBODDA TRANSIT</option>
+            <option value="MULTI MODAL">MULTI MODAL</option>
+          </select>
+        </div>
+        <div>
+          <label class="font-bold text-slate-600 block mb-1">Return Date (Demurrage)</label>
           <input type="date" id="djTillDateInput" class="w-full border border-amber-300 bg-amber-50/40 rounded px-2.5 py-1.5 font-semibold">
         </div>
         <div>
