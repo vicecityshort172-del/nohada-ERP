@@ -2737,6 +2737,9 @@ function switchView(viewName) {
   } else if (viewName === 'roles') {
     breadcrumb.textContent = 'Custom Roles & Permissions Management';
     loadRolesView();
+  } else if (viewName === 'reminders') {
+    breadcrumb.textContent = 'Bills & Payment Reminders';
+    loadRemindersData(true);
   } else if (viewName === 'chat') {
     breadcrumb.textContent = 'Inter-Office Internal Staff Messenger';
     loadChatView();
@@ -5077,6 +5080,379 @@ function printMyPayslip(idx) {
 }
 
 // =============================================================================
+// BILLS & PAYMENT REMINDERS + TOP NAVBAR NOTIFICATION BELL
+// =============================================================================
+let cachedRemindersData = { today: '', summary: {}, reminders: [], history: [], erpAlerts: [] };
+let activeNotifBellTab = 'bills';
+let activeRemindersSubTab = 'active';
+let remindersPollTimer = null;
+
+function startRemindersPolling() {
+  if (remindersPollTimer) clearInterval(remindersPollTimer);
+  remindersPollTimer = setInterval(() => {
+    if (currentStaffUser && (currentStaffUser.role || '').toUpperCase() !== 'EMPLOYEE') {
+      loadRemindersData(false);
+    }
+  }, 60000);
+}
+
+async function loadRemindersData(renderPage = true) {
+  try {
+    const res = await fetch('/api/reminders');
+    if (!res.ok) return;
+    cachedRemindersData = await res.json();
+    updateNotifBellBadges();
+    renderNotifBellDropdown();
+    if (renderPage) renderRemindersPage();
+  } catch (err) {
+    console.warn('Reminders load error:', err);
+  }
+}
+
+function updateNotifBellBadges() {
+  const role = (currentStaffUser?.role || '').toUpperCase();
+  const billAlerts = (cachedRemindersData.summary?.activeAlertCount || 0);
+  const erpAlerts = role === 'EMPLOYEE' ? 0 : (cachedRemindersData.erpAlerts || []).length;
+  const totalAlerts = role === 'EMPLOYEE' ? 0 : (billAlerts + erpAlerts);
+
+  const bellBadge = document.getElementById('navNotifBellBadge');
+  if (bellBadge) {
+    if (totalAlerts > 0) {
+      bellBadge.textContent = totalAlerts > 99 ? '99+' : String(totalAlerts);
+      bellBadge.classList.remove('hidden');
+      bellBadge.classList.add('flex');
+    } else {
+      bellBadge.classList.add('hidden');
+      bellBadge.classList.remove('flex');
+    }
+  }
+
+  const sideBadge = document.getElementById('sidebarRemindersBadge');
+  if (sideBadge) {
+    if (billAlerts > 0) {
+      sideBadge.textContent = String(billAlerts);
+      sideBadge.classList.remove('hidden');
+      sideBadge.classList.add('flex');
+    } else {
+      sideBadge.classList.add('hidden');
+      sideBadge.classList.remove('flex');
+    }
+  }
+
+  const hdrCnt = document.getElementById('notifBellHeaderCount');
+  if (hdrCnt) hdrCnt.textContent = `${totalAlerts} alert${totalAlerts === 1 ? '' : 's'}`;
+}
+
+function toggleNotifBellDropdown(forceState) {
+  const dd = document.getElementById('notifBellDropdown');
+  if (!dd) return;
+  const shouldOpen = forceState !== undefined ? forceState : dd.classList.contains('hidden');
+  dd.classList.toggle('hidden', !shouldOpen);
+  if (shouldOpen) {
+    loadRemindersData(false);
+    renderNotifBellDropdown();
+  }
+}
+
+document.addEventListener('click', (e) => {
+  const wrap = document.getElementById('notifBellWrap');
+  const dd = document.getElementById('notifBellDropdown');
+  if (wrap && dd && !wrap.contains(e.target)) dd.classList.add('hidden');
+});
+
+function switchNotifBellTab(tab) {
+  activeNotifBellTab = tab;
+  const bBtn = document.getElementById('notifTabBtn-bills');
+  const eBtn = document.getElementById('notifTabBtn-erp');
+  if (bBtn) bBtn.className = tab === 'bills' ? 'flex-1 py-2 border-b-2 border-[#0284c7] text-[#0284c7] cursor-pointer' : 'flex-1 py-2 text-slate-500 hover:text-slate-800 cursor-pointer';
+  if (eBtn) eBtn.className = tab === 'erp' ? 'flex-1 py-2 border-b-2 border-[#0284c7] text-[#0284c7] cursor-pointer' : 'flex-1 py-2 text-slate-500 hover:text-slate-800 cursor-pointer';
+  renderNotifBellDropdown();
+}
+
+function renderNotifBellDropdown() {
+  const listEl = document.getElementById('notifBellList');
+  if (!listEl) return;
+
+  if (activeNotifBellTab === 'erp') {
+    const alerts = cachedRemindersData.erpAlerts || [];
+    if (!alerts.length) {
+      listEl.innerHTML = `<div class="py-6 px-4 text-center text-slate-400">No urgent ERP alerts right now.</div>`;
+      return;
+    }
+    listEl.innerHTML = alerts.map(a => {
+      const cls = a.urgency === 'OVERDUE' ? 'bg-rose-50 text-rose-700 border-rose-200'
+        : a.urgency === 'URGENT' ? 'bg-orange-50 text-orange-700 border-orange-200'
+        : 'bg-amber-50 text-amber-800 border-amber-200';
+      const cd = a.daysLeft < 0 ? `${Math.abs(a.daysLeft)}d overdue` : a.daysLeft === 0 ? 'TODAY' : `${a.daysLeft}d left`;
+      return `<div onclick="toggleNotifBellDropdown(false); switchView('${a.view}');" class="px-4 py-3 hover:bg-slate-50 cursor-pointer flex items-start justify-between gap-2">
+        <div class="min-w-0">
+          <div class="font-bold text-slate-900 truncate">${escapeHtml(a.title)}</div>
+          <div class="text-[10.5px] text-slate-500 truncate">${escapeHtml(a.detail)}</div>
+        </div>
+        <span class="px-2 py-0.5 rounded border text-[9.5px] font-bold whitespace-nowrap ${cls}">${cd}</span>
+      </div>`;
+    }).join('');
+    return;
+  }
+
+  const billAlerts = (cachedRemindersData.reminders || []).filter(r => r.active !== false && r.isAlertActive);
+  if (!billAlerts.length) {
+    listEl.innerHTML = `<div class="py-6 px-4 text-center text-slate-400">No bills due soon. Click "Manage All" to add Electricity, Rent, Wi-Fi or Salary reminders.</div>`;
+    return;
+  }
+  listEl.innerHTML = billAlerts.map(r => {
+    const cls = (r.urgency === 'OVERDUE' || r.urgency === 'DUE_TODAY') ? 'bg-rose-50 text-rose-700 border-rose-200'
+      : r.urgency === 'URGENT' ? 'bg-orange-50 text-orange-700 border-orange-200'
+      : 'bg-amber-50 text-amber-800 border-amber-200';
+    const cd = r.daysRemaining < 0 ? `${Math.abs(r.daysRemaining)}d OVERDUE` : r.daysRemaining === 0 ? 'DUE TODAY' : `${r.daysRemaining}d left`;
+    return `<div class="px-4 py-3 hover:bg-slate-50 flex items-center justify-between gap-2">
+      <div class="min-w-0">
+        <div class="font-bold text-slate-900 truncate">${escapeHtml(r.title)}</div>
+        <div class="text-[10.5px] text-slate-500">Due: ${escapeHtml(r.nextDueDate)}${Number(r.estimatedAmountEtb || 0) > 0 ? ` · ${Number(r.estimatedAmountEtb).toLocaleString()} ETB` : ''}</div>
+      </div>
+      <div class="flex flex-col items-end gap-1 flex-shrink-0">
+        <span class="px-2 py-0.5 rounded border text-[9.5px] font-bold ${cls}">${cd}</span>
+        <button type="button" onclick="toggleNotifBellDropdown(false); openMarkReminderPaidModal('${r.id}');" class="text-[10px] font-bold text-[#0284c7] hover:underline cursor-pointer">Mark Paid</button>
+      </div>
+    </div>`;
+  }).join('');
+}
+
+function switchRemindersSubTab(tab) {
+  activeRemindersSubTab = tab;
+  document.getElementById('remPane-active')?.classList.toggle('hidden', tab !== 'active');
+  document.getElementById('remPane-history')?.classList.toggle('hidden', tab !== 'history');
+  const aBtn = document.getElementById('remSubTabBtn-active');
+  const hBtn = document.getElementById('remSubTabBtn-history');
+  if (aBtn) aBtn.className = tab === 'active' ? 'px-3.5 py-1.5 rounded-md bg-white text-[#0284c7] font-bold shadow-2xs cursor-pointer' : 'px-3.5 py-1.5 rounded-md text-slate-600 hover:text-slate-900 font-semibold cursor-pointer';
+  if (hBtn) hBtn.className = tab === 'history' ? 'px-3.5 py-1.5 rounded-md bg-white text-[#0284c7] font-bold shadow-2xs cursor-pointer' : 'px-3.5 py-1.5 rounded-md text-slate-600 hover:text-slate-900 font-semibold cursor-pointer';
+}
+
+function renderRemindersPage() {
+  const s = cachedRemindersData.summary || {};
+  const fmt = (v) => Number(v || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  if (document.getElementById('remKpiOverdue')) document.getElementById('remKpiOverdue').textContent = s.overdueCount || 0;
+  if (document.getElementById('remKpiDueSoon')) document.getElementById('remKpiDueSoon').textContent = s.dueSoonCount || 0;
+  if (document.getElementById('remKpiUpcoming')) document.getElementById('remKpiUpcoming').textContent = s.upcomingCount || 0;
+  if (document.getElementById('remKpiMonthlyEtb')) document.getElementById('remKpiMonthlyEtb').textContent = `${fmt(s.totalMonthlyEtb || 0)} ETB`;
+
+  const head = document.getElementById('remTableHead');
+  const body = document.getElementById('remTableBody');
+  if (head && body) {
+    const q = (document.getElementById('remSearch')?.value || '').toLowerCase().trim();
+    const catF = (document.getElementById('remCatFilter')?.value || '').toUpperCase();
+    const stF = (document.getElementById('remStatusFilter')?.value || '').toUpperCase();
+    const list = (cachedRemindersData.reminders || []).filter(r => {
+      if (catF && (r.category || '').toUpperCase() !== catF) return false;
+      if (stF && (r.urgency || '').toUpperCase() !== stF) return false;
+      if (!q) return true;
+      return (r.title || '').toLowerCase().includes(q) || (r.vendorName || '').toLowerCase().includes(q) || (r.notes || '').toLowerCase().includes(q);
+    });
+
+    head.innerHTML = `<tr>
+      <th>Bill / Category</th><th>Cycle &amp; Alert Days</th><th>Next Due Date</th><th>Countdown / Progress</th><th class="text-right">Est. Amount (ETB)</th><th class="text-center">Status</th><th class="text-right">Actions</th>
+    </tr>`;
+    body.innerHTML = list.length === 0
+      ? `<tr><td colspan="7" class="py-8 text-center text-slate-400">No reminders found. Click <strong>Load Default Bills</strong> (Electricity, Rent, Wi-Fi, Salary) or <strong>+ Add Reminder</strong>.</td></tr>`
+      : list.map(r => {
+        const badgeCls = (r.urgency === 'OVERDUE' || r.urgency === 'DUE_TODAY') ? 'bg-rose-50 border-rose-200 text-rose-700'
+          : r.urgency === 'URGENT' ? 'bg-orange-50 border-orange-200 text-orange-700'
+          : r.urgency === 'DUE_SOON' ? 'bg-amber-50 border-amber-300 text-amber-800'
+          : 'bg-emerald-50 border-emerald-200 text-emerald-700';
+        const barCls = (r.urgency === 'OVERDUE' || r.urgency === 'DUE_TODAY') ? 'bg-rose-500'
+          : r.urgency === 'URGENT' ? 'bg-orange-500'
+          : r.urgency === 'DUE_SOON' ? 'bg-amber-500'
+          : 'bg-emerald-500';
+        const cdText = r.daysRemaining < 0 ? `${Math.abs(r.daysRemaining)}d OVERDUE` : r.daysRemaining === 0 ? 'DUE TODAY' : `${r.daysRemaining} day(s) left`;
+        return `<tr class="hover:bg-slate-50 ${r.active === false ? 'opacity-60' : ''}">
+          <td><div class="font-bold text-slate-900">${escapeHtml(r.title)}</div><div class="text-[10px] text-slate-500">${escapeHtml(r.category)}${r.vendorName ? ` · ${escapeHtml(r.vendorName)}` : ''}</div></td>
+          <td class="text-xs"><div><strong>Every ${r.cycleDays}d</strong> ${r.recurring !== false ? '<span class="text-[#0284c7] font-bold">(Auto)</span>' : '<span class="text-slate-400">(1-time)</span>'}</div><div class="text-[10px] text-slate-500">Alerts: ${(r.alertDays || []).join(', ')}d before</div></td>
+          <td class="font-mono font-semibold whitespace-nowrap">${escapeHtml(r.nextDueDate)}${r.lastPaidDate ? `<div class="text-[10px] text-slate-400 font-sans">Last: ${escapeHtml(r.lastPaidDate)}</div>` : ''}</td>
+          <td class="min-w-[150px]"><div class="flex justify-between text-[10px] font-bold mb-1"><span>${cdText}</span><span>${r.progressPct}%</span></div><div class="w-full h-1.5 bg-slate-200 rounded-full overflow-hidden"><div class="h-full ${barCls}" style="width:${r.progressPct}%"></div></div></td>
+          <td class="text-right font-bold tabular-nums">${fmt(r.estimatedAmountEtb || 0)}</td>
+          <td class="text-center"><span class="px-2 py-0.5 rounded border text-[10px] font-bold ${badgeCls}">${r.active === false ? 'PAID/DONE' : r.urgency.replace('_', ' ')}</span></td>
+          <td class="text-right whitespace-nowrap space-x-1.5">
+            ${r.active !== false ? `<button type="button" onclick="openMarkReminderPaidModal('${r.id}')" class="px-2.5 py-1 rounded bg-emerald-600 hover:bg-emerald-700 text-white text-[10px] font-bold cursor-pointer">Mark Paid</button>` : ''}
+            <button type="button" onclick="openReminderModal('${r.id}')" class="text-[#0284c7] hover:underline font-bold cursor-pointer">Edit</button>
+            <button type="button" onclick="deleteReminderItem('${r.id}')" class="text-rose-500 hover:underline font-bold cursor-pointer">Delete</button>
+          </td>
+        </tr>`;
+      }).join('');
+  }
+
+  const hHead = document.getElementById('remHistHead');
+  const hBody = document.getElementById('remHistBody');
+  if (hHead && hBody) {
+    const hist = cachedRemindersData.history || [];
+    hHead.innerHTML = `<tr><th>Paid Date</th><th>Bill</th><th>Category</th><th>Due Date Was</th><th>Account</th><th class="text-right">Paid (ETB)</th><th class="text-center">Finance Sync</th></tr>`;
+    hBody.innerHTML = hist.length === 0
+      ? `<tr><td colspan="7" class="py-8 text-center text-slate-400">No bill payment history yet.</td></tr>`
+      : hist.map(h => `<tr class="hover:bg-slate-50">
+        <td class="whitespace-nowrap font-semibold">${escapeHtml(h.paidDate)}</td>
+        <td class="font-bold text-slate-900">${escapeHtml(h.title)}</td>
+        <td>${escapeHtml(h.category)}</td>
+        <td class="font-mono text-slate-500">${escapeHtml(h.dueDateWas || '—')}</td>
+        <td class="text-slate-600">${escapeHtml(h.accountSource || '—')}</td>
+        <td class="text-right font-extrabold text-emerald-700 tabular-nums">${fmt(h.paidAmountEtb)}</td>
+        <td class="text-center">${h.syncedToFinance ? '<span class="badge-pill badge-paid">WOCHI</span>' : '<span class="text-slate-400 text-[10px]">Local</span>'}</td>
+      </tr>`).join('');
+  }
+}
+
+async function seedDefaultRemindersUI() {
+  try {
+    const res = await fetch('/api/reminders/seed-defaults', { method: 'POST' });
+    const data = await res.json();
+    if (res.ok) {
+      showToast(`✅ Default bills loaded (${data.added || 0} added: Electricity, Rent, Wi-Fi, Salary).`, 'success');
+      await loadRemindersData(true);
+    }
+  } catch (err) { alert('Error: ' + err.message); }
+}
+
+function openReminderModal(editId = null) {
+  const existing = editId ? (cachedRemindersData.reminders || []).find(r => r.id === editId) : null;
+  const today = (typeof getEthTodayClient === 'function' ? getEthTodayClient().dateStr : new Date().toISOString().slice(0, 10));
+  const cats = [
+    ['ELECTRICITY', 'Electricity (መብራት ክፍያ)'], ['RENT', 'Office / House Rent (የቤት ኪራይ)'],
+    ['WIFI', 'Wi-Fi / Internet (ዋይፋይ ክፍያ)'], ['SALARY', 'Staff Salary (ደመወዝ ክፍያ)'],
+    ['WATER', 'Water (ውሃ ክፍያ)'], ['TAX', 'Tax / VAT / Gov Fee'], ['OTHER', 'Other / Custom Bill']
+  ];
+  const alertStr = existing && Array.isArray(existing.alertDays) ? existing.alertDays.join(', ') : '10, 5, 3, 1, 0';
+  const modal = ensureDehabOverlayModal();
+  modal.innerHTML = `
+    <div class="bg-white rounded-xl shadow-2xl w-full max-w-lg border border-slate-200 overflow-hidden">
+      <div class="px-5 py-4 bg-slate-50 border-b border-slate-200 flex items-center justify-between">
+        <h3 class="text-sm font-extrabold text-slate-900">${existing ? 'Edit Bill Reminder' : 'Add Bill / Payment Reminder'}</h3>
+        <button type="button" onclick="document.getElementById('dehabProfileBadgeModal').classList.add('hidden')" class="text-slate-400 hover:text-slate-700 font-bold text-lg cursor-pointer">&times;</button>
+      </div>
+      <div class="p-5 space-y-3 text-xs">
+        <div><label class="block font-bold mb-1">Title *</label><input id="remFormTitle" value="${escapeHtml(existing?.title || '')}" placeholder="e.g. Office Electricity Bill" class="w-full border border-slate-300 rounded-lg px-3 py-2"></div>
+        <div class="grid grid-cols-2 gap-3">
+          <div><label class="block font-bold mb-1">Category</label><select id="remFormCat" class="w-full border border-slate-300 rounded-lg px-3 py-2 bg-white">${cats.map(([v, l]) => `<option value="${v}" ${(existing?.category || 'OTHER') === v ? 'selected' : ''}>${l}</option>`).join('')}</select></div>
+          <div><label class="block font-bold mb-1">Estimated Amount (ETB)</label><input type="number" id="remFormAmt" value="${existing?.estimatedAmountEtb ?? 0}" class="w-full border border-slate-300 rounded-lg px-3 py-2"></div>
+        </div>
+        <div class="grid grid-cols-2 gap-3">
+          <div><label class="block font-bold mb-1">Next Due Date *</label><input type="date" id="remFormDue" value="${existing?.nextDueDate || today}" class="w-full border border-slate-300 rounded-lg px-3 py-2"></div>
+          <div><label class="block font-bold mb-1">Cycle Days (Default 30)</label><input type="number" id="remFormCycle" value="${existing?.cycleDays ?? 30}" min="1" class="w-full border border-slate-300 rounded-lg px-3 py-2 font-bold"></div>
+        </div>
+        <div>
+          <label class="block font-bold mb-1">Notify Days Before Due (comma-separated)</label>
+          <input id="remFormAlerts" value="${escapeHtml(alertStr)}" placeholder="e.g. 10, 5, 3, 1, 0" class="w-full border border-slate-300 rounded-lg px-3 py-2 font-mono">
+          <p class="text-[10px] text-slate-400 mt-0.5">Shows alert in Notification Bell starting from the highest number until paid.</p>
+        </div>
+        <div class="grid grid-cols-2 gap-3">
+          <div><label class="block font-bold mb-1">Default Account</label><select id="remFormAcc" class="w-full border border-slate-300 rounded-lg px-3 py-2 bg-white">${['Company Bank / Telebirr', 'Abmehut Telebirr', 'Office Cash Box'].map(a => `<option ${existing?.accountSource === a ? 'selected' : ''}>${a}</option>`).join('')}</select></div>
+          <div><label class="block font-bold mb-1">Vendor / Payee</label><input id="remFormVendor" value="${escapeHtml(existing?.vendorName || '')}" placeholder="e.g. EEU / Landlord" class="w-full border border-slate-300 rounded-lg px-3 py-2"></div>
+        </div>
+        <label class="flex items-center gap-2 font-semibold text-slate-700 cursor-pointer"><input type="checkbox" id="remFormRecurring" ${existing ? (existing.recurring !== false ? 'checked' : '') : 'checked'} class="w-4 h-4 accent-[#0284c7]"> Recurring (auto-roll Next Due Date by Cycle Days after Mark Paid)</label>
+        <div><label class="block font-bold mb-1">Notes</label><input id="remFormNotes" value="${escapeHtml(existing?.notes || '')}" class="w-full border border-slate-300 rounded-lg px-3 py-2"></div>
+        <div class="flex justify-end gap-2 pt-2">
+          <button type="button" onclick="document.getElementById('dehabProfileBadgeModal').classList.add('hidden')" class="px-4 py-2 rounded-lg border border-slate-300 font-bold text-slate-700 cursor-pointer">Cancel</button>
+          <button type="button" onclick="submitReminderForm('${editId || ''}')" class="px-4 py-2 rounded-lg bg-[#0284c7] hover:bg-[#0369a1] text-white font-bold cursor-pointer">Save Reminder</button>
+        </div>
+      </div>
+    </div>`;
+  modal.classList.remove('hidden');
+}
+
+async function submitReminderForm(editId) {
+  const payload = {
+    title: (document.getElementById('remFormTitle')?.value || '').trim(),
+    category: document.getElementById('remFormCat')?.value || 'OTHER',
+    estimatedAmountEtb: Number(document.getElementById('remFormAmt')?.value || 0),
+    nextDueDate: document.getElementById('remFormDue')?.value || '',
+    cycleDays: Number(document.getElementById('remFormCycle')?.value || 30),
+    alertDays: document.getElementById('remFormAlerts')?.value || '10, 5, 3, 1, 0',
+    accountSource: document.getElementById('remFormAcc')?.value || 'Company Bank / Telebirr',
+    vendorName: (document.getElementById('remFormVendor')?.value || '').trim(),
+    recurring: Boolean(document.getElementById('remFormRecurring')?.checked),
+    notes: (document.getElementById('remFormNotes')?.value || '').trim()
+  };
+  if (!payload.title || !payload.nextDueDate) return alert('Title and Next Due Date are required.');
+  try {
+    const res = await fetch(editId ? `/api/reminders/${editId}` : '/api/reminders', {
+      method: editId ? 'PUT' : 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload)
+    });
+    const data = await res.json();
+    if (!res.ok) return alert(data.error || 'Failed to save reminder');
+    document.getElementById('dehabProfileBadgeModal').classList.add('hidden');
+    showToast('✅ Reminder saved!', 'success');
+    await loadRemindersData(true);
+  } catch (err) { alert('Error: ' + err.message); }
+}
+
+function openMarkReminderPaidModal(id) {
+  const r = (cachedRemindersData.reminders || []).find(x => x.id === id);
+  if (!r) return;
+  const today = (typeof getEthTodayClient === 'function' ? getEthTodayClient().dateStr : new Date().toISOString().slice(0, 10));
+  const modal = ensureDehabOverlayModal();
+  modal.innerHTML = `
+    <div class="bg-white rounded-xl shadow-2xl w-full max-w-md border border-slate-200 overflow-hidden">
+      <div class="px-5 py-4 bg-emerald-50 border-b border-emerald-200 flex items-center justify-between">
+        <div>
+          <h3 class="text-sm font-extrabold text-emerald-900">Mark Bill as Paid</h3>
+          <p class="text-[11px] text-emerald-700">${escapeHtml(r.title)}</p>
+        </div>
+        <button type="button" onclick="document.getElementById('dehabProfileBadgeModal').classList.add('hidden')" class="text-slate-400 hover:text-slate-700 font-bold text-lg cursor-pointer">&times;</button>
+      </div>
+      <div class="p-5 space-y-3 text-xs">
+        <div class="grid grid-cols-2 gap-3">
+          <div><label class="block font-bold mb-1">Paid Amount (ETB) *</label><input type="number" id="remPaidAmt" value="${r.estimatedAmountEtb || 0}" class="w-full border border-slate-300 rounded-lg px-3 py-2 font-bold"></div>
+          <div><label class="block font-bold mb-1">Paid Date</label><input type="date" id="remPaidDate" value="${today}" class="w-full border border-slate-300 rounded-lg px-3 py-2"></div>
+        </div>
+        <div><label class="block font-bold mb-1">Account Source</label><select id="remPaidAcc" class="w-full border border-slate-300 rounded-lg px-3 py-2 bg-white">${['Company Bank / Telebirr', 'Abmehut Telebirr', 'Office Cash Box'].map(a => `<option ${r.accountSource === a ? 'selected' : ''}>${a}</option>`).join('')}</select></div>
+        <label class="flex items-center gap-2 bg-emerald-50 border border-emerald-200 rounded-lg p-2.5 font-semibold text-emerald-900 cursor-pointer">
+          <input type="checkbox" id="remPaidSync" checked class="w-4 h-4 accent-emerald-600">
+          <span>Auto-post as <strong>WOCHI</strong> in Office Petty Cash Ledger</span>
+        </label>
+        <div><label class="block font-bold mb-1">Notes / Receipt #</label><input id="remPaidNotes" class="w-full border border-slate-300 rounded-lg px-3 py-2" placeholder="Optional reference"></div>
+        <div class="text-[11px] text-slate-500">${r.recurring !== false ? `Next due date will auto-roll forward by <strong>+${r.cycleDays} days</strong>.` : 'This is a one-time bill and will be marked completed.'}</div>
+        <div class="flex justify-end gap-2 pt-2">
+          <button type="button" onclick="document.getElementById('dehabProfileBadgeModal').classList.add('hidden')" class="px-4 py-2 rounded-lg border border-slate-300 font-bold text-slate-700 cursor-pointer">Cancel</button>
+          <button type="button" onclick="submitMarkReminderPaid('${r.id}')" class="px-4 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-bold cursor-pointer">Confirm Payment</button>
+        </div>
+      </div>
+    </div>`;
+  modal.classList.remove('hidden');
+}
+
+async function submitMarkReminderPaid(id) {
+  const payload = {
+    paidAmountEtb: Number(document.getElementById('remPaidAmt')?.value || 0),
+    paidDate: document.getElementById('remPaidDate')?.value || '',
+    accountSource: document.getElementById('remPaidAcc')?.value || 'Company Bank / Telebirr',
+    syncToFinance: Boolean(document.getElementById('remPaidSync')?.checked),
+    notes: (document.getElementById('remPaidNotes')?.value || '').trim()
+  };
+  try {
+    const res = await fetch(`/api/reminders/${id}/mark-paid`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload)
+    });
+    const data = await res.json();
+    if (!res.ok) return alert(data.error || 'Failed to mark paid');
+    document.getElementById('dehabProfileBadgeModal').classList.add('hidden');
+    showToast(`✅ Bill marked paid! Next due: ${data.reminder?.nextDueDate || 'Completed'}`, 'success');
+    await loadRemindersData(true);
+  } catch (err) { alert('Error: ' + err.message); }
+}
+
+async function deleteReminderItem(id) {
+  if (!confirm('Delete this reminder?')) return;
+  try {
+    const res = await fetch(`/api/reminders/${id}`, { method: 'DELETE' });
+    if (res.ok) {
+      showToast('Reminder deleted.', 'info');
+      await loadRemindersData(true);
+    }
+  } catch (err) { console.error(err); }
+}
+
+// =============================================================================
 // DEHAB EV CARE 28-ATTRIBUTE EMPLOYEE & TAX/PENSION ENGINE
 // =============================================================================
 
@@ -5348,8 +5724,8 @@ function applyStaffSessionUI() {
     EMPLOYEE: ['nav-my-portal', 'nav-chat'],
     RECEPTION: ['nav-dashboard', 'nav-my-portal', 'nav-chat', 'nav-rec-overview', 'nav-rec-new', 'nav-rec-files'],
     OPERATIONS: ['nav-dashboard', 'nav-my-portal', 'nav-chat', 'nav-jobs', 'nav-newjob', 'nav-shipment', 'nav-cockpit', 'nav-dj', 'nav-tax'],
-    HR: ['nav-dashboard', 'nav-my-portal', 'nav-chat', 'nav-hr-overview', 'nav-hr-employees', 'nav-hr-contracts', 'nav-hr-grades', 'nav-hr-allowances', 'nav-hr-departments', 'nav-hr-attendance', 'nav-hr-overtime', 'nav-hr-absences', 'nav-hr-leave', 'nav-hr-payroll-batch'],
-    FINANCE: ['nav-dashboard', 'nav-my-portal', 'nav-chat', 'nav-finance-overview', 'nav-finance-desk', 'nav-hr-payroll-batch', 'nav-pettycash', 'nav-cpo', 'nav-clients', 'nav-invoices'],
+    HR: ['nav-dashboard', 'nav-my-portal', 'nav-chat', 'nav-hr-overview', 'nav-hr-employees', 'nav-hr-contracts', 'nav-hr-grades', 'nav-hr-allowances', 'nav-hr-departments', 'nav-hr-attendance', 'nav-hr-overtime', 'nav-hr-absences', 'nav-hr-leave', 'nav-hr-payroll-batch', 'nav-reminders'],
+    FINANCE: ['nav-dashboard', 'nav-my-portal', 'nav-chat', 'nav-finance-overview', 'nav-finance-desk', 'nav-hr-payroll-batch', 'nav-pettycash', 'nav-cpo', 'nav-clients', 'nav-invoices', 'nav-reminders'],
     TRANSPORT: ['nav-dashboard', 'nav-my-portal', 'nav-chat', 'nav-transport-overview', 'nav-transport', 'nav-newtransport'],
     DJIBOUTI: ['nav-dashboard', 'nav-my-portal', 'nav-chat', 'nav-dj', 'nav-shipment', 'nav-transport-overview', 'nav-transport', 'nav-newtransport']
   };
@@ -5402,6 +5778,8 @@ function applyStaffSessionUI() {
 
   checkChatUnreadBadge();
   startChatPolling();
+  loadRemindersData(false);
+  startRemindersPolling();
 }
 
 function toggleProfileMenu() {

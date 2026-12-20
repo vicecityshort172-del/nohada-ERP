@@ -30,13 +30,13 @@ const DEFAULT_SYSTEM_ROLES = [
     code: 'HR',
     name: 'HR & Workforce Manager',
     isSystem: true,
-    permissions: ['nav-dashboard', 'nav-my-portal', 'nav-hr-overview', 'nav-hr-employees', 'nav-hr-contracts', 'nav-hr-grades', 'nav-hr-allowances', 'nav-hr-departments', 'nav-hr-attendance', 'nav-hr-overtime', 'nav-hr-absences', 'nav-hr-leave', 'nav-hr-payroll-batch']
+    permissions: ['nav-dashboard', 'nav-my-portal', 'nav-hr-overview', 'nav-hr-employees', 'nav-hr-contracts', 'nav-hr-grades', 'nav-hr-allowances', 'nav-hr-departments', 'nav-hr-attendance', 'nav-hr-overtime', 'nav-hr-absences', 'nav-hr-leave', 'nav-hr-payroll-batch', 'nav-reminders']
   },
   {
     code: 'FINANCE',
     name: 'Finance & Treasury Officer',
     isSystem: true,
-    permissions: ['nav-dashboard', 'nav-my-portal', 'nav-finance-overview', 'nav-hr-payroll-batch', 'nav-pettycash', 'nav-cpo', 'nav-clients', 'nav-invoices']
+    permissions: ['nav-dashboard', 'nav-my-portal', 'nav-finance-overview', 'nav-hr-payroll-batch', 'nav-pettycash', 'nav-cpo', 'nav-clients', 'nav-invoices', 'nav-reminders']
   },
   {
     code: 'TRANSPORT',

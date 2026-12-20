@@ -547,6 +547,11 @@
           <i data-lucide="users-round"></i>
           <span>Staff Accounts &amp; Roles</span>
         </a>
+        <a href="#reminders" onclick="switchView('reminders')" id="nav-reminders" class="sidebar-nav-item">
+          <i data-lucide="bell-ring"></i>
+          <span>Bills &amp; Reminders</span>
+          <span id="sidebarRemindersBadge" class="hidden ml-auto min-w-[18px] h-[18px] px-1.5 rounded-full bg-rose-600 text-white font-extrabold text-[10px] items-center justify-center">0</span>
+        </a>
       </nav>
     </div>
   </aside>
@@ -579,6 +584,31 @@
           <i data-lucide="message-square" class="w-5 h-5"></i>
           <span id="navChatUnreadBadge" class="hidden absolute -top-1 -right-1 min-w-[18px] h-[18px] px-1 rounded-full bg-red-600 text-white font-black text-[10px] items-center justify-center shadow-xs">0</span>
         </button>
+
+        <!-- Top Navbar Bills & Alerts Notification Bell -->
+        <div class="relative" id="notifBellWrap">
+          <button type="button" onclick="toggleNotifBellDropdown()" class="relative p-2 text-slate-600 hover:text-slate-900 hover:bg-slate-100 rounded-xl transition cursor-pointer" title="Bills & Payment Reminders">
+            <i data-lucide="bell" class="w-5 h-5"></i>
+            <span id="navNotifBellBadge" class="hidden absolute -top-1 -right-1 min-w-[18px] h-[18px] px-1 rounded-full bg-rose-600 text-white font-black text-[10px] items-center justify-center shadow-xs">0</span>
+          </button>
+
+          <div id="notifBellDropdown" class="hidden absolute right-0 mt-2 w-80 sm:w-96 bg-white border border-slate-200 rounded-xl shadow-2xl overflow-hidden z-50 text-xs">
+            <div class="px-4 py-3 bg-slate-50 border-b border-slate-200 flex items-center justify-between">
+              <span class="font-extrabold text-slate-900">Notifications &amp; Reminders</span>
+              <span id="notifBellHeaderCount" class="px-2 py-0.5 rounded-full bg-rose-50 border border-rose-200 text-rose-700 font-bold text-[10px]">0 alerts</span>
+            </div>
+            <div class="flex border-b border-slate-200 text-[11px] font-bold bg-white">
+              <button type="button" id="notifTabBtn-bills" onclick="switchNotifBellTab('bills')" class="flex-1 py-2 border-b-2 border-[#0284c7] text-[#0284c7] cursor-pointer">Bills &amp; Payments</button>
+              <button type="button" id="notifTabBtn-erp" onclick="switchNotifBellTab('erp')" class="flex-1 py-2 text-slate-500 hover:text-slate-800 cursor-pointer">ERP Alerts</button>
+            </div>
+            <div id="notifBellList" class="max-h-80 overflow-y-auto divide-y divide-slate-100">
+              <div class="py-6 text-center text-slate-400">Loading reminders...</div>
+            </div>
+            <div class="px-4 py-2.5 bg-slate-50 border-t border-slate-200 text-center">
+              <button type="button" onclick="toggleNotifBellDropdown(false); switchView('reminders');" class="text-xs font-bold text-[#0284c7] hover:underline cursor-pointer">Manage All Bills &amp; Reminders &rarr;</button>
+            </div>
+          </div>
+        </div>
 
         <!-- User Profile Dropdown (Account, Change Password, Logout) -->
         <div class="relative" id="profileMenuWrap">
@@ -3635,6 +3665,82 @@
           <div class="bg-white rounded-xl border border-slate-200 shadow-2xs overflow-hidden">
             <div class="overflow-x-auto"><table class="custom-table text-xs"><thead id="hrLeaveBalHead"></thead><tbody id="hrLeaveBalBody"></tbody></table></div>
           </div>
+        </div>
+      </div>
+
+      <!-- BILLS & PAYMENT REMINDERS (30-Day Countdown + Custom Alert Schedule) -->
+      <div id="view-reminders" class="space-y-4 hidden">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-200 pb-4">
+          <div>
+            <h2 class="text-2xl font-extrabold text-slate-900 tracking-tight">Bills &amp; Payment Reminders</h2>
+            <p class="text-xs text-slate-500 mt-0.5">30-day &amp; custom cycle payment countdowns for Electricity, Office Rent, Wi-Fi, Salaries &amp; custom recurring bills</p>
+          </div>
+          <div class="flex flex-wrap items-center gap-2">
+            <button type="button" onclick="seedDefaultRemindersUI()" class="inline-flex items-center gap-1.5 border border-[#0284c7] text-[#0284c7] bg-white hover:bg-sky-50 text-xs font-bold px-3.5 py-2 rounded-lg cursor-pointer">Load Default Bills</button>
+            <button type="button" onclick="openReminderModal()" class="inline-flex items-center gap-1.5 bg-[#0284c7] hover:bg-[#0369a1] text-white text-xs font-bold px-4 py-2 rounded-lg shadow-xs cursor-pointer">+ Add Reminder</button>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-2 lg:grid-cols-4 gap-4">
+          <div class="bg-white border border-slate-200 rounded-xl p-4 shadow-2xs">
+            <span class="text-xs font-medium text-slate-500">Overdue / Due Today</span>
+            <p id="remKpiOverdue" class="text-2xl font-bold text-rose-700 mt-1 tabular-nums">0</p>
+            <span class="text-[10px] text-rose-600 font-semibold">Requires immediate payment</span>
+          </div>
+          <div class="bg-white border border-slate-200 rounded-xl p-4 shadow-2xs">
+            <span class="text-xs font-medium text-slate-500">Due Soon (Alert Window)</span>
+            <p id="remKpiDueSoon" class="text-2xl font-bold text-amber-700 mt-1 tabular-nums">0</p>
+            <span class="text-[10px] text-amber-600 font-semibold">Shown in Notification Bell</span>
+          </div>
+          <div class="bg-white border border-slate-200 rounded-xl p-4 shadow-2xs">
+            <span class="text-xs font-medium text-slate-500">Upcoming (Safe)</span>
+            <p id="remKpiUpcoming" class="text-2xl font-bold text-emerald-700 mt-1 tabular-nums">0</p>
+            <span class="text-[10px] text-slate-400">Outside alert window</span>
+          </div>
+          <div class="bg-white border border-slate-200 rounded-xl p-4 shadow-2xs">
+            <span class="text-xs font-medium text-slate-500">Est. Monthly Bills</span>
+            <p id="remKpiMonthlyEtb" class="text-2xl font-bold text-[#0284c7] mt-1 tabular-nums">0.00 ETB</p>
+            <span class="text-[10px] text-slate-400">Normalized to 30-day cycle</span>
+          </div>
+        </div>
+
+        <div class="inline-flex flex-wrap items-center bg-slate-100 p-1 rounded-lg border border-slate-200 text-xs gap-1">
+          <button type="button" onclick="switchRemindersSubTab('active')" id="remSubTabBtn-active" class="px-3.5 py-1.5 rounded-md bg-white text-[#0284c7] font-bold shadow-2xs cursor-pointer">Active Reminders</button>
+          <button type="button" onclick="switchRemindersSubTab('history')" id="remSubTabBtn-history" class="px-3.5 py-1.5 rounded-md text-slate-600 hover:text-slate-900 font-semibold cursor-pointer">Payment History</button>
+        </div>
+
+        <div id="remPane-active" class="space-y-3">
+          <div class="bg-white rounded-xl border border-slate-200 p-3.5 shadow-2xs flex flex-col sm:flex-row gap-2.5">
+            <div class="relative flex-1">
+              <i data-lucide="search" class="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2"></i>
+              <input id="remSearch" oninput="renderRemindersPage()" placeholder="Search bill title, vendor or notes..." class="w-full border border-slate-300 rounded-lg pl-9 pr-3 py-2 text-xs focus:outline-none focus:border-[#0284c7]">
+            </div>
+            <select id="remCatFilter" onchange="renderRemindersPage()" class="border border-slate-300 rounded-lg px-3 py-2 text-xs font-semibold bg-white text-slate-700">
+              <option value="">All Categories</option>
+              <option value="ELECTRICITY">Electricity (መብራት)</option>
+              <option value="RENT">Office / House Rent (ኪራይ)</option>
+              <option value="WIFI">Wi-Fi / Internet (ዋይፋይ)</option>
+              <option value="SALARY">Staff Salary (ደመወዝ)</option>
+              <option value="WATER">Water (ውሃ)</option>
+              <option value="TAX">Tax / Gov Fee</option>
+              <option value="OTHER">Other / Custom</option>
+            </select>
+            <select id="remStatusFilter" onchange="renderRemindersPage()" class="border border-slate-300 rounded-lg px-3 py-2 text-xs font-semibold bg-white text-slate-700">
+              <option value="">All Statuses</option>
+              <option value="OVERDUE">Overdue</option>
+              <option value="DUE_TODAY">Due Today</option>
+              <option value="URGENT">Urgent (1–3d)</option>
+              <option value="DUE_SOON">Due Soon</option>
+              <option value="UPCOMING">Upcoming</option>
+            </select>
+          </div>
+          <div class="bg-white rounded-xl border border-slate-200 shadow-2xs overflow-hidden">
+            <div class="overflow-x-auto"><table class="custom-table text-xs"><thead id="remTableHead"></thead><tbody id="remTableBody"></tbody></table></div>
+          </div>
+        </div>
+
+        <div id="remPane-history" class="bg-white rounded-xl border border-slate-200 shadow-2xs overflow-hidden hidden">
+          <div class="overflow-x-auto"><table class="custom-table text-xs"><thead id="remHistHead"></thead><tbody id="remHistBody"></tbody></table></div>
         </div>
       </div>
 

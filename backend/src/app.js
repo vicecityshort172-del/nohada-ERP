@@ -11,6 +11,7 @@ const jobsRoutes = require('./routes/jobs.routes');
 const financeRoutes = require('./routes/finance.routes');
 const receptionRoutes = require('./routes/reception.routes');
 const hrRoutes = require('./routes/hr.routes');
+const remindersRoutes = require('./routes/reminders.routes');
 const { mountStaticAndHealth } = require('./routes/website.routes');
 
 const app = express();
@@ -29,6 +30,7 @@ app.use('/api', jobsRoutes);
 app.use('/api', financeRoutes);
 app.use('/api', receptionRoutes);
 app.use('/api', hrRoutes);
+app.use('/api', remindersRoutes);
 
 // Mount Website (public-site/), ERP Frontend (frontend/), /health, and catch-all 404
 mountStaticAndHealth(app);
