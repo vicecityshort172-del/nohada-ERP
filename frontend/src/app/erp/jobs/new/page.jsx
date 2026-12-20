@@ -3,7 +3,7 @@
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
-import { Save, ArrowLeft } from 'lucide-react';
+import { Save, ArrowLeft, Check } from 'lucide-react';
 import { api } from '../../../../lib/api';
 import { useToast } from '../../../../context/ToastContext';
 
@@ -170,22 +170,37 @@ export default function NewJobFilePage() {
           </div>
 
           {/* 3. Assigned Staff (Multi-assign) */}
-          <div>
-            <label className={`block font-bold mb-1 ${errors.assignedStaff ? 'text-red-600' : 'text-slate-700'}`}>
-              Assigned Staff * <span className="text-[10px] text-slate-400 font-normal">(1, 2, 3 or more)</span>
-            </label>
-            <div className={`border rounded-lg p-2 bg-white max-h-32 overflow-y-auto space-y-1 ${errors.assignedStaff ? 'border-red-500 bg-red-50/20' : 'border-slate-300'}`}>
-              {AVAILABLE_STAFF.map((staff) => (
-                <label key={staff} className="flex items-center gap-2 cursor-pointer hover:bg-slate-50 p-1 rounded">
-                  <input
-                    type="checkbox"
-                    checked={form.assignedStaff.includes(staff)}
-                    onChange={() => handleStaffToggle(staff)}
-                    className="rounded border-slate-300 text-[#c28b00] focus:ring-[#c28b00]"
-                  />
-                  <span className="font-semibold text-slate-800">{staff}</span>
-                </label>
-              ))}
+          <div className="sm:col-span-2 lg:col-span-3">
+            <div className="flex items-center justify-between mb-1">
+              <label className={`font-bold ${errors.assignedStaff ? 'text-red-600' : 'text-slate-700'}`}>
+                Assigned Staff *
+              </label>
+              <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${
+                form.assignedStaff.length > 0 ? 'text-[#c28b00] bg-amber-50' : 'text-red-600 bg-red-50'
+              }`}>
+                {form.assignedStaff.length > 0 ? `${form.assignedStaff.length} Selected` : 'None Selected *'}
+              </span>
+            </div>
+            <div className={`flex flex-wrap gap-2 p-2.5 rounded-xl border transition bg-slate-50/70 ${errors.assignedStaff ? 'border-red-500 bg-red-50/20' : 'border-slate-200'}`}>
+              {AVAILABLE_STAFF.map((staff) => {
+                const isSelected = form.assignedStaff.includes(staff);
+                return (
+                  <button
+                    key={staff}
+                    type="button"
+                    onClick={() => handleStaffToggle(staff)}
+                    className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg border text-xs font-semibold transition select-none cursor-pointer ${
+                      isSelected
+                        ? 'bg-amber-50 border-[#c28b00] text-amber-900 shadow-xs ring-1 ring-amber-200'
+                        : 'bg-white border-slate-200 text-slate-600 hover:border-slate-300 hover:bg-slate-100'
+                    }`}
+                  >
+                    <span className={`w-2 h-2 rounded-full ${isSelected ? 'bg-[#c28b00]' : 'bg-slate-300'}`} />
+                    <span>{staff}</span>
+                    {isSelected && <Check className="w-3 h-3 text-[#c28b00]" />}
+                  </button>
+                );
+              })}
             </div>
             {errors.assignedStaff && <p className="text-[11px] font-bold text-red-600 mt-1">{errors.assignedStaff}</p>}
           </div>
@@ -324,7 +339,6 @@ export default function NewJobFilePage() {
               <select value={form.initialDepositType} onChange={(e) => setForm({ ...form, initialDepositType: e.target.value })} className="w-full h-10 px-3 rounded-lg border border-slate-300 focus:border-[#c28b00] outline-none">
                 <option value="Cash">Cash</option>
                 <option value="Bank Transfer">Bank Transfer</option>
-                <option value="CPO Guarantee">CPO Guarantee</option>
                 <option value="Cheque">Cheque</option>
               </select>
             </div>

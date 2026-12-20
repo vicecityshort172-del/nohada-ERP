@@ -7036,6 +7036,36 @@ function selectReturningClient(client) {
   if (box) box.classList.add('hidden');
 }
 
+function updateStaffPillStyles() {
+  const pills = document.querySelectorAll('#njStaffMultiContainer .nj-staff-pill');
+  let selectedCount = 0;
+  pills.forEach(pill => {
+    const cb = pill.querySelector('input[type="checkbox"]');
+    const dot = pill.querySelector('span:first-of-type');
+    if (cb && cb.checked) {
+      selectedCount++;
+      pill.className = 'nj-staff-pill flex items-center gap-1.5 px-3 py-1.5 rounded-lg border text-xs font-semibold cursor-pointer transition select-none bg-sky-50 border-sky-400 text-sky-900 shadow-xs ring-1 ring-sky-200';
+      if (dot) dot.className = 'w-2 h-2 rounded-full bg-sky-500 inline-block';
+    } else {
+      pill.className = 'nj-staff-pill flex items-center gap-1.5 px-3 py-1.5 rounded-lg border text-xs font-semibold cursor-pointer transition select-none bg-white border-slate-200 text-slate-600 hover:border-slate-300 hover:bg-slate-100';
+      if (dot) dot.className = 'w-2 h-2 rounded-full bg-slate-300 inline-block';
+    }
+  });
+
+  const badge = document.getElementById('njStaffCountBadge');
+  const container = document.getElementById('njStaffMultiContainer');
+  if (badge) {
+    if (selectedCount > 0) {
+      badge.textContent = `${selectedCount} Staff Selected`;
+      badge.className = 'text-[10px] font-bold text-sky-700 bg-sky-100 px-2 py-0.5 rounded-full';
+      if (container) clearFieldInvalid(container);
+    } else {
+      badge.textContent = '0 Selected (Required *)';
+      badge.className = 'text-[10px] font-bold text-rose-600 bg-rose-100 px-2 py-0.5 rounded-full';
+    }
+  }
+}
+
 function validateRequiredField(el, message) {
   if (!el) return;
   const val = (el.value || '').trim();
