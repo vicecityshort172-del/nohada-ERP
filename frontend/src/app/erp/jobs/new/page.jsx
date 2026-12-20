@@ -3,21 +3,21 @@
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
-import { Save, ArrowLeft, Check, Users } from 'lucide-react';
+import { Save, ArrowLeft, Check, Users, Search, ChevronDown, X } from 'lucide-react';
 import { api } from '../../../../lib/api';
 import { useToast } from '../../../../context/ToastContext';
 
 const ALL_OPERATIONS_STAFF = [
-  'Imran (Operations)',
-  'Sofia (Clearing)',
-  'Tofik (Transit)',
-  'Abera (Customs)',
-  'Kibrom (Finance)',
-  'Zelalem (Documentation)',
-  'Dawit (Port Ops)',
-  'Mekonnen (Logistics)',
-  'Beni (Follow-up)',
-  'Henok (Customs Clearance)'
+  { name: 'Imran (Operations)', display: 'Imran', role: 'Operations & Admin' },
+  { name: 'Sofia (Clearing)', display: 'Sofia', role: 'Operations & Clearing' },
+  { name: 'Tofik (Transit)', display: 'Tofik', role: 'Transit Follow-up' },
+  { name: 'Abera (Customs)', display: 'Abera', role: 'Customs Officer' },
+  { name: 'Kibrom (Finance)', display: 'Kibrom', role: 'Finance & Accounts' },
+  { name: 'Zelalem (Documentation)', display: 'Zelalem', role: 'Docs Specialist' },
+  { name: 'Dawit (Port Ops)', display: 'Dawit', role: 'Mojo Port Coordinator' },
+  { name: 'Mekonnen (Logistics)', display: 'Mekonnen', role: 'Logistics Supervisor' },
+  { name: 'Beni (Follow-up)', display: 'Beni', role: 'Customs Representative' },
+  { name: 'Henok (Customs Clearance)', display: 'Henok', role: 'Clearing Agent' }
 ];
 
 export default function NewJobFilePage() {
@@ -26,6 +26,7 @@ export default function NewJobFilePage() {
   const [saving, setSaving] = useState(false);
   const [errors, setErrors] = useState({});
   const [staffSearchQuery, setStaffSearchQuery] = useState('');
+  const [isStaffMenuOpen, setIsStaffMenuOpen] = useState(false);
 
   const [form, setForm] = useState({
     fileRefNumber: '',
@@ -51,10 +52,10 @@ export default function NewJobFilePage() {
     remarks: ''
   });
 
-  const handleStaffToggle = (staff) => {
+  const handleStaffToggle = (staffName) => {
     setForm((prev) => {
       const current = Array.isArray(prev.assignedStaff) ? prev.assignedStaff : [];
-      const updated = current.includes(staff) ? current.filter((s) => s !== staff) : [...current, staff];
+      const updated = current.includes(staffName) ? current.filter((s) => s !== staffName) : [...current, staffName];
       return { ...prev, assignedStaff: updated };
     });
     setErrors((prev) => {
@@ -64,11 +65,10 @@ export default function NewJobFilePage() {
     });
   };
 
-  const visibleStaffOptions = ALL_OPERATIONS_STAFF.filter((staff, idx) => {
-    if (staffSearchQuery.trim()) {
-      return staff.toLowerCase().includes(staffSearchQuery.toLowerCase()) || form.assignedStaff.includes(staff);
-    }
-    return idx < 3 || form.assignedStaff.includes(staff);
+  const filteredStaffOptions = ALL_OPERATIONS_STAFF.filter((s) => {
+    if (!staffSearchQuery.trim()) return true;
+    const q = staffSearchQuery.toLowerCase();
+    return s.name.toLowerCase().includes(q) || s.role.toLowerCase().includes(q);
   });
 
   const validateField = (field, val, message) => {
@@ -143,12 +143,12 @@ export default function NewJobFilePage() {
       <form onSubmit={handleSubmit} className="bg-white rounded-2xl border border-slate-200 shadow-xs p-6 space-y-5 text-xs">
         {/* Section 1: 3-Column Grid */}
         <div className="border-b border-slate-100 pb-3 font-extrabold text-slate-800 text-sm">
-          Consignee &amp; File Assignment (3 Columns)
+          Consignee &amp; File Assignment
         </div>
 
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
           {/* 1. Consignee Name */}
-          <div className="sm:col-span-2">
+          <div>
             <label className={`block font-bold mb-1 ${errors.consigneeName ? 'text-red-600' : 'text-slate-700'}`}>
               Consignee Name *
             </label>
@@ -183,48 +183,94 @@ export default function NewJobFilePage() {
             {errors.clientName && <p className="text-[11px] font-bold text-red-600 mt-1">{errors.clientName}</p>}
           </div>
 
-          {/* 3. Assigned Staff (With Search & 3 Defaults) */}
-          <div className="sm:col-span-2 lg:col-span-3 border border-slate-200 rounded-xl p-3 bg-slate-50/50 space-y-2">
-            <div className="flex items-center justify-between gap-2">
-              <label className={`font-bold flex items-center gap-1.5 ${errors.assignedStaff ? 'text-red-600' : 'text-slate-700'}`}>
-                <Users className="w-3.5 h-3.5 text-[#c28b00]" />
-                <span>Assigned Staff *</span>
+          {/* 3. Assigned Staff * (Right next to Client Name in Row 1!) */}
+          <div className="relative">
+            <div className="flex items-center justify-between mb-1">
+              <label className={`font-bold ${errors.assignedStaff ? 'text-red-600' : 'text-slate-700'}`}>
+                Assigned Staff *
               </label>
-              <div className="flex items-center gap-2">
+              <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${
+                form.assignedStaff.length > 0 ? 'text-[#c28b00] bg-amber-50' : 'text-red-600 bg-red-50'
+              }`}>
+                {form.assignedStaff.length > 0 ? `${form.assignedStaff.length} Selected` : 'None *'}
+              </span>
+            </div>
+
+            {/* Dropdown Trigger */}
+            <div
+              onClick={() => setIsStaffMenuOpen(!isStaffMenuOpen)}
+              className={`w-full h-10 px-3 rounded-lg border text-xs bg-white flex items-center justify-between cursor-pointer transition ${
+                errors.assignedStaff
+                  ? 'border-red-500 bg-red-50/20'
+                  : 'border-slate-300 focus:border-[#c28b00]'
+              }`}
+            >
+              <div className="flex items-center gap-1.5 flex-1 overflow-hidden">
+                <Search className="w-3.5 h-3.5 text-slate-400 flex-shrink-0" />
                 <input
                   type="text"
                   value={staffSearchQuery}
-                  onChange={(e) => setStaffSearchQuery(e.target.value)}
-                  placeholder="Search ops staff (20+)..."
-                  className="text-xs px-2.5 py-1.5 border border-slate-300 rounded-lg bg-white focus:outline-none focus:ring-1 focus:ring-[#c28b00] w-48"
+                  onFocus={() => setIsStaffMenuOpen(true)}
+                  onChange={(e) => {
+                    setStaffSearchQuery(e.target.value);
+                    setIsStaffMenuOpen(true);
+                  }}
+                  placeholder="Click or type staff..."
+                  className="w-full text-xs outline-none bg-transparent placeholder-slate-400 font-medium"
                 />
-                <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${
-                  form.assignedStaff.length > 0 ? 'text-[#c28b00] bg-amber-50' : 'text-red-600 bg-red-50'
-                }`}>
-                  {form.assignedStaff.length > 0 ? `${form.assignedStaff.length} Selected` : 'None Selected *'}
-                </span>
               </div>
+              <ChevronDown className="w-4 h-4 text-slate-400 flex-shrink-0 ml-1" />
             </div>
-            <div className={`flex flex-wrap gap-2 p-1 transition ${errors.assignedStaff ? 'border border-red-500 bg-red-50/20 rounded-lg' : ''}`}>
-              {visibleStaffOptions.map((staff) => {
-                const isSelected = form.assignedStaff.includes(staff);
-                return (
+
+            {/* Floating Dropdown List */}
+            {isStaffMenuOpen && (
+              <div className="absolute z-40 left-0 right-0 mt-1 bg-white border border-amber-200 rounded-xl shadow-xl max-h-56 overflow-y-auto divide-y divide-slate-100 text-xs">
+                {filteredStaffOptions.length === 0 ? (
+                  <div className="p-3 text-slate-400 text-center font-semibold">No matching staff found</div>
+                ) : (
+                  filteredStaffOptions.map((s) => {
+                    const isSelected = form.assignedStaff.includes(s.name);
+                    return (
+                      <div
+                        key={s.name}
+                        onClick={() => handleStaffToggle(s.name)}
+                        className={`p-2.5 hover:bg-amber-50 flex items-center justify-between cursor-pointer transition ${
+                          isSelected ? 'bg-amber-50/80 font-bold' : ''
+                        }`}
+                      >
+                        <div>
+                          <div className="font-bold text-slate-800 text-xs">{s.display}</div>
+                          <div className="text-[11px] text-slate-500">{s.role}</div>
+                        </div>
+                        <div className={`w-5 h-5 rounded-md border flex items-center justify-center transition ${
+                          isSelected ? 'bg-[#c28b00] border-[#c28b00] text-white font-extrabold' : 'border-slate-300 bg-white'
+                        }`}>
+                          {isSelected && <Check className="w-3.5 h-3.5 stroke-[3]" />}
+                        </div>
+                      </div>
+                    );
+                  })
+                )}
+              </div>
+            )}
+
+            {/* Selected Staff Removable Badges */}
+            <div className="flex flex-wrap gap-1 mt-1.5">
+              {form.assignedStaff.map((staffName) => (
+                <span
+                  key={staffName}
+                  className="inline-flex items-center gap-1 bg-amber-50 border border-amber-300 text-amber-900 text-[11px] font-semibold px-2 py-0.5 rounded-md shadow-xs"
+                >
+                  <span>{staffName}</span>
                   <button
-                    key={staff}
                     type="button"
-                    onClick={() => handleStaffToggle(staff)}
-                    className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg border text-xs font-semibold transition select-none cursor-pointer ${
-                      isSelected
-                        ? 'bg-amber-50 border-[#c28b00] text-amber-900 shadow-xs ring-1 ring-amber-200'
-                        : 'bg-white border-slate-200 text-slate-600 hover:border-slate-300 hover:bg-slate-100'
-                    }`}
+                    onClick={() => handleStaffToggle(staffName)}
+                    className="hover:text-red-600 font-bold ml-0.5 text-xs cursor-pointer"
                   >
-                    <span className={`w-2 h-2 rounded-full ${isSelected ? 'bg-[#c28b00]' : 'bg-slate-300'}`} />
-                    <span>{staff}</span>
-                    {isSelected && <Check className="w-3 h-3 text-[#c28b00]" />}
+                    <X className="w-3 h-3" />
                   </button>
-                );
-              })}
+                </span>
+              ))}
             </div>
             {errors.assignedStaff && <p className="text-[11px] font-bold text-red-600 mt-1">{errors.assignedStaff}</p>}
           </div>
@@ -347,7 +393,7 @@ export default function NewJobFilePage() {
         {/* Section 2: 6-Column Grid */}
         <div className="border-t border-slate-100 pt-4 space-y-4">
           <div className="font-extrabold text-slate-800 text-sm">
-            Initial Deposit (6 Columns)
+            Initial Deposit
           </div>
           <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-4">
             <div className="lg:col-span-1">

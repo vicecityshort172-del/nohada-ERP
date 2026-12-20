@@ -2,7 +2,7 @@
 
 import React, { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { FolderPlus, Search, ShieldCheck, UserCheck, Check, Users } from 'lucide-react';
+import { FolderPlus, Search, ShieldCheck, UserCheck, Check, Users, ChevronDown, X } from 'lucide-react';
 import { apiFetch } from '@/lib/api';
 import { useToast } from '@/components/ui/Toast';
 
@@ -13,16 +13,16 @@ interface ClientSummary {
 }
 
 const ALL_OPERATIONS_STAFF = [
-  'Imran (Operations)',
-  'Sofia (Clearing)',
-  'Tofik (Transit)',
-  'Abera (Customs)',
-  'Kibrom (Finance)',
-  'Zelalem (Documentation)',
-  'Dawit (Port Ops)',
-  'Mekonnen (Logistics)',
-  'Beni (Follow-up)',
-  'Henok (Customs Clearance)'
+  { name: 'Imran (Operations)', display: 'Imran', role: 'Operations & Admin' },
+  { name: 'Sofia (Clearing)', display: 'Sofia', role: 'Operations & Clearing' },
+  { name: 'Tofik (Transit)', display: 'Tofik', role: 'Transit Follow-up' },
+  { name: 'Abera (Customs)', display: 'Abera', role: 'Customs Officer' },
+  { name: 'Kibrom (Finance)', display: 'Kibrom', role: 'Finance & Accounts' },
+  { name: 'Zelalem (Documentation)', display: 'Zelalem', role: 'Docs Specialist' },
+  { name: 'Dawit (Port Ops)', display: 'Dawit', role: 'Mojo Port Coordinator' },
+  { name: 'Mekonnen (Logistics)', display: 'Mekonnen', role: 'Logistics Supervisor' },
+  { name: 'Beni (Follow-up)', display: 'Beni', role: 'Customs Representative' },
+  { name: 'Henok (Customs Clearance)', display: 'Henok', role: 'Clearing Agent' }
 ];
 
 export default function NewJobPage() {
@@ -37,6 +37,8 @@ export default function NewJobPage() {
   const [clientName, setClientName] = useState('');
   const [assignedStaffList, setAssignedStaffList] = useState<string[]>(['Imran (Operations)']);
   const [staffSearchQuery, setStaffSearchQuery] = useState('');
+  const [isStaffMenuOpen, setIsStaffMenuOpen] = useState(false);
+
   const [division, setDivision] = useState('ABM');
   const [fileRefNumber, setFileRefNumber] = useState('');
   const [decNumber, setDecNumber] = useState('');
@@ -75,9 +77,9 @@ export default function NewJobPage() {
     ? clients.filter((c) => (c.clientName || '').toLowerCase().includes(consigneeName.toLowerCase())).slice(0, 6)
     : [];
 
-  const handleStaffToggle = (staff: string) => {
+  const handleStaffToggle = (staffName: string) => {
     setAssignedStaffList((prev) => {
-      const next = prev.includes(staff) ? prev.filter((s) => s !== staff) : [...prev, staff];
+      const next = prev.includes(staffName) ? prev.filter((s) => s !== staffName) : [...prev, staffName];
       if (next.length > 0) {
         setErrors((errs) => {
           const updated = { ...errs };
@@ -89,12 +91,10 @@ export default function NewJobPage() {
     });
   };
 
-  const visibleStaffOptions = ALL_OPERATIONS_STAFF.filter((staff, idx) => {
-    if (staffSearchQuery.trim()) {
-      return staff.toLowerCase().includes(staffSearchQuery.toLowerCase()) || assignedStaffList.includes(staff);
-    }
-    // Default show top 3 + any currently assigned staff
-    return idx < 3 || assignedStaffList.includes(staff);
+  const filteredStaffOptions = ALL_OPERATIONS_STAFF.filter((s) => {
+    if (!staffSearchQuery.trim()) return true;
+    const q = staffSearchQuery.toLowerCase();
+    return s.name.toLowerCase().includes(q) || s.role.toLowerCase().includes(q);
   });
 
   const validateField = (field: string, val: string, labelMsg: string) => {
@@ -222,7 +222,7 @@ export default function NewJobPage() {
           </div>
           <div className="p-6 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
             {/* 1. Consignee Name */}
-            <div className="lg:col-span-2 relative">
+            <div className="relative">
               <label className={`block font-semibold mb-1.5 ${errors.consigneeName ? 'text-red-600 font-bold' : 'text-slate-600'}`}>
                 Consignee Name *
               </label>
@@ -290,49 +290,94 @@ export default function NewJobPage() {
               {errors.clientName && <p className="text-[11px] font-bold text-red-600 mt-1">{errors.clientName}</p>}
             </div>
 
-            {/* 3. Assigned Staff with Search & 3 Defaults */}
-            <div className="lg:col-span-3 border border-slate-200 rounded-xl p-3 bg-slate-50/50 space-y-2">
-              <div className="flex items-center justify-between gap-2">
-                <label className={`font-semibold flex items-center gap-1.5 ${errors.assignedStaff ? 'text-red-600 font-bold' : 'text-slate-700'}`}>
-                  <Users className="w-3.5 h-3.5 text-sky-600" />
-                  <span>Assigned Staff *</span>
+            {/* 3. Assigned Staff * (Right next to Client Name in Row 1!) */}
+            <div className="relative">
+              <div className="flex items-center justify-between mb-1.5">
+                <label className={`font-semibold ${errors.assignedStaff ? 'text-red-600 font-bold' : 'text-slate-700'}`}>
+                  Assigned Staff *
                 </label>
-                <div className="flex items-center gap-2">
+                <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${
+                  assignedStaffList.length > 0 ? 'text-sky-700 bg-sky-100' : 'text-red-600 bg-red-100'
+                }`}>
+                  {assignedStaffList.length > 0 ? `${assignedStaffList.length} Selected` : 'None *'}
+                </span>
+              </div>
+
+              {/* Dropdown Trigger Styled Like Screenshot */}
+              <div
+                onClick={() => setIsStaffMenuOpen(!isStaffMenuOpen)}
+                className={`w-full border rounded-lg px-3 py-2 text-xs bg-white flex items-center justify-between cursor-pointer transition min-h-[38px] ${
+                  errors.assignedStaff
+                    ? 'border-red-500 bg-red-50/20'
+                    : 'border-slate-300 hover:border-sky-400 focus-within:ring-2 focus-within:ring-sky-400'
+                }`}
+              >
+                <div className="flex items-center gap-1.5 flex-1 overflow-hidden">
+                  <Search className="w-3.5 h-3.5 text-slate-400 flex-shrink-0" />
                   <input
                     type="text"
                     value={staffSearchQuery}
-                    onChange={(e) => setStaffSearchQuery(e.target.value)}
-                    placeholder="Search ops staff (20+)..."
-                    className="text-xs px-2.5 py-1.5 border border-slate-300 rounded-lg bg-white focus:outline-none focus:ring-1 focus:ring-sky-400 w-48"
+                    onFocus={() => setIsStaffMenuOpen(true)}
+                    onChange={(e) => {
+                      setStaffSearchQuery(e.target.value);
+                      setIsStaffMenuOpen(true);
+                    }}
+                    placeholder="Click or type staff..."
+                    className="w-full text-xs outline-none bg-transparent placeholder-slate-400 font-medium"
                   />
-                  <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${
-                    assignedStaffList.length > 0 ? 'text-sky-700 bg-sky-100' : 'text-red-600 bg-red-100'
-                  }`}>
-                    {assignedStaffList.length > 0 ? `${assignedStaffList.length} Selected` : 'None Selected *'}
-                  </span>
                 </div>
+                <ChevronDown className="w-4 h-4 text-slate-400 flex-shrink-0 ml-1" />
               </div>
 
-              <div className={`flex flex-wrap gap-2 p-1 transition ${errors.assignedStaff ? 'border border-red-500 bg-red-50/20 rounded-lg' : ''}`}>
-                {visibleStaffOptions.map((staff) => {
-                  const isSelected = assignedStaffList.includes(staff);
-                  return (
+              {/* Floating Dropdown List */}
+              {isStaffMenuOpen && (
+                <div className="absolute z-40 left-0 right-0 mt-1 bg-white border border-sky-200 rounded-xl shadow-xl max-h-56 overflow-y-auto divide-y divide-slate-100 text-xs">
+                  {filteredStaffOptions.length === 0 ? (
+                    <div className="p-3 text-slate-400 text-center font-semibold">No matching staff found</div>
+                  ) : (
+                    filteredStaffOptions.map((s) => {
+                      const isSelected = assignedStaffList.includes(s.name);
+                      return (
+                        <div
+                          key={s.name}
+                          onClick={() => handleStaffToggle(s.name)}
+                          className={`p-2.5 hover:bg-sky-50 flex items-center justify-between cursor-pointer transition ${
+                            isSelected ? 'bg-sky-50/80 font-bold' : ''
+                          }`}
+                        >
+                          <div>
+                            <div className="font-bold text-slate-800 text-xs">{s.display}</div>
+                            <div className="text-[11px] text-slate-500">{s.role}</div>
+                          </div>
+                          <div className={`w-5 h-5 rounded-md border flex items-center justify-center transition ${
+                            isSelected ? 'bg-sky-600 border-sky-600 text-white font-extrabold' : 'border-slate-300 bg-white'
+                          }`}>
+                            {isSelected && <Check className="w-3.5 h-3.5 stroke-[3]" />}
+                          </div>
+                        </div>
+                      );
+                    })
+                  )}
+                </div>
+              )}
+
+              {/* Selected Staff Removable Badges */}
+              <div className="flex flex-wrap gap-1 mt-1.5">
+                {assignedStaffList.map((staffName) => (
+                  <span
+                    key={staffName}
+                    className="inline-flex items-center gap-1 bg-sky-100 border border-sky-300 text-sky-800 text-[11px] font-semibold px-2.5 py-1 rounded-lg shadow-xs"
+                  >
+                    <span>{staffName}</span>
                     <button
-                      key={staff}
                       type="button"
-                      onClick={() => handleStaffToggle(staff)}
-                      className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg border text-xs font-semibold transition select-none cursor-pointer ${
-                        isSelected
-                          ? 'bg-sky-50 border-sky-400 text-sky-900 shadow-xs ring-1 ring-sky-200'
-                          : 'bg-white border-slate-200 text-slate-600 hover:border-slate-300 hover:bg-slate-100'
-                      }`}
+                      onClick={() => handleStaffToggle(staffName)}
+                      className="hover:text-red-600 font-bold ml-0.5 text-xs cursor-pointer"
                     >
-                      <span className={`w-2 h-2 rounded-full ${isSelected ? 'bg-sky-500' : 'bg-slate-300'}`} />
-                      <span>{staff}</span>
-                      {isSelected && <Check className="w-3 h-3 text-sky-600" />}
+                      <X className="w-3 h-3" />
                     </button>
-                  );
-                })}
+                  </span>
+                ))}
               </div>
               {errors.assignedStaff && <p className="text-[11px] font-bold text-red-600 mt-1">{errors.assignedStaff}</p>}
             </div>

@@ -7036,56 +7036,144 @@ function selectReturningClient(client) {
   if (box) box.classList.add('hidden');
 }
 
-function updateStaffPillStyles() {
-  const pills = document.querySelectorAll('#njStaffMultiContainer .nj-staff-pill');
-  let selectedCount = 0;
-  pills.forEach(pill => {
-    const cb = pill.querySelector('input[type="checkbox"]');
-    const dot = pill.querySelector('span:first-of-type');
-    if (cb && cb.checked) {
-      selectedCount++;
-      pill.className = 'nj-staff-pill flex items-center gap-1.5 px-3 py-1.5 rounded-lg border text-xs font-semibold cursor-pointer transition select-none bg-sky-50 border-sky-400 text-sky-900 shadow-xs ring-1 ring-sky-200';
-      if (dot) dot.className = 'w-2 h-2 rounded-full bg-sky-500 inline-block';
-    } else {
-      pill.className = 'nj-staff-pill flex items-center gap-1.5 px-3 py-1.5 rounded-lg border text-xs font-semibold cursor-pointer transition select-none bg-white border-slate-200 text-slate-600 hover:border-slate-300 hover:bg-slate-100';
-      if (dot) dot.className = 'w-2 h-2 rounded-full bg-slate-300 inline-block';
-    }
-  });
+let selectedStaffSet = new Set(['Imran (Operations)']);
 
+const ALL_STAFF_LIST = [
+  { name: 'Imran (Operations)', display: 'Imran', role: 'Operations & Admin' },
+  { name: 'Sofia (Clearing)', display: 'Sofia', role: 'Operations & Clearing' },
+  { name: 'Tofik (Transit)', display: 'Tofik', role: 'Transit Follow-up' },
+  { name: 'Abera (Customs)', display: 'Abera', role: 'Customs Officer' },
+  { name: 'Kibrom (Finance)', display: 'Kibrom', role: 'Finance & Accounts' },
+  { name: 'Zelalem (Documentation)', display: 'Zelalem', role: 'Docs Specialist' },
+  { name: 'Dawit (Port Ops)', display: 'Dawit', role: 'Mojo Port Coordinator' },
+  { name: 'Mekonnen (Logistics)', display: 'Mekonnen', role: 'Logistics Supervisor' },
+  { name: 'Beni (Follow-up)', display: 'Beni', role: 'Customs Representative' },
+  { name: 'Henok (Customs Clearance)', display: 'Henok', role: 'Clearing Agent' }
+];
+
+function renderStaffDropdown(query = '') {
+  const menu = document.getElementById('njStaffDropdownMenu');
+  if (!menu) return;
+  const q = query.toLowerCase().trim();
+
+  const filtered = ALL_STAFF_LIST.filter(s =>
+    !q || s.name.toLowerCase().includes(q) || s.role.toLowerCase().includes(q)
+  );
+
+  if (filtered.length === 0) {
+    menu.innerHTML = `<div class="p-3 text-slate-400 text-center font-semibold text-xs">No matching staff found</div>`;
+    return;
+  }
+
+  menu.innerHTML = filtered.map(s => {
+    const isSelected = selectedStaffSet.has(s.name);
+    return `
+      <div onclick="toggleStaffSelection('${escapeHtml(s.name)}', event)" class="p-2.5 hover:bg-sky-50 flex items-center justify-between cursor-pointer transition ${isSelected ? 'bg-sky-50/80 font-bold' : ''}">
+        <div>
+          <div class="font-bold text-slate-800 text-xs">${escapeHtml(s.display || s.name)}</div>
+          <div class="text-[11px] text-slate-500">${escapeHtml(s.role)}</div>
+        </div>
+        <div class="w-5 h-5 rounded-md border flex items-center justify-center transition ${isSelected ? 'bg-sky-600 border-sky-600 text-white font-extrabold' : 'border-slate-300 bg-white'}">
+          ${isSelected ? '✓' : ''}
+        </div>
+      </div>
+    `;
+  }).join('');
+}
+
+function renderSelectedStaffChips() {
+  const chipsContainer = document.getElementById('njSelectedStaffChips');
   const badge = document.getElementById('njStaffCountBadge');
-  const container = document.getElementById('njStaffMultiContainer');
+  const trigger = document.getElementById('njStaffDropdownTrigger');
+
+  if (chipsContainer) {
+    chipsContainer.innerHTML = Array.from(selectedStaffSet).map(s => `
+      <span class="inline-flex items-center gap-1 bg-sky-100 border border-sky-300 text-sky-800 text-[11px] font-semibold px-2.5 py-1 rounded-lg shadow-xs">
+        ${escapeHtml(s)}
+        <button type="button" onclick="removeStaffSelection('${escapeHtml(s)}', event)" class="hover:text-red-600 font-bold ml-0.5 text-xs cursor-pointer">×</button>
+      </span>
+    `).join('');
+  }
+
   if (badge) {
-    if (selectedCount > 0) {
-      badge.textContent = `${selectedCount} Selected`;
+    const count = selectedStaffSet.size;
+    if (count > 0) {
+      badge.textContent = `${count} Selected`;
       badge.className = 'text-[10px] font-bold text-sky-700 bg-sky-100 px-2 py-0.5 rounded-full';
-      if (container) clearFieldInvalid(container);
+      if (trigger) clearFieldInvalid(trigger);
     } else {
-      badge.textContent = '0 Selected (Required *)';
+      badge.textContent = 'None Selected (Required *)';
       badge.className = 'text-[10px] font-bold text-rose-600 bg-rose-100 px-2 py-0.5 rounded-full';
     }
   }
 }
 
-function filterStaffPills(query) {
-  const q = (query || '').toLowerCase().trim();
-  const pills = document.querySelectorAll('#njStaffMultiContainer .nj-staff-pill');
-  pills.forEach(pill => {
-    const labelText = (pill.querySelector('.staff-label')?.textContent || pill.textContent || '').toLowerCase();
-    const cb = pill.querySelector('input[type="checkbox"]');
-    if (!q) {
-      pill.classList.remove('hidden');
-    } else {
-      if (labelText.includes(q) || (cb && cb.checked)) {
-        pill.classList.remove('hidden');
-      } else {
-        pill.classList.add('hidden');
-      }
-    }
-  });
+function openStaffDropdown() {
+  const menu = document.getElementById('njStaffDropdownMenu');
+  if (menu) {
+    menu.classList.remove('hidden');
+    const input = document.getElementById('njStaffSearchInput');
+    renderStaffDropdown(input?.value || '');
+  }
 }
+
+function toggleStaffDropdown(e) {
+  if (e) e.stopPropagation();
+  const menu = document.getElementById('njStaffDropdownMenu');
+  if (!menu) return;
+  if (menu.classList.contains('hidden')) {
+    openStaffDropdown();
+  } else {
+    menu.classList.add('hidden');
+  }
+}
+
+function filterStaffDropdown(query) {
+  openStaffDropdown();
+  renderStaffDropdown(query);
+}
+
+function toggleStaffSelection(staffName, e) {
+  if (e) e.stopPropagation();
+  if (selectedStaffSet.has(staffName)) {
+    selectedStaffSet.delete(staffName);
+  } else {
+    selectedStaffSet.add(staffName);
+  }
+  renderStaffDropdown(document.getElementById('njStaffSearchInput')?.value || '');
+  renderSelectedStaffChips();
+}
+
+function removeStaffSelection(staffName, e) {
+  if (e) e.stopPropagation();
+  selectedStaffSet.delete(staffName);
+  renderStaffDropdown(document.getElementById('njStaffSearchInput')?.value || '');
+  renderSelectedStaffChips();
+}
+
+// Close staff dropdown when clicking outside
+document.addEventListener('click', (e) => {
+  const wrapper = document.getElementById('njStaffFieldWrapper');
+  const menu = document.getElementById('njStaffDropdownMenu');
+  if (wrapper && menu && !wrapper.contains(e.target)) {
+    menu.classList.add('hidden');
+  }
+});
+
+// Initial load render of selected staff chips
+document.addEventListener('DOMContentLoaded', () => {
+  renderSelectedStaffChips();
+});
 
 function validateRequiredField(el, message) {
   if (!el) return;
+  const val = (el.value || '').trim();
+  if (!val) {
+    markFieldInvalid(el, message || 'This field is required *');
+  } else {
+    clearFieldInvalid(el);
+  }
+}
   const val = (el.value || '').trim();
   if (!val) {
     markFieldInvalid(el, message || 'This field is required *');
@@ -8043,6 +8131,10 @@ function resetNewJobForm() {
   const suggBox = document.getElementById('njClientSuggestions');
   if (suggBox) suggBox.classList.add('hidden');
   clearAttachment('newjobDeposit');
+  selectedStaffSet = new Set(['Imran (Operations)']);
+  renderSelectedStaffChips();
+  const staffSearchInp = document.getElementById('njStaffSearchInput');
+  if (staffSearchInp) staffSearchInp.value = '';
   clearNewJobValidation();
 }
 
@@ -8066,16 +8158,15 @@ async function submitNewJobFromPage() {
   const tinEl = document.getElementById('njTin');
   const phoneEl = document.getElementById('njPhone');
   const portOtherEl = document.getElementById('njPortOther');
-  const staffContainerEl = document.getElementById('njStaffMultiContainer');
+  const staffTriggerEl = document.getElementById('njStaffDropdownTrigger');
 
   const consigneeName = (consigneeEl?.value || '').trim();
   const clientName = (clientNameEl?.value || '').trim();
   const consigneeTin = (tinEl?.value || '').trim();
   const consigneePhone = (phoneEl?.value || '').trim();
 
-  // Selected Assigned Staff (1, 2, 3 or more)
-  const checkedStaffEls = document.querySelectorAll('input[name="njStaffCheck"]:checked');
-  const selectedStaffList = Array.from(checkedStaffEls).map(cb => cb.value);
+  // Selected Assigned Staff from selectedStaffSet
+  const selectedStaffList = Array.from(selectedStaffSet);
   const assignedStaff = selectedStaffList.join(', ');
 
   let operationPort = document.getElementById('njPortSelect')?.value || 'MOJ';
@@ -8117,9 +8208,9 @@ async function submitNewJobFromPage() {
 
   if (!consigneeName) { markFieldInvalid(consigneeEl, 'Consignee Name is required *'); firstInvalid = firstInvalid || consigneeEl; }
   if (!clientName) { markFieldInvalid(clientNameEl, 'Client Name is required *'); firstInvalid = firstInvalid || clientNameEl; }
-  if (selectedStaffList.length === 0 && staffContainerEl) {
-    markFieldInvalid(staffContainerEl, 'Please assign at least 1 staff member *');
-    firstInvalid = firstInvalid || staffContainerEl;
+  if (selectedStaffList.length === 0 && staffTriggerEl) {
+    markFieldInvalid(staffTriggerEl, 'Please assign at least 1 staff member *');
+    firstInvalid = firstInvalid || staffTriggerEl;
   }
   if (!consigneeTin) { markFieldInvalid(tinEl, 'TIN Number is required *'); firstInvalid = firstInvalid || tinEl; }
   if (!consigneePhone) { markFieldInvalid(phoneEl, 'Phone Number is required *'); firstInvalid = firstInvalid || phoneEl; }
