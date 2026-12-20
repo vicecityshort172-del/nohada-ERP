@@ -5,26 +5,29 @@
 let dehabEditingEmpId = null;
 let dehabEmpModalTab = 'basic';
 let activeAttendanceTab = 'scanner';
+let hrEmpCurrentPage = 1;
+const hrEmpPageSize = 10;
 
-function renderDehabEmployeesTable() {
-  const empHead = document.getElementById('hrEmpHead');
-  const empBody = document.getElementById('hrEmpBody');
-  if (!empHead || !empBody) return;
+function setHrEmpPage(page) {
+  hrEmpCurrentPage = page;
+  renderDehabEmployeesTable();
+}
 
-  empHead.innerHTML = `<tr class="bg-slate-50 border-b border-slate-200 text-[11px] font-bold text-slate-700">
-    <th class="py-3 px-4">Code</th><th class="py-3 px-4">Full Name</th><th class="py-3 px-4">Phone</th>
-    <th class="py-3 px-4">Job Title</th><th class="py-3 px-4">Worker Type</th><th class="py-3 px-4">Department</th>
-    <th class="py-3 px-4">Status</th><th class="py-3 px-4 text-right">Actions</th>
-  </tr>`;
-
+function getFilteredHrEmployees() {
   const q = (document.getElementById('hrEmpSearch')?.value || '').toLowerCase().trim();
   const deptF = (document.getElementById('hrEmpDeptFilter')?.value || '').toLowerCase();
   const typeF = (document.getElementById('hrEmpTypeFilter')?.value || '').toUpperCase();
   const statF = (document.getElementById('hrEmpStatusFilter')?.value || '').toUpperCase();
 
-  const list = (cachedHrData.employees || []).filter(e => {
+  return (cachedHrData.employees || []).filter(e => {
     if (deptF && (e.department || '').toLowerCase() !== deptF) return false;
-    if (typeF && (e.employmentType || 'PERMANENT').toUpperCase() !== typeF) return false;
+    if (typeF) {
+      if (typeF === 'COMMISSION') {
+        if (!['COMMISSION', 'BOTH'].includes((e.payType || '').toUpperCase())) return false;
+      } else if ((e.employmentType || 'PERMANENT').toUpperCase() !== typeF) {
+        return false;
+      }
+    }
     if (statF && (e.status || 'ACTIVE').toUpperCase() !== statF) return false;
     if (!q) return true;
     return (
@@ -34,38 +37,106 @@ function renderDehabEmployeesTable() {
       (e.roleTitle || '').toLowerCase().includes(q)
     );
   });
+}
 
-  empBody.innerHTML = list.length === 0
-    ? `<tr><td colspan="8" class="py-8 text-center text-slate-400">No employees match the current filter.</td></tr>`
-    : list.map(e => {
+function exportHrEmployeesCsv() {
+  const list = getFilteredHrEmployees();
+  if (!list.length) return alert('No employees to export.');
+  const headers = ['CODE', 'FULL NAME', 'PHONE', 'JOB TITLE', 'DEPARTMENT', 'GRADE', 'WORKER TYPE', 'PAY TYPE', 'BASE SALARY (ETB)', 'ALLOWANCE (ETB)', 'TIN', 'PENSION NO', 'BANK', 'ACCOUNT', 'HIRE DATE', 'STATUS'];
+  const rows = list.map(e => [
+    e.employeeCode || '', e.fullName || '', e.phone || '', e.roleTitle || '', e.department || '',
+    e.grade || '', e.employmentType || 'PERMANENT', e.payType || 'SALARIED',
+    e.basicSalary || 0, e.monthlyAllowance || 0, e.tinNumber || '', e.pensionNumber || '',
+    e.bankName || '', e.bankAccount || '', e.hireDate || '', e.status || 'ACTIVE'
+  ]);
+  if (typeof downloadCsv === 'function') {
+    downloadCsv(`nohada_hr_employees_${new Date().toISOString().split('T')[0]}.csv`, headers, rows);
+  }
+}
+
+function renderDehabEmployeesTable() {
+  const empHead = document.getElementById('hrEmpHead');
+  const empBody = document.getElementById('hrEmpBody');
+  if (!empHead || !empBody) return;
+
+  empHead.innerHTML = `<tr>
+    <th>Code</th><th>Full Name</th><th>Phone</th>
+    <th>Job Title &amp; Grade</th><th>Type</th><th>Department</th>
+    <th class="text-right">Base Salary</th><th>Status</th><th class="text-right">Actions</th>
+  </tr>`;
+
+  const list = getFilteredHrEmployees();
+  const total = list.length;
+  const totalPages = Math.ceil(total / hrEmpPageSize) || 1;
+  if (hrEmpCurrentPage > totalPages) hrEmpCurrentPage = totalPages;
+  if (hrEmpCurrentPage < 1) hrEmpCurrentPage = 1;
+  const start = (hrEmpCurrentPage - 1) * hrEmpPageSize;
+  const pageItems = list.slice(start, start + hrEmpPageSize);
+
+  const countEl = document.getElementById('hrEmpEntriesCount');
+  if (countEl) countEl.textContent = total > 0 ? `Showing ${start + 1} to ${Math.min(start + hrEmpPageSize, total)} of ${total} employees` : 'Showing 0 of 0 employees';
+  if (typeof renderPaginationControls === 'function') {
+    renderPaginationControls('hrEmpPaginationControls', hrEmpCurrentPage, totalPages, 'setHrEmpPage');
+  }
+
+  empBody.innerHTML = pageItems.length === 0
+    ? `<tr><td colspan="9" class="py-8 text-center text-slate-400">No employees match the current filter.</td></tr>`
+    : pageItems.map(e => {
       const wt = (e.employmentType || 'PERMANENT').toUpperCase();
-      const wtBadge = wt === 'PERMANENT'
-        ? '<span class="px-2 py-0.5 rounded bg-sky-100 text-sky-700 font-bold text-[10px]">Permanent</span>'
-        : `<span class="px-2 py-0.5 rounded bg-amber-100 text-amber-800 font-bold text-[10px]">${wt}</span>`;
+      const isComm = (e.payType || '').toUpperCase() === 'COMMISSION';
+      const wtBadge = isComm
+        ? '<span class="px-2 py-0.5 rounded bg-amber-50 border border-amber-200 text-amber-800 font-bold text-[10px]">Commission</span>'
+        : wt === 'PERMANENT'
+          ? '<span class="px-2 py-0.5 rounded bg-sky-50 border border-sky-200 text-[#0284c7] font-bold text-[10px]">Permanent</span>'
+          : `<span class="px-2 py-0.5 rounded bg-slate-100 text-slate-700 font-bold text-[10px]">${wt}</span>`;
       const st = (e.status || 'ACTIVE').toUpperCase();
       const stBadge = st === 'ACTIVE'
-        ? '<span class="px-2 py-0.5 rounded bg-emerald-600 text-white font-bold text-[10px]">ACTIVE</span>'
-        : `<span class="px-2 py-0.5 rounded bg-slate-200 text-slate-700 font-bold text-[10px]">${st}</span>`;
+        ? '<span class="px-2 py-0.5 rounded bg-emerald-50 border border-emerald-200 text-emerald-700 font-bold text-[10px]">ACTIVE</span>'
+        : `<span class="px-2 py-0.5 rounded bg-slate-100 text-slate-600 font-bold text-[10px]">${st}</span>`;
       return `<tr class="hover:bg-slate-50">
-        <td class="py-3 px-4 font-bold text-[#0d6efd]">${e.employeeCode || 'EMP-001'}</td>
-        <td class="py-3 px-4 font-semibold text-slate-900">${e.fullName}</td>
-        <td class="py-3 px-4 text-slate-600">${e.phone || '—'}</td>
-        <td class="py-3 px-4 text-slate-700">${e.roleTitle || '—'}</td>
-        <td class="py-3 px-4">${wtBadge}</td>
-        <td class="py-3 px-4 text-slate-700">${e.department || '—'}</td>
-        <td class="py-3 px-4">${stBadge}</td>
-        <td class="py-3 px-4 text-right whitespace-nowrap">
-          <div class="inline-flex items-center gap-1.5">
+        <td class="font-bold text-[#0284c7] font-mono">${escapeHtml(e.employeeCode || 'EMP-001')}</td>
+        <td class="font-bold text-slate-900">${escapeHtml(e.fullName)}</td>
+        <td class="text-slate-600 font-mono">${escapeHtml(e.phone || '—')}</td>
+        <td><div class="font-semibold text-slate-800">${escapeHtml(e.roleTitle || '—')}</div>${e.grade ? `<span class="text-[10px] font-bold text-[#0284c7]">${escapeHtml(e.grade)}</span>` : ''}</td>
+        <td>${wtBadge}</td>
+        <td class="text-slate-700">${escapeHtml(e.department || '—')}</td>
+        <td class="text-right font-bold tabular-nums">${isComm ? `${Number(e.commissionPerContainer || 0).toLocaleString()}/ctr` : `${Number(e.basicSalary || 0).toLocaleString()} ETB`}</td>
+        <td>${stBadge}</td>
+        <td class="text-right whitespace-nowrap">
+          <div class="inline-flex items-center gap-1">
             <button onclick="openDehabEmployeeProfile('${e.id}')" title="View Profile" class="p-1.5 text-slate-500 hover:text-[#0284c7] hover:bg-sky-50 rounded cursor-pointer"><i data-lucide="eye" class="w-3.5 h-3.5"></i></button>
-            <button onclick="openDehabIdBadge('${e.id}')" title="ID Badge" class="px-2 py-1 border border-slate-200 text-slate-700 rounded hover:bg-slate-50 text-[11px] font-semibold cursor-pointer">ID Badge</button>
-            <button onclick="openDehabEmployeeModal('${e.id}')" title="Edit" class="p-1.5 text-slate-500 hover:text-amber-600 hover:bg-amber-50 rounded cursor-pointer"><i data-lucide="pencil" class="w-3.5 h-3.5"></i></button>
+            <button onclick="openDehabIdBadge('${e.id}')" title="ID Badge" class="px-2 py-1 border border-slate-200 text-slate-700 rounded hover:bg-slate-50 text-[10px] font-bold cursor-pointer">ID</button>
+            <button onclick="openDehabEmployeeModal('${e.id}')" title="Edit" class="p-1.5 text-slate-500 hover:text-[#0284c7] hover:bg-sky-50 rounded cursor-pointer"><i data-lucide="pencil" class="w-3.5 h-3.5"></i></button>
             <button onclick="printDehabEmployeeProfile('${e.id}')" title="Print Profile" class="p-1.5 text-slate-500 hover:text-slate-800 hover:bg-slate-100 rounded cursor-pointer"><i data-lucide="printer" class="w-3.5 h-3.5"></i></button>
-            <button onclick="deleteHrItem('employees','${e.id}')" title="Delete" class="p-1.5 text-slate-500 hover:text-rose-600 hover:bg-rose-50 rounded cursor-pointer"><i data-lucide="trash-2" class="w-3.5 h-3.5"></i></button>
+            <button onclick="deleteHrItem('employees','${e.id}')" title="Delete" class="p-1.5 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded cursor-pointer"><i data-lucide="trash-2" class="w-3.5 h-3.5"></i></button>
           </div>
         </td>
       </tr>`;
     }).join('');
   if (typeof refreshIcons === 'function') refreshIcons();
+}
+
+function onDehabEmpGradeChange() {
+  const gradeCode = document.getElementById('dehabEmpGrade')?.value || '';
+  const hintEl = document.getElementById('dehabEmpGradeBandHint');
+  const salaryVal = Number(document.getElementById('dehabEmpSalary')?.value || 0);
+  const g = (cachedHrData?.grades || []).find(x => x.code === gradeCode);
+  if (!g) {
+    if (hintEl) hintEl.textContent = '';
+    return;
+  }
+  const leaveEl = document.getElementById('dehabEmpLeaveDays');
+  if (leaveEl && !dehabEditingEmpId && g.annualLeaveDays) leaveEl.value = g.annualLeaveDays;
+  const minS = Number(g.minSalary || 0);
+  const maxS = Number(g.maxSalary || 0);
+  let msg = `Grade Band: ${minS.toLocaleString()} – ${maxS.toLocaleString()} ETB · Leave: ${g.annualLeaveDays || 25} days/yr`;
+  if (salaryVal > 0 && maxS > 0 && (salaryVal < minS || salaryVal > maxS)) {
+    msg += ` · ⚠️ Outside grade band!`;
+    if (hintEl) hintEl.className = 'text-[10px] font-bold text-amber-700 mt-1';
+  } else {
+    if (hintEl) hintEl.className = 'text-[10px] font-semibold text-[#0284c7] mt-1';
+  }
+  if (hintEl) hintEl.textContent = msg;
 }
 
 function openDehabEmployeeModal(empId = null) {
@@ -120,12 +191,17 @@ function openDehabEmployeeModal(empId = null) {
       </div>
       <div class="grid grid-cols-2 gap-3">
         <div><label class="block font-bold mb-1">Department</label><select id="dehabEmpDept" class="w-full border border-slate-300 rounded-lg px-3 py-2 bg-white">${deptOpts}</select></div>
-        <div><label class="block font-bold mb-1">Grade &amp; Level</label><select id="dehabEmpGrade" class="w-full border border-slate-300 rounded-lg px-3 py-2 bg-white">${gradeOpts}</select></div>
+        <div>
+          <label class="block font-bold mb-1">Grade &amp; Level</label>
+          <select id="dehabEmpGrade" onchange="onDehabEmpGradeChange()" class="w-full border border-slate-300 rounded-lg px-3 py-2 bg-white">${gradeOpts}</select>
+          <div id="dehabEmpGradeBandHint" class="text-[10px] font-semibold text-[#0284c7] mt-1"></div>
+        </div>
       </div>
-      <div class="grid grid-cols-3 gap-3">
-        <div><label class="block font-bold mb-1">Base Salary (ETB)</label><input type="number" id="dehabEmpSalary" value="${emp?.basicSalary ?? 0}" class="w-full border border-slate-300 rounded-lg px-3 py-2"></div>
-        <div><label class="block font-bold mb-1">Annual Leave (Days/Yr)</label><input type="number" id="dehabEmpLeaveDays" value="${emp?.annualLeaveEntitlement ?? 25}" class="w-full border border-slate-300 rounded-lg px-3 py-2"></div>
-        <div><label class="block font-bold mb-1">Comm./Container (ETB)</label><input type="number" id="dehabEmpComm" value="${emp?.commissionPerContainer ?? 0}" class="w-full border border-slate-300 rounded-lg px-3 py-2"></div>
+      <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
+        <div><label class="block font-bold mb-1">Base Salary (ETB)</label><input type="number" id="dehabEmpSalary" oninput="onDehabEmpGradeChange()" value="${emp?.basicSalary ?? 0}" class="w-full border border-slate-300 rounded-lg px-3 py-2"></div>
+        <div><label class="block font-bold mb-1">Monthly Allowance</label><input type="number" id="dehabEmpAllowance" value="${emp?.monthlyAllowance ?? 0}" class="w-full border border-slate-300 rounded-lg px-3 py-2"></div>
+        <div><label class="block font-bold mb-1">Annual Leave (Days)</label><input type="number" id="dehabEmpLeaveDays" value="${emp?.annualLeaveEntitlement ?? 25}" class="w-full border border-slate-300 rounded-lg px-3 py-2"></div>
+        <div><label class="block font-bold mb-1">Comm./Ctr (ETB)</label><input type="number" id="dehabEmpComm" value="${emp?.commissionPerContainer ?? 0}" class="w-full border border-slate-300 rounded-lg px-3 py-2"></div>
       </div>
       <div class="grid grid-cols-2 gap-3">
         <div><label class="block font-bold mb-1">Hire Date</label><input type="date" id="dehabEmpHire" value="${emp?.hireDate || new Date().toISOString().slice(0, 10)}" class="w-full border border-slate-300 rounded-lg px-3 py-2"></div>
@@ -156,6 +232,7 @@ function openDehabEmployeeModal(empId = null) {
   const saveBtn = document.getElementById('hrModalSubmitBtn');
   if (saveBtn) saveBtn.textContent = 'Save Employee';
   document.getElementById('modalHrForm').classList.remove('hidden');
+  onDehabEmpGradeChange();
   refreshIcons();
 }
 
@@ -166,7 +243,7 @@ function switchDehabEmpTab(tab) {
     const btn = document.getElementById(`dehabEmpTabBtn-${t}`);
     if (btn) {
       btn.className = t === tab
-        ? 'px-3 py-2 text-xs font-bold border-b-2 border-[#0d6efd] text-[#0d6efd] cursor-pointer'
+        ? 'px-3 py-2 text-xs font-bold border-b-2 border-[#0284c7] text-[#0284c7] cursor-pointer'
         : 'px-3 py-2 text-xs font-semibold text-slate-500 cursor-pointer';
     }
   });
@@ -192,6 +269,7 @@ async function saveDehabEmployee() {
     status: document.getElementById('dehabEmpStatus')?.value || 'ACTIVE',
     annualLeaveEntitlement: Number(document.getElementById('dehabEmpLeaveDays')?.value || 25),
     basicSalary: Number(document.getElementById('dehabEmpSalary').value || 0),
+    monthlyAllowance: Number(document.getElementById('dehabEmpAllowance')?.value || 0),
     commissionPerContainer: commRate,
     tinNumber: document.getElementById('dehabEmpTin').value.trim(),
     pensionNumber: document.getElementById('dehabEmpPen').value.trim(),
@@ -241,13 +319,14 @@ function openDehabEmployeeProfile(empId) {
     <div class="bg-slate-50 rounded-xl shadow-2xl w-full max-w-5xl max-h-[90vh] overflow-y-auto border border-slate-200">
       <div class="bg-white px-6 py-4 border-b border-slate-200 flex flex-wrap items-center justify-between gap-3 sticky top-0 z-10">
         <div class="flex items-center gap-3">
-          <div class="w-10 h-10 rounded-lg bg-[#0d6efd] text-white font-extrabold flex items-center justify-center text-base">${(emp.fullName || 'E').charAt(0).toUpperCase()}</div>
+          <div class="w-10 h-10 rounded-lg bg-[#0284c7] text-white font-extrabold flex items-center justify-center text-base">${(emp.fullName || 'E').charAt(0).toUpperCase()}</div>
           <div>
-            <h2 class="text-base font-extrabold text-slate-900">${emp.fullName} <span class="text-xs font-mono text-[#0d6efd] ml-1">${emp.employeeCode || 'EMP-001'}</span></h2>
-            <p class="text-xs text-slate-500">${emp.roleTitle || 'Staff'} · ${emp.department || 'General'} · Bank Details: <strong class="text-slate-700">${emp.bankName || '—'} — ${emp.bankAccount || '—'}</strong></p>
+            <h2 class="text-base font-extrabold text-slate-900">${escapeHtml(emp.fullName)} <span class="text-xs font-mono text-[#0284c7] ml-1">${escapeHtml(emp.employeeCode || 'EMP-001')}</span></h2>
+            <p class="text-xs text-slate-500">${escapeHtml(emp.roleTitle || 'Staff')} · ${escapeHtml(emp.department || 'General')} · Grade: <strong class="text-[#0284c7]">${escapeHtml(emp.grade || '—')}</strong> · Bank: <strong class="text-slate-700">${escapeHtml(emp.bankName || '—')} — ${escapeHtml(emp.bankAccount || '—')}</strong></p>
           </div>
         </div>
         <div class="flex items-center gap-2">
+          <button onclick="document.getElementById('dehabProfileBadgeModal').classList.add('hidden');openDehabEmployeeModal('${emp.id}')" class="px-3 py-1.5 bg-[#0284c7] hover:bg-[#0369a1] text-white rounded-lg text-xs font-bold cursor-pointer">Edit</button>
           <button onclick="openDehabIdBadge('${emp.id}')" class="px-3 py-1.5 border border-slate-300 bg-white hover:bg-slate-50 rounded-lg text-xs font-bold cursor-pointer">ID Badge</button>
           <button onclick="printDehabEmployeeProfile('${emp.id}')" class="px-3 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg text-xs font-bold cursor-pointer">Print</button>
           <button onclick="document.getElementById('dehabProfileBadgeModal').classList.add('hidden')" class="px-3 py-1.5 bg-slate-200 hover:bg-slate-300 text-slate-800 rounded-lg text-xs font-bold cursor-pointer">Close</button>
@@ -255,12 +334,31 @@ function openDehabEmployeeProfile(empId) {
       </div>
 
       <div class="p-6 space-y-4 text-xs">
-        <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 bg-white p-4 rounded-xl border border-slate-200">
-          <div><span class="text-slate-400 block">Phone</span><strong class="text-slate-800">${emp.phone || '—'}</strong></div>
-          <div><span class="text-slate-400 block">TIN / Pension</span><strong class="text-slate-800">${emp.tinNumber || '—'} / ${emp.pensionNumber || '—'}</strong></div>
-          <div><span class="text-slate-400 block">Base Salary</span><strong class="text-emerald-700">ETB ${fmt(emp.basicSalary)}</strong></div>
-          <div><span class="text-slate-400 block">Emergency Contact</span><strong class="text-slate-800">${emp.emergencyContact || '—'} (${emp.emergencyPhone || '—'})</strong></div>
-        </div>
+        ${(() => {
+          const base = Number(emp.basicSalary || 0);
+          const allow = Number(emp.monthlyAllowance || 0);
+          const gross = base + allow;
+          const tax = emp.taxExempt ? 0 : (typeof calcEthTaxClient === 'function' ? Math.round(calcEthTaxClient(base) * 100) / 100 : 0);
+          const pen7 = emp.pensionExempt ? 0 : Math.round(base * 0.07 * 100) / 100;
+          const pen11 = emp.pensionExempt ? 0 : Math.round(base * 0.11 * 100) / 100;
+          const net = Math.max(0, gross - tax - pen7);
+          const empCtr = (cachedHrData.contracts || []).find(c => c.employeeId === emp.id || (c.employeeName || '').toLowerCase() === (emp.fullName || '').toLowerCase());
+          return `
+            <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 bg-white p-4 rounded-xl border border-slate-200">
+              <div><span class="text-slate-400 block">Phone</span><strong class="text-slate-800">${escapeHtml(emp.phone || '—')}</strong></div>
+              <div><span class="text-slate-400 block">TIN / Pension</span><strong class="text-slate-800">${escapeHtml(emp.tinNumber || '—')} / ${escapeHtml(emp.pensionNumber || '—')}</strong></div>
+              <div><span class="text-slate-400 block">Base / Allowance</span><strong class="text-slate-900">ETB ${fmt(base)} / ${fmt(allow)}</strong></div>
+              <div><span class="text-slate-400 block">Emergency Contact</span><strong class="text-slate-800">${escapeHtml(emp.emergencyContact || '—')} (${escapeHtml(emp.emergencyPhone || '—')})</strong></div>
+            </div>
+            <div class="grid grid-cols-2 sm:grid-cols-5 gap-3 bg-sky-50/50 p-4 rounded-xl border border-sky-200/80">
+              <div><span class="text-slate-500 block">Income Tax</span><strong class="text-rose-700">ETB ${fmt(tax)}</strong></div>
+              <div><span class="text-slate-500 block">Emp Pension (7%)</span><strong class="text-rose-700">ETB ${fmt(pen7)}</strong></div>
+              <div><span class="text-slate-500 block">Co. Pension (11%)</span><strong class="text-slate-700">ETB ${fmt(pen11)}</strong></div>
+              <div><span class="text-slate-500 block">Est. Monthly Net</span><strong class="text-emerald-700 font-extrabold">ETB ${fmt(net)}</strong></div>
+              <div><span class="text-slate-500 block">Active Contract</span><strong class="text-[#0284c7]">${empCtr ? `${escapeHtml(empCtr.contractNumber)} (${escapeHtml(empCtr.endDate || 'Indef.')})` : 'None'}</strong></div>
+            </div>
+          `;
+        })()}
 
         <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
           <div class="bg-white rounded-xl border border-slate-200 overflow-hidden">

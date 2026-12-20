@@ -7,15 +7,47 @@ function getHrData(req, res) {
   ensureHrCollections(db);
 
   const today = new Date().toISOString().split('T')[0];
+  const todayMs = new Date(today + 'T00:00:00').getTime();
   const in30Days = new Date(Date.now() + 30 * 86400000).toISOString().split('T')[0];
   const activeEmployees = db.hr.employees.filter(e => (e.status || 'ACTIVE').toUpperCase() === 'ACTIVE');
-  const salariedEmployees = activeEmployees.filter(e => (e.payType || 'SALARIED').toUpperCase() !== 'COMMISSION').length;
+  const salariedList = activeEmployees.filter(e => (e.payType || 'SALARIED').toUpperCase() !== 'COMMISSION');
+  const salariedEmployees = salariedList.length;
   const commissionEmployees = activeEmployees.filter(e => ['COMMISSION', 'BOTH'].includes((e.payType || '').toUpperCase())).length;
-  const activeContracts = db.hr.contracts.filter(c => (c.status || 'ACTIVE').toUpperCase() === 'ACTIVE');
-  const expiringContracts = activeContracts.filter(c => c.endDate && c.endDate >= today && c.endDate <= in30Days);
-  const totalMonthlyPayroll = activeEmployees
-    .filter(e => (e.payType || 'SALARIED').toUpperCase() !== 'COMMISSION')
-    .reduce((s, e) => s + Number(e.basicSalary || 0) + Number(e.monthlyAllowance || 0), 0);
+
+  const enrichedContracts = db.hr.contracts.map(c => {
+    const rawStatus = (c.status || 'ACTIVE').toUpperCase();
+    let daysRemaining = null;
+    let expiryStatus = rawStatus;
+    if (c.endDate) {
+      const endParts = String(c.endDate).slice(0, 10).split('-').map(Number);
+      if (endParts.length === 3) {
+        const endMs = new Date(endParts[0], endParts[1] - 1, endParts[2]).getTime();
+        daysRemaining = Math.ceil((endMs - todayMs) / 86400000);
+        if (rawStatus !== 'TERMINATED') {
+          if (daysRemaining < 0) expiryStatus = 'EXPIRED';
+          else if (daysRemaining <= 30) expiryStatus = 'EXPIRING';
+          else expiryStatus = 'ACTIVE';
+        }
+      }
+    }
+    return { ...c, daysRemaining, expiryStatus };
+  });
+
+  const activeContracts = enrichedContracts.filter(c => c.expiryStatus === 'ACTIVE' || c.expiryStatus === 'EXPIRING');
+  const expiringContracts = enrichedContracts.filter(c => c.expiryStatus === 'EXPIRING').sort((a, b) => (a.daysRemaining ?? 999) - (b.daysRemaining ?? 999));
+  const expiredContractsCount = enrichedContracts.filter(c => c.expiryStatus === 'EXPIRED' || c.expiryStatus === 'TERMINATED').length;
+
+  const totalMonthlyPayroll = salariedList.reduce((s, e) => s + Number(e.basicSalary || 0) + Number(e.monthlyAllowance || 0), 0);
+  const employerPensionTotal = salariedList.reduce((s, e) => s + (e.pensionExempt ? 0 : Math.round(Number(e.basicSalary || 0) * 0.11 * 100) / 100), 0);
+
+  const workforceMix = {
+    permanent: activeEmployees.filter(e => (e.employmentType || 'PERMANENT').toUpperCase() === 'PERMANENT' && (e.payType || 'SALARIED').toUpperCase() !== 'COMMISSION').length,
+    contract: activeEmployees.filter(e => (e.employmentType || '').toUpperCase() === 'CONTRACT').length,
+    daily: activeEmployees.filter(e => (e.employmentType || '').toUpperCase() === 'DAILY_WORKER').length,
+    commission: commissionEmployees,
+    male: activeEmployees.filter(e => String(e.gender || '').toLowerCase().startsWith('m')).length,
+    female: activeEmployees.filter(e => String(e.gender || '').toLowerCase().startsWith('f')).length
+  };
 
   const totalBatchPaid = db.hr.payrollRuns.reduce((s, r) => s + Number(r.totalNetPay || 0), 0);
   const totalIndividualPaid = db.hr.individualPayouts.reduce((s, p) => s + Number(p.amountEtb ?? p.totalPay ?? 0), 0);
@@ -27,10 +59,15 @@ function getHrData(req, res) {
   const totalOtPay = db.hr.overtime.reduce((s, o) => s + Number(o.otPayEtb || 0), 0);
   const activeAdvancesBalance = db.hr.advances.filter(a => a.status === 'ACTIVE').reduce((s, a) => s + Number(a.remainingBalanceEtb || 0), 0);
 
-  const departmentBreakdown = db.hr.departments.map(d => ({
-    ...d,
-    employeeCount: activeEmployees.filter(e => (e.department || '').toLowerCase() === (d.name || '').toLowerCase()).length
-  }));
+  const departmentBreakdown = db.hr.departments.map(d => {
+    const deptStaff = activeEmployees.filter(e => (e.department || '').toLowerCase() === (d.name || '').toLowerCase());
+    const monthlyPayrollCost = deptStaff.reduce((s, e) => s + Number(e.basicSalary || 0) + Number(e.monthlyAllowance || 0), 0);
+    return {
+      ...d,
+      employeeCount: deptStaff.length,
+      monthlyPayrollCost
+    };
+  });
   const gradesWithCount = db.hr.grades.map(g => ({
     ...g,
     employeeCount: activeEmployees.filter(e => (e.grade || '').toLowerCase() === (g.code || '').toLowerCase() || (e.grade || '').toLowerCase() === (g.title || '').toLowerCase()).length
@@ -46,6 +83,7 @@ function getHrData(req, res) {
       commissionCount: commissionEmployees,
       activeContracts: activeContracts.length,
       expiringContractsCount: expiringContracts.length,
+      expiredContractsCount,
       expiringContracts,
       departmentCount: db.hr.departments.length,
       presentToday,
@@ -56,6 +94,8 @@ function getHrData(req, res) {
       pendingLeaves,
       pendingLeaveCount: pendingLeaves,
       totalMonthlyPayroll,
+      employerPensionTotal,
+      workforceMix,
       totalBatchPaid,
       totalIndividualPaid,
       totalPayrollPaid: totalBatchPaid + totalIndividualPaid,
@@ -64,7 +104,7 @@ function getHrData(req, res) {
       departmentBreakdown
     },
     employees: db.hr.employees,
-    contracts: db.hr.contracts,
+    contracts: enrichedContracts,
     departments: departmentBreakdown,
     grades: gradesWithCount,
     allowances: db.hr.allowances,
@@ -178,7 +218,7 @@ function deleteEmployee(req, res) {
 function createContract(req, res) {
   const db = readDB();
   ensureHrCollections(db);
-  const { contractNumber, employeeId, employeeName, contractType, startDate, endDate, salaryEtb, status, notes } = req.body || {};
+  const { contractNumber, employeeId, employeeName, contractType, startDate, endDate, probationDays, salaryEtb, status, notes, syncSalaryToEmployee } = req.body || {};
   if (!employeeName) return res.status(400).json({ error: 'Employee name is required' });
 
   const c = {
@@ -189,13 +229,48 @@ function createContract(req, res) {
     contractType: String(contractType || 'Permanent').trim(),
     startDate: startDate || new Date().toISOString().split('T')[0],
     endDate: endDate || '',
+    probationDays: Number(probationDays ?? 60),
     salaryEtb: Number(salaryEtb || 0),
     status: String(status || 'ACTIVE').toUpperCase(),
     notes: String(notes || '').trim()
   };
   db.hr.contracts.unshift(c);
+
+  if (syncSalaryToEmployee && c.salaryEtb > 0) {
+    const emp = db.hr.employees.find(e => (c.employeeId && e.id === c.employeeId) || (e.fullName || '').toLowerCase() === c.employeeName.toLowerCase());
+    if (emp) emp.basicSalary = c.salaryEtb;
+  }
+
   writeDB(db);
   res.status(201).json({ success: true, contract: c });
+}
+
+function updateContract(req, res) {
+  const db = readDB();
+  ensureHrCollections(db);
+  const c = db.hr.contracts.find(x => x.id === req.params.id);
+  if (!c) return res.status(404).json({ error: 'Contract not found' });
+  const b = req.body || {};
+  Object.assign(c, {
+    contractNumber: b.contractNumber !== undefined ? String(b.contractNumber).trim() : c.contractNumber,
+    employeeId: b.employeeId !== undefined ? String(b.employeeId).trim() : c.employeeId,
+    employeeName: b.employeeName !== undefined ? String(b.employeeName).trim() : c.employeeName,
+    contractType: b.contractType !== undefined ? String(b.contractType).trim() : c.contractType,
+    startDate: b.startDate !== undefined ? b.startDate : c.startDate,
+    endDate: b.endDate !== undefined ? b.endDate : c.endDate,
+    probationDays: b.probationDays !== undefined ? Number(b.probationDays) : (c.probationDays ?? 60),
+    salaryEtb: b.salaryEtb !== undefined ? Number(b.salaryEtb) : c.salaryEtb,
+    status: b.status !== undefined ? String(b.status).toUpperCase() : c.status,
+    notes: b.notes !== undefined ? String(b.notes).trim() : c.notes
+  });
+
+  if (b.syncSalaryToEmployee && c.salaryEtb > 0) {
+    const emp = db.hr.employees.find(e => (c.employeeId && e.id === c.employeeId) || (e.fullName || '').toLowerCase() === c.employeeName.toLowerCase());
+    if (emp) emp.basicSalary = c.salaryEtb;
+  }
+
+  writeDB(db);
+  res.json({ success: true, contract: c });
 }
 
 function deleteContract(req, res) {
@@ -207,20 +282,43 @@ function deleteContract(req, res) {
 }
 
 // Grades CRUD
+function seedDefaultGrades(req, res) {
+  const db = readDB();
+  ensureHrCollections(db);
+  const defaults = [
+    { id: 'grd-1', code: 'G-1', title: 'Director / Department Head', level: '1', minSalary: 35000, maxSalary: 80000, annualLeaveDays: 30, probationDays: 60, description: 'Executive leadership & department heads' },
+    { id: 'grd-2', code: 'G-2', title: 'Senior Officer / Team Lead', level: '2', minSalary: 20000, maxSalary: 35000, annualLeaveDays: 25, probationDays: 60, description: 'Senior customs, finance & operations leads' },
+    { id: 'grd-3', code: 'G-3', title: 'Clearing / Operations Officer', level: '3', minSalary: 12000, maxSalary: 22000, annualLeaveDays: 20, probationDays: 60, description: 'Declarants, accountants & transit officers' },
+    { id: 'grd-4', code: 'G-4', title: 'Junior / Admin Staff', level: '4', minSalary: 7000, maxSalary: 14000, annualLeaveDays: 16, probationDays: 60, description: 'Reception, clerks & office support' },
+    { id: 'grd-5', code: 'G-5', title: 'Field / Commission Agent', level: '5', minSalary: 0, maxSalary: 15000, annualLeaveDays: 16, probationDays: 45, description: 'Per-container port runners & field staff' }
+  ];
+  defaults.forEach(g => {
+    if (!db.hr.grades.some(x => (x.code || '').toLowerCase() === g.code.toLowerCase())) {
+      db.hr.grades.push(g);
+    }
+  });
+  writeDB(db);
+  res.json({ success: true, grades: db.hr.grades });
+}
+
 function createGrade(req, res) {
   const db = readDB();
   ensureHrCollections(db);
-  const { code, title, level, minSalary, maxSalary, annualLeaveDays, description } = req.body || {};
+  const { code, title, level, minSalary, maxSalary, annualLeaveDays, probationDays, description } = req.body || {};
   if (!code || !title) return res.status(400).json({ error: 'Grade code and title are required' });
+  const minS = Number(minSalary || 0);
+  const maxS = Number(maxSalary || 0);
+  if (maxS > 0 && maxS < minS) return res.status(400).json({ error: 'Max Salary must be greater than or equal to Min Salary.' });
 
   const g = {
     id: `grd-${Date.now()}`,
     code: String(code).trim(),
     title: String(title).trim(),
     level: String(level || '1').trim(),
-    minSalary: Number(minSalary || 0),
-    maxSalary: Number(maxSalary || 0),
+    minSalary: minS,
+    maxSalary: maxS,
     annualLeaveDays: Number(annualLeaveDays || 25),
+    probationDays: Number(probationDays ?? 60),
     description: String(description || '').trim()
   };
   db.hr.grades.push(g);
@@ -234,13 +332,18 @@ function updateGrade(req, res) {
   const g = db.hr.grades.find(x => x.id === req.params.id);
   if (!g) return res.status(404).json({ error: 'Grade not found' });
   const b = req.body || {};
+  const minS = b.minSalary !== undefined ? Number(b.minSalary) : Number(g.minSalary || 0);
+  const maxS = b.maxSalary !== undefined ? Number(b.maxSalary) : Number(g.maxSalary || 0);
+  if (maxS > 0 && maxS < minS) return res.status(400).json({ error: 'Max Salary must be greater than or equal to Min Salary.' });
+
   Object.assign(g, {
     code: b.code !== undefined ? String(b.code).trim() : g.code,
     title: b.title !== undefined ? String(b.title).trim() : g.title,
     level: b.level !== undefined ? String(b.level).trim() : g.level,
-    minSalary: b.minSalary !== undefined ? Number(b.minSalary) : g.minSalary,
-    maxSalary: b.maxSalary !== undefined ? Number(b.maxSalary) : g.maxSalary,
+    minSalary: minS,
+    maxSalary: maxS,
     annualLeaveDays: b.annualLeaveDays !== undefined ? Number(b.annualLeaveDays) : g.annualLeaveDays,
+    probationDays: b.probationDays !== undefined ? Number(b.probationDays) : (g.probationDays ?? 60),
     description: b.description !== undefined ? String(b.description).trim() : g.description
   });
   writeDB(db);
@@ -259,7 +362,7 @@ function deleteGrade(req, res) {
 function createAllowance(req, res) {
   const db = readDB();
   ensureHrCollections(db);
-  const { code, name, calculationType, defaultAmount, customerName, employeeName, taxable, description } = req.body || {};
+  const { code, name, calculationType, defaultAmount, frequency, exemptLimitEtb, appliesTo, departmentName, customerName, employeeName, taxable, active, description } = req.body || {};
   if (!name) return res.status(400).json({ error: 'Allowance name is required' });
 
   const a = {
@@ -268,14 +371,44 @@ function createAllowance(req, res) {
     name: String(name).trim(),
     calculationType: String(calculationType || 'FIXED').toUpperCase(),
     defaultAmount: Number(defaultAmount || 0),
+    frequency: String(frequency || 'MONTHLY').toUpperCase(),
+    exemptLimitEtb: Number(exemptLimitEtb || 0),
+    appliesTo: String(appliesTo || (customerName ? 'CUSTOMER' : employeeName ? 'EMPLOYEE' : departmentName ? 'DEPARTMENT' : 'ALL')).toUpperCase(),
+    departmentName: String(departmentName || '').trim(),
     customerName: String(customerName || '').trim(),
     employeeName: String(employeeName || '').trim(),
     taxable: taxable !== undefined ? Boolean(taxable) : true,
+    active: active !== undefined ? Boolean(active) : true,
     description: String(description || '').trim()
   };
   db.hr.allowances.push(a);
   writeDB(db);
   res.status(201).json({ success: true, allowance: a });
+}
+
+function updateAllowance(req, res) {
+  const db = readDB();
+  ensureHrCollections(db);
+  const a = db.hr.allowances.find(x => x.id === req.params.id);
+  if (!a) return res.status(404).json({ error: 'Allowance not found' });
+  const b = req.body || {};
+  Object.assign(a, {
+    code: b.code !== undefined ? String(b.code).trim() : a.code,
+    name: b.name !== undefined ? String(b.name).trim() : a.name,
+    calculationType: b.calculationType !== undefined ? String(b.calculationType).toUpperCase() : a.calculationType,
+    defaultAmount: b.defaultAmount !== undefined ? Number(b.defaultAmount) : a.defaultAmount,
+    frequency: b.frequency !== undefined ? String(b.frequency).toUpperCase() : (a.frequency || 'MONTHLY'),
+    exemptLimitEtb: b.exemptLimitEtb !== undefined ? Number(b.exemptLimitEtb) : Number(a.exemptLimitEtb || 0),
+    appliesTo: b.appliesTo !== undefined ? String(b.appliesTo).toUpperCase() : (a.appliesTo || 'ALL'),
+    departmentName: b.departmentName !== undefined ? String(b.departmentName).trim() : (a.departmentName || ''),
+    customerName: b.customerName !== undefined ? String(b.customerName).trim() : (a.customerName || ''),
+    employeeName: b.employeeName !== undefined ? String(b.employeeName).trim() : (a.employeeName || ''),
+    taxable: b.taxable !== undefined ? Boolean(b.taxable) : a.taxable,
+    active: b.active !== undefined ? Boolean(b.active) : (a.active !== false),
+    description: b.description !== undefined ? String(b.description).trim() : (a.description || '')
+  });
+  writeDB(db);
+  res.json({ success: true, allowance: a });
 }
 
 function deleteAllowance(req, res) {
@@ -431,13 +564,14 @@ function seedDefaultDepartments(req, res) {
 function createDepartment(req, res) {
   const db = readDB();
   ensureHrCollections(db);
-  const { code, name, headName, description } = req.body || {};
+  const { code, name, headName, location, description } = req.body || {};
   if (!name) return res.status(400).json({ error: 'Department name is required' });
   const dep = {
     id: `dep-${Date.now()}`,
     code: String(code || String(name).trim().slice(0, 4).toUpperCase()).trim(),
     name: String(name).trim(),
     headName: String(headName || '').trim(),
+    location: String(location || 'Addis Head Office').trim(),
     description: String(description || '').trim()
   };
   db.hr.departments.unshift(dep);
@@ -455,6 +589,7 @@ function updateDepartment(req, res) {
     code: b.code !== undefined ? String(b.code).trim() : d.code,
     name: b.name !== undefined ? String(b.name).trim() : d.name,
     headName: b.headName !== undefined ? String(b.headName).trim() : d.headName,
+    location: b.location !== undefined ? String(b.location).trim() : (d.location || 'Addis Head Office'),
     description: b.description !== undefined ? String(b.description).trim() : d.description
   });
   writeDB(db);
@@ -1192,11 +1327,14 @@ module.exports = {
   updateEmployee,
   deleteEmployee,
   createContract,
+  updateContract,
   deleteContract,
+  seedDefaultGrades,
   createGrade,
   updateGrade,
   deleteGrade,
   createAllowance,
+  updateAllowance,
   deleteAllowance,
   scanAttendance,
   recordAttendance,

@@ -3211,29 +3211,54 @@ function renderAllHrPages() {
   const o = cachedHrData.overview || {};
   const fmt = (v) => Number(v || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
-  // 1. HR Overview (Exact Dehab EV Care KPIs + Headcount + Expiring Contracts)
+  // 1. HR Overview (Unified #0284c7 KPIs + Workforce Mix + Dept Cost + Expiring Contracts)
   if (document.getElementById('hrKpiEmployees')) document.getElementById('hrKpiEmployees').textContent = o.activeEmployees || 0;
-  if (document.getElementById('hrKpiStaffBreakdown')) document.getElementById('hrKpiStaffBreakdown').textContent = `${o.totalEmployees || 0} total registered`;
+  if (document.getElementById('hrKpiStaffBreakdown')) document.getElementById('hrKpiStaffBreakdown').textContent = `${o.totalEmployees || 0} registered · ${o.salariedEmployees || 0} salaried · ${o.commissionEmployees || 0} comm.`;
   if (document.getElementById('hrKpiTodayAtt')) document.getElementById('hrKpiTodayAtt').textContent = `${o.presentToday || 0} Present`;
   if (document.getElementById('hrKpiTodayAttSub')) document.getElementById('hrKpiTodayAttSub').textContent = `${o.lateToday || 0} late · ${o.absentToday || 0} absent · ${o.onLeaveToday || 0} leave`;
   if (document.getElementById('hrKpiPendingLeave')) document.getElementById('hrKpiPendingLeave').textContent = `${o.pendingLeaves || 0} Leave`;
-  if (document.getElementById('hrKpiContractsSub')) document.getElementById('hrKpiContractsSub').textContent = `${o.expiringContractsCount || 0} contracts expiring in 30d`;
-  if (document.getElementById('hrKpiMonthlyPayroll')) document.getElementById('hrKpiMonthlyPayroll').textContent = `ETB ${Number(o.totalMonthlyPayroll || 0).toLocaleString()}`;
-  if (document.getElementById('hrKpiDeptCountSub')) document.getElementById('hrKpiDeptCountSub').textContent = `${o.departmentCount || 0} departments`;
+  if (document.getElementById('hrKpiContractsSub')) document.getElementById('hrKpiContractsSub').textContent = `${o.activeContracts || 0} active · ${o.expiringContractsCount || 0} expiring ≤30d`;
+  if (document.getElementById('hrKpiMonthlyPayroll')) document.getElementById('hrKpiMonthlyPayroll').textContent = `${fmt(o.totalMonthlyPayroll || 0)} ETB`;
+  if (document.getElementById('hrKpiDeptCountSub')) document.getElementById('hrKpiDeptCountSub').textContent = `+ ${fmt(o.employerPensionTotal || 0)} ETB (11% Pension)`;
+
+  const mixEl = document.getElementById('hrOvWorkforceMix');
+  if (mixEl) {
+    const m = o.workforceMix || {};
+    mixEl.innerHTML = `
+      <span class="font-bold text-slate-700 uppercase text-[11px] tracking-wider">Workforce Mix:</span>
+      <div class="flex flex-wrap items-center gap-2">
+        <span class="px-2.5 py-1 rounded-lg bg-sky-50 border border-sky-200 text-[#0284c7] font-bold">Permanent: ${m.permanent || 0}</span>
+        <span class="px-2.5 py-1 rounded-lg bg-slate-50 border border-slate-200 text-slate-700 font-bold">Contract: ${m.contract || 0}</span>
+        <span class="px-2.5 py-1 rounded-lg bg-slate-50 border border-slate-200 text-slate-700 font-bold">Daily: ${m.daily || 0}</span>
+        <span class="px-2.5 py-1 rounded-lg bg-amber-50 border border-amber-200 text-amber-800 font-bold">Commission: ${m.commission || 0}</span>
+        <span class="px-2.5 py-1 rounded-lg bg-slate-50 border border-slate-200 text-slate-600 font-semibold">Male: ${m.male || 0} · Female: ${m.female || 0}</span>
+      </div>`;
+  }
 
   const ovDeptBody = document.getElementById('hrOvDeptBody');
   if (ovDeptBody) {
     const depts = o.departmentBreakdown || cachedHrData.departments || [];
     ovDeptBody.innerHTML = depts.length === 0
-      ? `<tr><td colspan="3" class="py-6 text-center text-slate-400">No departments configured.</td></tr>`
-      : depts.map(d => `<tr class="hover:bg-slate-50"><td class="py-2.5 px-4 font-bold text-slate-800">${d.name}</td><td class="py-2.5 px-4 text-slate-600">${d.headName || '—'}</td><td class="py-2.5 px-4 text-right"><span class="px-2 py-0.5 rounded bg-sky-100 text-[#0d6efd] font-bold text-[11px]">${d.employeeCount ?? 0}</span></td></tr>`).join('');
+      ? `<tr><td colspan="4" class="py-6 text-center text-slate-400">No departments configured.</td></tr>`
+      : depts.map(d => `<tr class="hover:bg-slate-50">
+          <td class="font-bold text-slate-800">${escapeHtml(d.name)}</td>
+          <td class="text-slate-600">${escapeHtml(d.headName || '—')}</td>
+          <td class="text-center"><button type="button" onclick="filterEmployeesByDept('${escapeHtml(d.name)}')" class="px-2 py-0.5 rounded bg-sky-50 border border-sky-200 text-[#0284c7] font-bold text-[11px] cursor-pointer hover:bg-sky-100">${d.employeeCount ?? 0}</button></td>
+          <td class="text-right font-bold tabular-nums text-slate-800">${fmt(d.monthlyPayrollCost || 0)}</td>
+        </tr>`).join('');
   }
   const ovExpBody = document.getElementById('hrOvExpiringBody');
   if (ovExpBody) {
     const expList = o.expiringContracts || [];
     ovExpBody.innerHTML = expList.length === 0
-      ? `<tr><td colspan="4" class="py-6 text-center text-slate-400">No contracts expiring within the next 30 days.</td></tr>`
-      : expList.map(c => `<tr class="hover:bg-slate-50"><td class="py-2.5 px-4 font-bold text-[#0d6efd]">${c.contractNumber || 'CTR'}</td><td class="py-2.5 px-4 font-semibold">${c.employeeName}</td><td class="py-2.5 px-4">${c.contractType}</td><td class="py-2.5 px-4 text-right text-rose-600 font-bold">${c.endDate}</td></tr>`).join('');
+      ? `<tr><td colspan="5" class="py-6 text-center text-slate-400">No contracts expiring within the next 30 days.</td></tr>`
+      : expList.map(c => `<tr class="hover:bg-slate-50">
+          <td class="font-bold text-[#0284c7] font-mono">${escapeHtml(c.contractNumber || 'CTR')}</td>
+          <td class="font-semibold">${escapeHtml(c.employeeName)}</td>
+          <td>${escapeHtml(c.contractType)}</td>
+          <td class="text-center"><span class="px-2 py-0.5 rounded-full bg-amber-50 border border-amber-300 text-amber-800 text-[10px] font-bold">${c.daysRemaining ?? 0}d left</span></td>
+          <td class="text-center"><button type="button" onclick="renewHrContract('${c.id}')" class="px-2.5 py-1 rounded bg-[#0284c7] hover:bg-[#0369a1] text-white text-[10px] font-bold cursor-pointer">Renew</button></td>
+        </tr>`).join('');
   }
 
   // 2. Employees Filter + Directory
@@ -3241,87 +3266,16 @@ function renderAllHrPages() {
   if (deptFilter) {
     const curVal = deptFilter.value;
     const depts = cachedHrData.departments || [];
-    deptFilter.innerHTML = `<option value="">All Departments</option>` + depts.map(d => `<option value="${d.name}">${d.name}</option>`).join('');
+    deptFilter.innerHTML = `<option value="">All Departments</option>` + depts.map(d => `<option value="${escapeHtml(d.name)}">${escapeHtml(d.name)}</option>`).join('');
     deptFilter.value = curVal;
   }
   if (typeof renderDehabEmployeesTable === 'function') renderDehabEmployeesTable();
 
-  // 3. Contracts (Exact Dehab columns)
-  const conHead = document.getElementById('hrConHead');
-  const conBody = document.getElementById('hrConBody');
-  if (conHead && conBody) {
-    conHead.innerHTML = `<tr class="bg-slate-50 border-b border-slate-200 text-[11px] font-bold text-slate-700">
-      <th class="py-3 px-4">Contract No.</th><th class="py-3 px-4">Employee</th><th class="py-3 px-4">Type</th><th class="py-3 px-4">Start Date</th><th class="py-3 px-4">End Date</th><th class="py-3 px-4 text-right">Basic Salary / Rate</th><th class="py-3 px-4">Status</th><th class="py-3 px-4 text-right">Actions</th>
-    </tr>`;
-    const list = cachedHrData.contracts || [];
-    conBody.innerHTML = list.length === 0
-      ? `<tr><td colspan="8" class="py-8 text-center text-slate-400">No contracts recorded yet.</td></tr>`
-      : list.map(c => `<tr class="hover:bg-slate-50">
-        <td class="py-3 px-4 font-bold text-[#0d6efd]">${c.contractNumber || 'CTR-001'}</td>
-        <td class="py-3 px-4 font-bold text-slate-900">${c.employeeName}</td><td class="py-3 px-4">${c.contractType}</td>
-        <td class="py-3 px-4">${c.startDate || '—'}</td><td class="py-3 px-4">${c.endDate || 'Indefinite'}</td>
-        <td class="py-3 px-4 text-right font-bold tabular-nums">ETB ${fmt(c.salaryEtb)}</td>
-        <td class="py-3 px-4"><span class="px-2 py-0.5 rounded bg-emerald-600 text-white font-bold text-[10px]">${c.status || 'ACTIVE'}</span></td>
-        <td class="py-3 px-4 text-right"><button onclick="deleteHrItem('contracts','${c.id}')" class="text-rose-500 hover:underline font-bold cursor-pointer">Delete</button></td>
-      </tr>`).join('');
-  }
-
-  // 4. Grades (Exact Dehab columns)
-  const grdHead = document.getElementById('hrGradeHead');
-  const grdBody = document.getElementById('hrGradeBody');
-  if (grdHead && grdBody) {
-    grdHead.innerHTML = `<tr class="bg-slate-50 border-b border-slate-200 text-[11px] font-bold text-slate-700">
-      <th class="py-3 px-4">Code</th><th class="py-3 px-4">Grade Name</th><th class="py-3 px-4">Level</th><th class="py-3 px-4">Salary Range (ETB)</th><th class="py-3 px-4">Annual Leave</th><th class="py-3 px-4">Employees</th><th class="py-3 px-4 text-right">Actions</th>
-    </tr>`;
-    grdBody.innerHTML = (cachedHrData.grades || []).map(g => `<tr class="hover:bg-slate-50">
-      <td class="py-3 px-4 font-bold text-[#0d6efd]">${g.code}</td><td class="py-3 px-4 font-semibold text-slate-800">${g.title}</td>
-      <td class="py-3 px-4">${g.level || 'Level 1'}</td>
-      <td class="py-3 px-4 tabular-nums">ETB ${Number(g.minSalary || 0).toLocaleString()} – ${Number(g.maxSalary || 0).toLocaleString()}</td>
-      <td class="py-3 px-4">${g.annualLeaveDays || 25} days/yr</td>
-      <td class="py-3 px-4 font-bold">${g.employeeCount ?? 0}</td>
-      <td class="py-3 px-4 text-right"><button onclick="deleteHrItem('grades','${g.id}')" class="text-rose-500 hover:underline font-bold cursor-pointer">Delete</button></td>
-    </tr>`).join('');
-  }
-
-  // 5. Allowances
-  const alwHead = document.getElementById('hrAllowHead');
-  const alwBody = document.getElementById('hrAllowBody');
-  if (alwHead && alwBody) {
-    alwHead.innerHTML = `<tr class="bg-slate-50 border-b border-slate-200 text-[11px] font-bold text-slate-700">
-      <th class="py-3 px-4">Code</th><th class="py-3 px-4">Name</th><th class="py-3 px-4">Calculation</th><th class="py-3 px-4 text-right">Default Amount</th><th class="py-3 px-4">Customer / Employee</th><th class="py-3 px-4 text-center">Taxable</th><th class="py-3 px-4 text-right">Actions</th>
-    </tr>`;
-    const list = cachedHrData.allowances || [];
-    alwBody.innerHTML = list.length === 0
-      ? `<tr><td colspan="7" class="py-8 text-center text-slate-400">No allowance types configured yet.</td></tr>`
-      : list.map(a => `<tr class="hover:bg-slate-50">
-        <td class="py-3 px-4 font-bold text-[#0d6efd]">${a.code || 'ALW'}</td>
-        <td class="py-3 px-4 font-bold text-slate-900">${a.name}</td>
-        <td class="py-3 px-4 text-slate-600">${a.calculationType === 'PERCENT' ? '% of Base Salary' : 'Fixed Amount (ETB)'}</td>
-        <td class="py-3 px-4 text-right font-semibold tabular-nums">${a.calculationType === 'PERCENT' ? `${a.defaultAmount || 0}%` : `${fmt(a.defaultAmount)} ETB`}</td>
-        <td class="py-3 px-4 text-xs text-slate-600">${a.customerName ? `<span class="px-2 py-0.5 rounded bg-sky-50 text-[#0284c7] font-semibold">${a.customerName}</span>` : (a.employeeName || 'All / Standard')}</td>
-        <td class="py-3 px-4 text-center">${a.taxable !== false ? '<span class="px-2 py-0.5 rounded bg-emerald-100 text-emerald-700 font-bold text-[10px]">Taxable</span>' : '<span class="px-2 py-0.5 rounded bg-slate-100 text-slate-600 font-bold text-[10px]">Exempt</span>'}</td>
-        <td class="py-3 px-4 text-right"><button onclick="deleteHrItem('allowances','${a.id}')" class="text-rose-500 hover:underline font-bold cursor-pointer">Delete</button></td>
-      </tr>`).join('');
-  }
-
-  // 6. Departments (Exact Dehab columns)
-  const depHead = document.getElementById('hrDeptHead');
-  const depBody = document.getElementById('hrDeptBody');
-  const depList = o.departmentBreakdown || cachedHrData.departments || [];
-  if (document.getElementById('hrDeptCountHeader')) document.getElementById('hrDeptCountHeader').textContent = `Departments (${depList.length})`;
-  if (depHead && depBody) {
-    depHead.innerHTML = `<tr class="bg-slate-50 border-b border-slate-200 text-[11px] font-bold text-slate-700">
-      <th class="py-3 px-4">Code</th><th class="py-3 px-4">Department Name</th><th class="py-3 px-4">Department Head</th><th class="py-3 px-4">Description</th><th class="py-3 px-4 text-center">Staff</th><th class="py-3 px-4 text-right">Actions</th>
-    </tr>`;
-    depBody.innerHTML = depList.map(d => `<tr class="hover:bg-slate-50">
-      <td class="py-3 px-4 font-bold text-slate-900">${d.code || (d.name || '').slice(0, 4).toUpperCase()}</td>
-      <td class="py-3 px-4 font-bold text-slate-900">${d.name}</td>
-      <td class="py-3 px-4 text-slate-700">${d.headName || '—'}</td>
-      <td class="py-3 px-4 text-slate-500">${d.description || '—'}</td>
-      <td class="py-3 px-4 text-center"><span class="px-2 py-0.5 rounded bg-sky-100 text-[#0d6efd] font-bold text-[11px]">${d.employeeCount ?? 0}</span></td>
-      <td class="py-3 px-4 text-right"><button onclick="deleteHrItem('departments','${d.id}')" class="text-rose-500 hover:underline font-bold cursor-pointer">Delete</button></td>
-    </tr>`).join('');
-  }
+  // 3–6. Contracts, Grades, Allowances, Departments
+  renderHrContractsTable();
+  renderHrGradesTable();
+  renderHrAllowancesTable();
+  renderHrDepartmentsTable();
 
   // 7. Attendance Terminal
   if (typeof renderAttendanceViews === 'function') renderAttendanceViews();
@@ -3557,7 +3511,264 @@ function recalcCommissionTotal() {
   if (t && (c > 0 || r > 0)) t.value = (c * r).toFixed(2);
 }
 
-function openHrModal(kind) {
+let hrModalEditId = null;
+
+function filterEmployeesByDept(deptName) {
+  switchView('hr-employees');
+  setTimeout(() => {
+    const sel = document.getElementById('hrEmpDeptFilter');
+    if (sel) { sel.value = deptName || ''; if (typeof hrEmpCurrentPage !== 'undefined') hrEmpCurrentPage = 1; renderDehabEmployeesTable(); }
+  }, 50);
+}
+
+function renderHrContractsTable() {
+  const conHead = document.getElementById('hrConHead');
+  const conBody = document.getElementById('hrConBody');
+  const all = cachedHrData.contracts || [];
+  const fmt = (v) => Number(v || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+
+  const activeCnt = all.filter(c => (c.expiryStatus || c.status) === 'ACTIVE').length;
+  const expSoonCnt = all.filter(c => c.expiryStatus === 'EXPIRING').length;
+  const expCnt = all.filter(c => ['EXPIRED', 'TERMINATED'].includes(c.expiryStatus || c.status)).length;
+  if (document.getElementById('hrConKpiTotal')) document.getElementById('hrConKpiTotal').textContent = all.length;
+  if (document.getElementById('hrConKpiActive')) document.getElementById('hrConKpiActive').textContent = activeCnt;
+  if (document.getElementById('hrConKpiExpiring')) document.getElementById('hrConKpiExpiring').textContent = expSoonCnt;
+  if (document.getElementById('hrConKpiExpired')) document.getElementById('hrConKpiExpired').textContent = expCnt;
+
+  if (!conHead || !conBody) return;
+  conHead.innerHTML = `<tr>
+    <th>Contract No.</th><th>Employee</th><th>Type</th><th>Start</th><th>End / Countdown</th><th class="text-right">Salary / Rate</th><th>Status</th><th class="text-right">Actions</th>
+  </tr>`;
+
+  const q = (document.getElementById('hrConSearch')?.value || '').toLowerCase().trim();
+  const statF = (document.getElementById('hrConStatusFilter')?.value || '').toUpperCase();
+  const typeF = document.getElementById('hrConTypeFilter')?.value || '';
+
+  const list = all.filter(c => {
+    const st = (c.expiryStatus || c.status || 'ACTIVE').toUpperCase();
+    if (statF && st !== statF) return false;
+    if (typeF && c.contractType !== typeF) return false;
+    if (!q) return true;
+    return (c.contractNumber || '').toLowerCase().includes(q) || (c.employeeName || '').toLowerCase().includes(q) || (c.notes || '').toLowerCase().includes(q);
+  });
+
+  conBody.innerHTML = list.length === 0
+    ? `<tr><td colspan="8" class="py-8 text-center text-slate-400">No contracts match your filter.</td></tr>`
+    : list.map(c => {
+      const st = (c.expiryStatus || c.status || 'ACTIVE').toUpperCase();
+      const badgeCls = st === 'ACTIVE' ? 'bg-emerald-50 border-emerald-200 text-emerald-700'
+        : st === 'EXPIRING' ? 'bg-amber-50 border-amber-300 text-amber-800'
+        : 'bg-rose-50 border-rose-200 text-rose-700';
+      const cdText = !c.endDate ? 'Indefinite'
+        : c.daysRemaining === null ? c.endDate
+        : c.daysRemaining < 0 ? `${c.endDate} (${Math.abs(c.daysRemaining)}d ago)`
+        : `${c.endDate} (${c.daysRemaining}d left)`;
+      return `<tr class="hover:bg-slate-50">
+        <td class="font-bold text-[#0284c7] font-mono">${escapeHtml(c.contractNumber || 'CTR')}</td>
+        <td class="font-bold text-slate-900">${escapeHtml(c.employeeName)}</td>
+        <td>${escapeHtml(c.contractType)}</td>
+        <td class="whitespace-nowrap">${escapeHtml(c.startDate || '—')}</td>
+        <td class="whitespace-nowrap font-semibold ${st === 'EXPIRED' ? 'text-rose-700' : st === 'EXPIRING' ? 'text-amber-700' : 'text-slate-700'}">${escapeHtml(cdText)}</td>
+        <td class="text-right font-bold tabular-nums">${fmt(c.salaryEtb)} ETB</td>
+        <td><span class="px-2 py-0.5 rounded border text-[10px] font-bold ${badgeCls}">${st}</span></td>
+        <td class="text-right whitespace-nowrap">
+          <div class="inline-flex items-center gap-1">
+            <button type="button" onclick="openHrModal('contract','${c.id}')" class="px-2 py-1 rounded bg-sky-50 text-[#0284c7] hover:bg-sky-100 text-[10px] font-bold cursor-pointer">Edit</button>
+            <button type="button" onclick="renewHrContract('${c.id}')" class="px-2 py-1 rounded bg-emerald-50 text-emerald-700 hover:bg-emerald-100 text-[10px] font-bold cursor-pointer">Renew</button>
+            <button type="button" onclick="printHrContract('${c.id}')" class="px-2 py-1 rounded border border-slate-300 bg-white hover:bg-slate-100 text-slate-700 text-[10px] font-bold cursor-pointer">Print</button>
+            <button type="button" onclick="deleteHrItem('contracts','${c.id}')" class="px-2 py-1 text-rose-500 hover:underline text-[10px] font-bold cursor-pointer">Delete</button>
+          </div>
+        </td>
+      </tr>`;
+    }).join('');
+}
+
+function renderHrGradesTable() {
+  const grdHead = document.getElementById('hrGradeHead');
+  const grdBody = document.getElementById('hrGradeBody');
+  if (!grdHead || !grdBody) return;
+  grdHead.innerHTML = `<tr>
+    <th>Code</th><th>Grade Name</th><th>Level</th><th>Salary Band (ETB)</th><th class="text-center">Annual Leave</th><th class="text-center">Probation</th><th class="text-center">Employees</th><th class="text-right">Actions</th>
+  </tr>`;
+  const q = (document.getElementById('hrGradeSearch')?.value || '').toLowerCase().trim();
+  const list = (cachedHrData.grades || []).filter(g => !q || (g.code || '').toLowerCase().includes(q) || (g.title || '').toLowerCase().includes(q));
+  grdBody.innerHTML = list.length === 0
+    ? `<tr><td colspan="8" class="py-8 text-center text-slate-400">No grades configured. Click "Load Standard Grades" or "+ Add Grade".</td></tr>`
+    : list.map(g => `<tr class="hover:bg-slate-50">
+      <td class="font-bold text-[#0284c7] font-mono">${escapeHtml(g.code)}</td>
+      <td class="font-semibold text-slate-900">${escapeHtml(g.title)}</td>
+      <td>Level ${escapeHtml(g.level || '1')}</td>
+      <td class="tabular-nums font-semibold">${Number(g.minSalary || 0).toLocaleString()} – ${Number(g.maxSalary || 0).toLocaleString()} ETB</td>
+      <td class="text-center">${g.annualLeaveDays || 25} days/yr</td>
+      <td class="text-center">${g.probationDays ?? 60}d</td>
+      <td class="text-center"><span class="px-2 py-0.5 rounded bg-sky-50 border border-sky-200 text-[#0284c7] font-bold text-[10px]">${g.employeeCount ?? 0}</span></td>
+      <td class="text-right whitespace-nowrap space-x-2">
+        <button type="button" onclick="openHrModal('grade','${g.id}')" class="text-[#0284c7] hover:underline font-bold cursor-pointer">Edit</button>
+        <button type="button" onclick="deleteHrItem('grades','${g.id}')" class="text-rose-500 hover:underline font-bold cursor-pointer">Delete</button>
+      </td>
+    </tr>`).join('');
+}
+
+function renderHrAllowancesTable() {
+  const alwHead = document.getElementById('hrAllowHead');
+  const alwBody = document.getElementById('hrAllowBody');
+  const fmt = (v) => Number(v || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  if (!alwHead || !alwBody) return;
+  alwHead.innerHTML = `<tr>
+    <th>Code</th><th>Name</th><th>Calculation</th><th class="text-right">Amount</th><th>Frequency</th><th>Applies To</th><th class="text-center">Tax Rule</th><th class="text-center">Status</th><th class="text-right">Actions</th>
+  </tr>`;
+  const q = (document.getElementById('hrAllowSearch')?.value || '').toLowerCase().trim();
+  const taxF = (document.getElementById('hrAllowTaxFilter')?.value || '').toUpperCase();
+  const freqF = (document.getElementById('hrAllowFreqFilter')?.value || '').toUpperCase();
+  const list = (cachedHrData.allowances || []).filter(a => {
+    if (taxF === 'TAXABLE' && a.taxable === false) return false;
+    if (taxF === 'EXEMPT' && a.taxable !== false) return false;
+    if (freqF && (a.frequency || 'MONTHLY').toUpperCase() !== freqF) return false;
+    if (!q) return true;
+    return (a.code || '').toLowerCase().includes(q) || (a.name || '').toLowerCase().includes(q) || (a.customerName || '').toLowerCase().includes(q) || (a.employeeName || '').toLowerCase().includes(q);
+  });
+  alwBody.innerHTML = list.length === 0
+    ? `<tr><td colspan="9" class="py-8 text-center text-slate-400">No allowance types match your filter.</td></tr>`
+    : list.map(a => {
+      const target = a.customerName ? `Client: ${a.customerName}` : a.employeeName ? `Emp: ${a.employeeName}` : a.departmentName ? `Dept: ${a.departmentName}` : 'All Staff';
+      const isActive = a.active !== false;
+      return `<tr class="hover:bg-slate-50">
+        <td class="font-bold text-[#0284c7] font-mono">${escapeHtml(a.code || 'ALW')}</td>
+        <td class="font-bold text-slate-900">${escapeHtml(a.name)}</td>
+        <td class="text-slate-600">${a.calculationType === 'PERCENT' ? '% of Base' : 'Fixed ETB'}</td>
+        <td class="text-right font-semibold tabular-nums">${a.calculationType === 'PERCENT' ? `${a.defaultAmount || 0}%` : `${fmt(a.defaultAmount)} ETB`}</td>
+        <td>${(a.frequency || 'MONTHLY') === 'ONE_TIME' ? 'One-Time / Per-Job' : 'Monthly'}</td>
+        <td class="text-xs text-slate-600">${escapeHtml(target)}</td>
+        <td class="text-center">${a.taxable !== false ? '<span class="px-2 py-0.5 rounded bg-emerald-50 border border-emerald-200 text-emerald-700 font-bold text-[10px]">Taxable</span>' : `<span class="px-2 py-0.5 rounded bg-slate-100 text-slate-600 font-bold text-[10px]">Exempt${a.exemptLimitEtb > 0 ? ` ≤${Number(a.exemptLimitEtb).toLocaleString()}` : ''}</span>`}</td>
+        <td class="text-center"><button type="button" onclick="toggleAllowanceActive('${a.id}', ${!isActive})" class="px-2 py-0.5 rounded text-[10px] font-bold cursor-pointer ${isActive ? 'bg-emerald-50 text-emerald-700 border border-emerald-200' : 'bg-slate-100 text-slate-500 border border-slate-200'}">${isActive ? 'ACTIVE' : 'INACTIVE'}</button></td>
+        <td class="text-right whitespace-nowrap space-x-2">
+          <button type="button" onclick="openHrModal('allowance','${a.id}')" class="text-[#0284c7] hover:underline font-bold cursor-pointer">Edit</button>
+          <button type="button" onclick="deleteHrItem('allowances','${a.id}')" class="text-rose-500 hover:underline font-bold cursor-pointer">Delete</button>
+        </td>
+      </tr>`;
+    }).join('');
+}
+
+function renderHrDepartmentsTable() {
+  const depHead = document.getElementById('hrDeptHead');
+  const depBody = document.getElementById('hrDeptBody');
+  const o = cachedHrData.overview || {};
+  const fmt = (v) => Number(v || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  const all = o.departmentBreakdown || cachedHrData.departments || [];
+  const q = (document.getElementById('hrDeptSearch')?.value || '').toLowerCase().trim();
+  const list = all.filter(d => !q || (d.code || '').toLowerCase().includes(q) || (d.name || '').toLowerCase().includes(q) || (d.headName || '').toLowerCase().includes(q) || (d.location || '').toLowerCase().includes(q));
+  if (document.getElementById('hrDeptCountHeader')) document.getElementById('hrDeptCountHeader').textContent = `Departments (${list.length})`;
+  if (!depHead || !depBody) return;
+  depHead.innerHTML = `<tr>
+    <th>Code</th><th>Department Name</th><th>Head</th><th>Branch / Location</th><th class="text-center">Staff</th><th class="text-right">Monthly Payroll Cost</th><th class="text-right">Actions</th>
+  </tr>`;
+  depBody.innerHTML = list.length === 0
+    ? `<tr><td colspan="7" class="py-8 text-center text-slate-400">No departments found.</td></tr>`
+    : list.map(d => `<tr class="hover:bg-slate-50">
+      <td class="font-bold text-[#0284c7] font-mono">${escapeHtml(d.code || (d.name || '').slice(0, 4).toUpperCase())}</td>
+      <td class="font-bold text-slate-900">${escapeHtml(d.name)}<div class="text-[10px] font-normal text-slate-400">${escapeHtml(d.description || '')}</div></td>
+      <td class="text-slate-700">${escapeHtml(d.headName || '—')}</td>
+      <td class="text-slate-600">${escapeHtml(d.location || 'Addis Head Office')}</td>
+      <td class="text-center"><button type="button" onclick="filterEmployeesByDept('${escapeHtml(d.name)}')" class="px-2 py-0.5 rounded bg-sky-50 border border-sky-200 text-[#0284c7] font-bold text-[11px] cursor-pointer hover:bg-sky-100">${d.employeeCount ?? 0}</button></td>
+      <td class="text-right font-bold tabular-nums text-slate-800">${fmt(d.monthlyPayrollCost || 0)} ETB</td>
+      <td class="text-right whitespace-nowrap space-x-2">
+        <button type="button" onclick="openHrModal('department','${d.id}')" class="text-[#0284c7] hover:underline font-bold cursor-pointer">Edit</button>
+        <button type="button" onclick="deleteHrDepartmentSafe('${d.id}', ${d.employeeCount ?? 0}, '${escapeHtml(d.name)}')" class="text-rose-500 hover:underline font-bold cursor-pointer">Delete</button>
+      </td>
+    </tr>`).join('');
+}
+
+async function seedStandardGrades() {
+  try {
+    const res = await fetch('/api/hr/grades/seed-defaults', { method: 'POST' });
+    if (res.ok) {
+      showToast('✅ Standard grades loaded!', 'success');
+      await loadHrData();
+    }
+  } catch (err) { console.error(err); }
+}
+
+async function toggleAllowanceActive(id, newVal) {
+  try {
+    const res = await fetch(`/api/hr/allowances/${id}`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ active: newVal })
+    });
+    if (res.ok) await loadHrData();
+  } catch (err) { console.error(err); }
+}
+
+async function deleteHrDepartmentSafe(id, count, name) {
+  const msg = count > 0
+    ? `⚠️ Department "${name}" has ${count} active employee(s).\n\nAre you sure you want to delete it?`
+    : `Delete department "${name}"?`;
+  if (!confirm(msg)) return;
+  try {
+    const res = await fetch(`/api/hr/departments/${id}`, { method: 'DELETE' });
+    if (res.ok) await loadHrData();
+  } catch (err) { console.error(err); }
+}
+
+function onHrCtrEmpChange() {
+  const sel = document.getElementById('hrCtrEmp');
+  if (!sel || hrModalEditId) return;
+  const opt = sel.options[sel.selectedIndex];
+  const salInp = document.getElementById('hrCtrSalary');
+  if (opt && salInp && opt.dataset.salary) salInp.value = opt.dataset.salary;
+}
+
+function renewHrContract(id) {
+  const c = (cachedHrData.contracts || []).find(x => x.id === id);
+  if (!c) return;
+  openHrModal('contract', null);
+  setTimeout(() => {
+    const empSel = document.getElementById('hrCtrEmp');
+    if (empSel) empSel.value = c.employeeName;
+    if (document.getElementById('hrCtrType')) document.getElementById('hrCtrType').value = c.contractType || 'Fixed-Term';
+    if (document.getElementById('hrCtrSalary')) document.getElementById('hrCtrSalary').value = c.salaryEtb || 0;
+    const newStart = c.endDate || new Date().toISOString().slice(0, 10);
+    const parts = newStart.split('-').map(Number);
+    const endObj = parts.length === 3 ? new Date(parts[0] + 1, parts[1] - 1, parts[2]) : new Date();
+    const pad = (n) => String(n).padStart(2, '0');
+    if (document.getElementById('hrCtrStart')) document.getElementById('hrCtrStart').value = newStart;
+    if (document.getElementById('hrCtrEnd')) document.getElementById('hrCtrEnd').value = `${endObj.getFullYear()}-${pad(endObj.getMonth() + 1)}-${pad(endObj.getDate())}`;
+    if (document.getElementById('hrCtrNotes')) document.getElementById('hrCtrNotes').value = `Renewal of ${c.contractNumber || 'previous contract'}`;
+    document.getElementById('hrModalTitle').textContent = `Renew Contract — ${c.employeeName}`;
+  }, 20);
+}
+
+function printHrContract(id) {
+  const c = (cachedHrData.contracts || []).find(x => x.id === id);
+  if (!c) return;
+  const emp = (cachedHrData.employees || []).find(e => e.id === c.employeeId || (e.fullName || '').toLowerCase() === (c.employeeName || '').toLowerCase());
+  const win = window.open('', '_blank', 'width=850,height=950');
+  if (!win) return alert('Allow pop-ups to print the contract.');
+  win.document.write(`<!DOCTYPE html><html><head><title>Employment Contract — ${escapeHtml(c.contractNumber || '')}</title>
+    <style>body{font-family:Arial,sans-serif;color:#0f172a;padding:36px;max-width:760px;margin:0 auto;line-height:1.6;font-size:13px;}
+    h1{color:#0284c7;margin:0;font-size:20px;} .hdr{border-bottom:3px solid #0284c7;padding-bottom:10px;margin-bottom:20px;display:flex;justify-content:space-between;}
+    .box{border:1px solid #cbd5e1;border-radius:8px;padding:12px 16px;background:#f8fafc;margin:14px 0;}
+    .sig{display:flex;justify-content:space-between;margin-top:52px;} .sig div{width:42%;border-top:1px solid #334155;padding-top:6px;text-align:center;font-size:12px;}</style>
+    </head><body>
+    <div class="hdr"><div><h1>NOHADA TRADING PLC</h1><div style="font-size:12px;color:#475569;">Employment Contract Agreement</div></div>
+    <div style="text-align:right;font-size:12px;"><strong>${escapeHtml(c.contractNumber || 'CTR')}</strong><br>Status: ${escapeHtml(c.status || 'ACTIVE')}</div></div>
+    <p>This Employment Contract is entered into between <strong>Nohada Trading PLC</strong> (Employer, Addis Ababa, Ethiopia) and <strong>${escapeHtml(c.employeeName)}</strong> (Employee${emp?.nationalId ? `, ID: ${escapeHtml(emp.nationalId)}` : ''}).</p>
+    <div class="box">
+      <strong>Contract Type:</strong> ${escapeHtml(c.contractType)}<br>
+      <strong>Position / Department:</strong> ${escapeHtml(emp?.roleTitle || '—')} / ${escapeHtml(emp?.department || '—')}<br>
+      <strong>Start Date:</strong> ${escapeHtml(c.startDate || '—')} &nbsp;·&nbsp; <strong>End Date:</strong> ${escapeHtml(c.endDate || 'Indefinite')}<br>
+      <strong>Probation Period:</strong> ${c.probationDays ?? 60} Days<br>
+      <strong>Basic Monthly Salary / Rate:</strong> ETB ${Number(c.salaryEtb || 0).toLocaleString('en-US', { minimumFractionDigits: 2 })}
+    </div>
+    ${c.notes ? `<p><strong>Terms &amp; Notes:</strong> ${escapeHtml(c.notes)}</p>` : ''}
+    <p>Both parties agree to abide by the Ethiopian Labor Proclamation and Nohada Trading PLC internal policies.</p>
+    <div class="sig"><div>Employer Signature &amp; Stamp<br>Nohada Trading PLC</div><div>Employee Signature<br>${escapeHtml(c.employeeName)}</div></div>
+    <script>setTimeout(()=>window.print(),300);</script></body></html>`);
+  win.document.close();
+}
+
+function openHrModal(kind, editId = null) {
+  hrModalEditId = editId;
   if (kind === 'employee') {
     openAddEmployeeModal();
     return;
@@ -3590,68 +3801,83 @@ function openHrModal(kind) {
       <div><label class="block font-bold mb-1">Bank / Telebirr Account</label><input id="hrEmpBank" class="w-full border border-slate-300 rounded-lg px-3 py-2" placeholder="CBE / Telebirr #"></div>
     `;
   } else if (kind === 'contract') {
-    titleEl.textContent = 'New Contract';
+    const existing = hrModalEditId ? (cachedHrData.contracts || []).find(x => x.id === hrModalEditId) : null;
+    titleEl.textContent = existing ? `Edit Contract — ${existing.contractNumber}` : 'New Contract';
     const today = new Date().toISOString().slice(0, 10);
     const ctrEmpOpts = (cachedHrData.employees || []).map(e =>
-      `<option value="${e.fullName}" data-id="${e.id}">${e.employeeCode || 'EMP'} - ${e.fullName}</option>`
+      `<option value="${escapeHtml(e.fullName)}" data-id="${e.id}" data-salary="${e.basicSalary || 0}" ${existing && existing.employeeName === e.fullName ? 'selected' : ''}>${escapeHtml(e.employeeCode || 'EMP')} - ${escapeHtml(e.fullName)}</option>`
     ).join('');
     fieldsEl.innerHTML = `
-      <div><label class="block font-bold mb-1">Employee *</label><select id="hrCtrEmp" class="w-full border border-slate-300 rounded-lg px-3 py-2 bg-white">${ctrEmpOpts || '<option value="">Add employees first</option>'}</select></div>
+      <div><label class="block font-bold mb-1">Employee *</label><select id="hrCtrEmp" onchange="onHrCtrEmpChange()" class="w-full border border-slate-300 rounded-lg px-3 py-2 bg-white">${ctrEmpOpts || '<option value="">Add employees first</option>'}</select></div>
       <div class="grid grid-cols-2 gap-3">
-        <div><label class="block font-bold mb-1">Contract Type</label><select id="hrCtrType" class="w-full border border-slate-300 rounded-lg px-3 py-2 bg-white"><option>Permanent</option><option>Fixed-Term</option><option>Commission Agreement</option><option>Probation</option></select></div>
-        <div><label class="block font-bold mb-1">Basic Salary / Rate (ETB)</label><input type="number" id="hrCtrSalary" value="0" class="w-full border border-slate-300 rounded-lg px-3 py-2"></div>
+        <div><label class="block font-bold mb-1">Contract Type</label><select id="hrCtrType" class="w-full border border-slate-300 rounded-lg px-3 py-2 bg-white">
+          ${['Permanent', 'Fixed-Term', 'Probation', 'Commission Agreement'].map(t => `<option ${existing?.contractType === t ? 'selected' : ''}>${t}</option>`).join('')}
+        </select></div>
+        <div><label class="block font-bold mb-1">Basic Salary / Rate (ETB)</label><input type="number" id="hrCtrSalary" value="${existing?.salaryEtb ?? 0}" class="w-full border border-slate-300 rounded-lg px-3 py-2"></div>
       </div>
-      <div class="grid grid-cols-2 gap-3">
-        <div><label class="block font-bold mb-1">Start Date *</label><input type="date" id="hrCtrStart" value="${today}" class="w-full border border-slate-300 rounded-lg px-3 py-2"></div>
-        <div><label class="block font-bold mb-1">End Date</label><input type="date" id="hrCtrEnd" class="w-full border border-slate-300 rounded-lg px-3 py-2"></div>
+      <div class="grid grid-cols-3 gap-3">
+        <div><label class="block font-bold mb-1">Start Date *</label><input type="date" id="hrCtrStart" value="${existing?.startDate || today}" class="w-full border border-slate-300 rounded-lg px-3 py-2"></div>
+        <div><label class="block font-bold mb-1">End Date</label><input type="date" id="hrCtrEnd" value="${existing?.endDate || ''}" class="w-full border border-slate-300 rounded-lg px-3 py-2"></div>
+        <div><label class="block font-bold mb-1">Probation (Days)</label><input type="number" id="hrCtrProb" value="${existing?.probationDays ?? 60}" class="w-full border border-slate-300 rounded-lg px-3 py-2"></div>
       </div>
-      <div class="grid grid-cols-2 gap-3">
-        <div><label class="block font-bold mb-1">Status</label><select id="hrCtrStatus" class="w-full border border-slate-300 rounded-lg px-3 py-2 bg-white"><option value="ACTIVE">Active</option><option value="EXPIRED">Expired</option><option value="TERMINATED">Terminated</option></select></div>
-        <div></div>
+      <div class="grid grid-cols-2 gap-3 items-center">
+        <div><label class="block font-bold mb-1">Status</label><select id="hrCtrStatus" class="w-full border border-slate-300 rounded-lg px-3 py-2 bg-white">
+          <option value="ACTIVE" ${(existing?.status || 'ACTIVE') === 'ACTIVE' ? 'selected' : ''}>Active</option>
+          <option value="EXPIRED" ${existing?.status === 'EXPIRED' ? 'selected' : ''}>Expired</option>
+          <option value="TERMINATED" ${existing?.status === 'TERMINATED' ? 'selected' : ''}>Terminated</option>
+        </select></div>
+        <label class="flex items-center gap-2 text-xs font-semibold cursor-pointer pt-4"><input type="checkbox" id="hrCtrSyncSal" class="w-4 h-4 accent-[#0284c7]"> Sync Salary to Employee Profile</label>
       </div>
-      <div><label class="block font-bold mb-1">Notes</label><textarea id="hrCtrNotes" rows="2" class="w-full border border-slate-300 rounded-lg px-3 py-2"></textarea></div>
+      <div><label class="block font-bold mb-1">Notes / Terms</label><textarea id="hrCtrNotes" rows="2" class="w-full border border-slate-300 rounded-lg px-3 py-2">${escapeHtml(existing?.notes || '')}</textarea></div>
     `;
+    if (!existing) setTimeout(onHrCtrEmpChange, 10);
   } else if (kind === 'grade') {
-    titleEl.textContent = 'Add Grade & Level';
+    const existing = hrModalEditId ? (cachedHrData.grades || []).find(x => x.id === hrModalEditId) : null;
+    titleEl.textContent = existing ? `Edit Grade — ${existing.code}` : 'Add Grade & Level';
     fieldsEl.innerHTML = `
       <div class="grid grid-cols-3 gap-3">
-        <div><label class="block font-bold mb-1">Code *</label><input id="hrGrdCode" class="w-full border border-slate-300 rounded-lg px-3 py-2" placeholder="e.g. GR-A"></div>
-        <div><label class="block font-bold mb-1">Grade Name *</label><input id="hrGrdTitle" class="w-full border border-slate-300 rounded-lg px-3 py-2" placeholder="e.g. Senior Officer"></div>
-        <div><label class="block font-bold mb-1">Level</label><input type="number" id="hrGrdLevel" value="1" min="1" class="w-full border border-slate-300 rounded-lg px-3 py-2"></div>
+        <div><label class="block font-bold mb-1">Code *</label><input id="hrGrdCode" value="${escapeHtml(existing?.code || '')}" class="w-full border border-slate-300 rounded-lg px-3 py-2" placeholder="e.g. G-1"></div>
+        <div><label class="block font-bold mb-1">Grade Name *</label><input id="hrGrdTitle" value="${escapeHtml(existing?.title || '')}" class="w-full border border-slate-300 rounded-lg px-3 py-2" placeholder="e.g. Senior Officer"></div>
+        <div><label class="block font-bold mb-1">Level</label><input type="number" id="hrGrdLevel" value="${escapeHtml(existing?.level || '1')}" min="1" class="w-full border border-slate-300 rounded-lg px-3 py-2"></div>
       </div>
-      <div class="grid grid-cols-3 gap-3">
-        <div><label class="block font-bold mb-1">Min Salary (ETB)</label><input type="number" id="hrGrdMin" value="0" class="w-full border border-slate-300 rounded-lg px-3 py-2"></div>
-        <div><label class="block font-bold mb-1">Max Salary (ETB)</label><input type="number" id="hrGrdMax" value="0" class="w-full border border-slate-300 rounded-lg px-3 py-2"></div>
-        <div><label class="block font-bold mb-1">Annual Leave (Days)</label><input type="number" id="hrGrdLeave" value="25" class="w-full border border-slate-300 rounded-lg px-3 py-2"></div>
+      <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
+        <div><label class="block font-bold mb-1">Min Salary</label><input type="number" id="hrGrdMin" value="${existing?.minSalary ?? 0}" class="w-full border border-slate-300 rounded-lg px-3 py-2"></div>
+        <div><label class="block font-bold mb-1">Max Salary</label><input type="number" id="hrGrdMax" value="${existing?.maxSalary ?? 0}" class="w-full border border-slate-300 rounded-lg px-3 py-2"></div>
+        <div><label class="block font-bold mb-1">Annual Leave</label><input type="number" id="hrGrdLeave" value="${existing?.annualLeaveDays ?? 25}" class="w-full border border-slate-300 rounded-lg px-3 py-2"></div>
+        <div><label class="block font-bold mb-1">Probation (d)</label><input type="number" id="hrGrdProb" value="${existing?.probationDays ?? 60}" class="w-full border border-slate-300 rounded-lg px-3 py-2"></div>
       </div>
-      <div><label class="block font-bold mb-1">Description</label><input id="hrGrdDesc" class="w-full border border-slate-300 rounded-lg px-3 py-2"></div>
+      <div><label class="block font-bold mb-1">Description</label><input id="hrGrdDesc" value="${escapeHtml(existing?.description || '')}" class="w-full border border-slate-300 rounded-lg px-3 py-2"></div>
     `;
   } else if (kind === 'allowance') {
-    titleEl.textContent = 'Add Allowance Type';
+    const existing = hrModalEditId ? (cachedHrData.allowances || []).find(x => x.id === hrModalEditId) : null;
+    titleEl.textContent = existing ? `Edit Allowance — ${existing.name}` : 'Add Allowance Type';
     const customerNames = Array.from(new Set([
       ...(cachedClientsSummary || []).map(c => c.clientName).filter(Boolean),
       ...(currentJobs || []).map(j => j.consignee?.name || j.customerName).filter(Boolean)
     ])).sort();
-    const custOpts = '<option value="">-- All / Company Standard --</option>' + customerNames.map(c => `<option value="${escapeHtml(c)}">${escapeHtml(c)}</option>`).join('');
-    const alwEmpOpts = '<option value="">-- All Employees --</option>' + (cachedHrData.employees || []).map(e => `<option value="${escapeHtml(e.fullName)}">${escapeHtml(e.employeeCode || 'EMP')} - ${escapeHtml(e.fullName)}</option>`).join('');
+    const custOpts = '<option value="">-- All / Company Standard --</option>' + customerNames.map(c => `<option value="${escapeHtml(c)}" ${existing?.customerName === c ? 'selected' : ''}>${escapeHtml(c)}</option>`).join('');
+    const alwEmpOpts = '<option value="">-- All Employees --</option>' + (cachedHrData.employees || []).map(e => `<option value="${escapeHtml(e.fullName)}" ${existing?.employeeName === e.fullName ? 'selected' : ''}>${escapeHtml(e.employeeCode || 'EMP')} - ${escapeHtml(e.fullName)}</option>`).join('');
+    const alwDeptOpts = '<option value="">-- All Departments --</option>' + (cachedHrData.departments || []).map(d => `<option value="${escapeHtml(d.name)}" ${existing?.departmentName === d.name ? 'selected' : ''}>${escapeHtml(d.name)}</option>`).join('');
     fieldsEl.innerHTML = `
       <div class="grid grid-cols-3 gap-3">
-        <div><label class="block font-bold mb-1">Code *</label><input id="hrAlwCode" class="w-full border border-slate-300 rounded-lg px-3 py-2" placeholder="e.g. TRN"></div>
-        <div class="col-span-2"><label class="block font-bold mb-1">Name *</label><input id="hrAlwName" class="w-full border border-slate-300 rounded-lg px-3 py-2" placeholder="e.g. Transport Allowance"></div>
+        <div><label class="block font-bold mb-1">Code *</label><input id="hrAlwCode" value="${escapeHtml(existing?.code || '')}" class="w-full border border-slate-300 rounded-lg px-3 py-2" placeholder="e.g. TRN"></div>
+        <div class="col-span-2"><label class="block font-bold mb-1">Name *</label><input id="hrAlwName" value="${escapeHtml(existing?.name || '')}" class="w-full border border-slate-300 rounded-lg px-3 py-2" placeholder="e.g. Transport Allowance"></div>
       </div>
-      <div class="grid grid-cols-2 gap-3">
-        <div><label class="block font-bold mb-1">Calculation Type</label><select id="hrAlwCalcType" class="w-full border border-slate-300 rounded-lg px-3 py-2 bg-white"><option value="FIXED">Fixed Amount (ETB)</option><option value="PERCENT">% of Base Salary</option></select></div>
-        <div><label class="block font-bold mb-1">Default Amount</label><input type="number" id="hrAlwAmt" value="0" class="w-full border border-slate-300 rounded-lg px-3 py-2"></div>
+      <div class="grid grid-cols-3 gap-3">
+        <div><label class="block font-bold mb-1">Calc Type</label><select id="hrAlwCalcType" class="w-full border border-slate-300 rounded-lg px-3 py-2 bg-white"><option value="FIXED" ${(existing?.calculationType || 'FIXED') === 'FIXED' ? 'selected' : ''}>Fixed (ETB)</option><option value="PERCENT" ${existing?.calculationType === 'PERCENT' ? 'selected' : ''}>% of Base</option></select></div>
+        <div><label class="block font-bold mb-1">Amount</label><input type="number" id="hrAlwAmt" value="${existing?.defaultAmount ?? 0}" class="w-full border border-slate-300 rounded-lg px-3 py-2"></div>
+        <div><label class="block font-bold mb-1">Frequency</label><select id="hrAlwFreq" class="w-full border border-slate-300 rounded-lg px-3 py-2 bg-white"><option value="MONTHLY" ${(existing?.frequency || 'MONTHLY') === 'MONTHLY' ? 'selected' : ''}>Monthly</option><option value="ONE_TIME" ${existing?.frequency === 'ONE_TIME' ? 'selected' : ''}>One-Time / Job</option></select></div>
       </div>
-      <div class="grid grid-cols-2 gap-3">
-        <div><label class="block font-bold mb-1">Customer / Client (Optional)</label><select id="hrAlwCustomer" class="w-full border border-slate-300 rounded-lg px-3 py-2 bg-white">${custOpts}</select></div>
-        <div><label class="block font-bold mb-1">Employee (Optional)</label><select id="hrAlwEmp" class="w-full border border-slate-300 rounded-lg px-3 py-2 bg-white">${alwEmpOpts}</select></div>
+      <div class="grid grid-cols-3 gap-3">
+        <div><label class="block font-bold mb-1">Customer (Opt.)</label><select id="hrAlwCustomer" class="w-full border border-slate-300 rounded-lg px-3 py-2 bg-white">${custOpts}</select></div>
+        <div><label class="block font-bold mb-1">Department (Opt.)</label><select id="hrAlwDept" class="w-full border border-slate-300 rounded-lg px-3 py-2 bg-white">${alwDeptOpts}</select></div>
+        <div><label class="block font-bold mb-1">Employee (Opt.)</label><select id="hrAlwEmp" class="w-full border border-slate-300 rounded-lg px-3 py-2 bg-white">${alwEmpOpts}</select></div>
       </div>
-      <label class="flex items-center gap-2 text-xs font-semibold cursor-pointer pt-1">
-        <input type="checkbox" id="hrAlwTaxable" checked class="w-4 h-4 accent-[#0d6efd]">
-        <span>Subject to Ethiopian Income Tax</span>
-      </label>
-      <div><label class="block font-bold mb-1">Description</label><input id="hrAlwDesc" class="w-full border border-slate-300 rounded-lg px-3 py-2"></div>
+      <div class="grid grid-cols-2 gap-3 items-center">
+        <div><label class="block font-bold mb-1">Tax-Exempt Cap (ETB)</label><input type="number" id="hrAlwExemptCap" value="${existing?.exemptLimitEtb ?? 0}" placeholder="e.g. 600" class="w-full border border-slate-300 rounded-lg px-3 py-2"></div>
+        <label class="flex items-center gap-2 text-xs font-semibold cursor-pointer pt-4"><input type="checkbox" id="hrAlwTaxable" ${existing?.taxable !== false ? 'checked' : ''} class="w-4 h-4 accent-[#0284c7]"> Subject to Income Tax</label>
+      </div>
+      <div><label class="block font-bold mb-1">Description</label><input id="hrAlwDesc" value="${escapeHtml(existing?.description || '')}" class="w-full border border-slate-300 rounded-lg px-3 py-2"></div>
     `;
   } else if (kind === 'attendance') {
     titleEl.textContent = 'Log Daily Attendance';
@@ -3795,14 +4021,19 @@ function openHrModal(kind) {
       }
     }, 30);
   } else if (kind === 'department') {
-    titleEl.textContent = 'New Department';
+    const existing = hrModalEditId ? (cachedHrData.departments || []).find(x => x.id === hrModalEditId) : null;
+    titleEl.textContent = existing ? `Edit Department — ${existing.name}` : 'New Department';
+    const headOpts = `<option value="">-- Select Head --</option>` + (cachedHrData.employees || []).map(e => `<option value="${escapeHtml(e.fullName)}" ${existing?.headName === e.fullName ? 'selected' : ''}>${escapeHtml(e.fullName)} (${escapeHtml(e.roleTitle || 'Staff')})</option>`).join('');
     fieldsEl.innerHTML = `
-      <div><label class="block font-bold mb-1">Department Name *</label><input id="hrDepName" class="w-full border border-slate-300 rounded-lg px-3 py-2" placeholder="e.g. Djibouti Transit"></div>
-      <div class="grid grid-cols-2 gap-3">
-        <div><label class="block font-bold mb-1">Code</label><input id="hrDepCode" class="w-full border border-slate-300 rounded-lg px-3 py-2" placeholder="e.g. MECH"></div>
-        <div><label class="block font-bold mb-1">Department Head</label><input id="hrDepHead" class="w-full border border-slate-300 rounded-lg px-3 py-2" placeholder="Optional"></div>
+      <div class="grid grid-cols-3 gap-3">
+        <div class="col-span-2"><label class="block font-bold mb-1">Department Name *</label><input id="hrDepName" value="${escapeHtml(existing?.name || '')}" class="w-full border border-slate-300 rounded-lg px-3 py-2" placeholder="e.g. Djibouti Transit"></div>
+        <div><label class="block font-bold mb-1">Code</label><input id="hrDepCode" value="${escapeHtml(existing?.code || '')}" class="w-full border border-slate-300 rounded-lg px-3 py-2" placeholder="e.g. DJB"></div>
       </div>
-      <div><label class="block font-bold mb-1">Description</label><textarea id="hrDepDesc" rows="2" class="w-full border border-slate-300 rounded-lg px-3 py-2"></textarea></div>
+      <div class="grid grid-cols-2 gap-3">
+        <div><label class="block font-bold mb-1">Department Head</label><select id="hrDepHead" class="w-full border border-slate-300 rounded-lg px-3 py-2 bg-white">${headOpts}</select></div>
+        <div><label class="block font-bold mb-1">Branch / Location</label><input id="hrDepLoc" value="${escapeHtml(existing?.location || 'Addis Head Office')}" class="w-full border border-slate-300 rounded-lg px-3 py-2" placeholder="Addis / Mojo / Djibouti"></div>
+      </div>
+      <div><label class="block font-bold mb-1">Description</label><textarea id="hrDepDesc" rows="2" class="w-full border border-slate-300 rounded-lg px-3 py-2">${escapeHtml(existing?.description || '')}</textarea></div>
     `;
   } else if (kind === 'overtime') {
     titleEl.textContent = 'Log Overtime (OT)';
@@ -3892,7 +4123,7 @@ async function submitHrForm() {
     };
   } else if (kind === 'contract') {
     const ctrSel = document.getElementById('hrCtrEmp');
-    url = '/api/hr/contracts';
+    url = hrModalEditId ? `/api/hr/contracts/${hrModalEditId}` : '/api/hr/contracts';
     payload = {
       employeeId: ctrSel?.options[ctrSel.selectedIndex]?.dataset?.id || '',
       employeeName: (ctrSel?.value || '').trim(),
@@ -3900,11 +4131,13 @@ async function submitHrForm() {
       salaryEtb: Number(document.getElementById('hrCtrSalary').value || 0),
       startDate: document.getElementById('hrCtrStart').value,
       endDate: document.getElementById('hrCtrEnd').value,
+      probationDays: Number(document.getElementById('hrCtrProb')?.value ?? 60),
       status: document.getElementById('hrCtrStatus')?.value || 'ACTIVE',
+      syncSalaryToEmployee: Boolean(document.getElementById('hrCtrSyncSal')?.checked),
       notes: (document.getElementById('hrCtrNotes')?.value || '').trim()
     };
   } else if (kind === 'grade') {
-    url = '/api/hr/grades';
+    url = hrModalEditId ? `/api/hr/grades/${hrModalEditId}` : '/api/hr/grades';
     payload = {
       code: document.getElementById('hrGrdCode').value.trim(),
       title: document.getElementById('hrGrdTitle').value.trim(),
@@ -3912,16 +4145,20 @@ async function submitHrForm() {
       minSalary: Number(document.getElementById('hrGrdMin').value || 0),
       maxSalary: Number(document.getElementById('hrGrdMax').value || 0),
       annualLeaveDays: Number(document.getElementById('hrGrdLeave')?.value || 25),
+      probationDays: Number(document.getElementById('hrGrdProb')?.value ?? 60),
       description: (document.getElementById('hrGrdDesc')?.value || '').trim()
     };
   } else if (kind === 'allowance') {
-    url = '/api/hr/allowances';
+    url = hrModalEditId ? `/api/hr/allowances/${hrModalEditId}` : '/api/hr/allowances';
     payload = {
       code: (document.getElementById('hrAlwCode')?.value || '').trim(),
       name: document.getElementById('hrAlwName').value.trim(),
       calculationType: document.getElementById('hrAlwCalcType')?.value || 'FIXED',
       defaultAmount: Number(document.getElementById('hrAlwAmt').value || 0),
+      frequency: document.getElementById('hrAlwFreq')?.value || 'MONTHLY',
+      exemptLimitEtb: Number(document.getElementById('hrAlwExemptCap')?.value || 0),
       customerName: document.getElementById('hrAlwCustomer')?.value || '',
+      departmentName: document.getElementById('hrAlwDept')?.value || '',
       employeeName: document.getElementById('hrAlwEmp')?.value || '',
       taxable: Boolean(document.getElementById('hrAlwTaxable')?.checked ?? true),
       description: (document.getElementById('hrAlwDesc')?.value || '').trim()
@@ -4000,11 +4237,12 @@ async function submitHrForm() {
       syncToJobExpenses: Boolean(document.getElementById('hrIndSyncJob').checked)
     };
   } else if (kind === 'department') {
-    url = '/api/hr/departments';
+    url = hrModalEditId ? `/api/hr/departments/${hrModalEditId}` : '/api/hr/departments';
     payload = {
       code: document.getElementById('hrDepCode')?.value?.trim() || '',
       name: document.getElementById('hrDepName').value.trim(),
       headName: document.getElementById('hrDepHead').value.trim(),
+      location: document.getElementById('hrDepLoc')?.value?.trim() || 'Addis Head Office',
       description: document.getElementById('hrDepDesc').value.trim()
     };
   } else if (kind === 'overtime') {
@@ -4058,8 +4296,9 @@ async function submitHrForm() {
   }
 
   try {
+    const method = (hrModalEditId && ['contract', 'grade', 'allowance', 'department'].includes(kind)) ? 'PUT' : 'POST';
     const res = await fetch(url, {
-      method: 'POST',
+      method,
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(payload)
     });
@@ -4068,6 +4307,7 @@ async function submitHrForm() {
       alert(data.error || 'Error saving HR record');
       return;
     }
+    hrModalEditId = null;
     closeModal('modalHrForm');
     await loadHrData();
   } catch (err) {

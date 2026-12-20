@@ -10,13 +10,16 @@ router.put('/hr/employees/:id', hrController.updateEmployee);
 router.delete('/hr/employees/:id', hrController.deleteEmployee);
 
 router.post('/hr/contracts', hrController.createContract);
+router.put('/hr/contracts/:id', hrController.updateContract);
 router.delete('/hr/contracts/:id', hrController.deleteContract);
 
+router.post('/hr/grades/seed-defaults', hrController.seedDefaultGrades);
 router.post('/hr/grades', hrController.createGrade);
 router.put('/hr/grades/:id', hrController.updateGrade);
 router.delete('/hr/grades/:id', hrController.deleteGrade);
 
 router.post('/hr/allowances', hrController.createAllowance);
+router.put('/hr/allowances/:id', hrController.updateAllowance);
 router.delete('/hr/allowances/:id', hrController.deleteAllowance);
 
 router.post('/hr/attendance/scan', hrController.scanAttendance);
