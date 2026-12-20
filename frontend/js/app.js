@@ -6424,43 +6424,249 @@ let customRowsCaseA = [];
 let nifanLineItems = [];
 let nifanCustomRows = [];
 let lastDjDemurrageSummary = null;
+let activeDjSheetTab = 'alpha';
+
+function switchDjSheetTab(tab) {
+  activeDjSheetTab = ['alpha', 'nifan', 'all'].includes(tab) ? tab : 'alpha';
+  ['alpha', 'nifan', 'all'].forEach(t => {
+    const btn = document.getElementById(`djTabBtn-${t}`);
+    const badge = document.getElementById(`djTabCount-${t}`);
+    if (btn) {
+      btn.className = t === activeDjSheetTab
+        ? 'px-4 py-2 font-bold border-b-2 border-[#0284c7] text-[#0284c7] cursor-pointer inline-flex items-center gap-1.5'
+        : 'px-4 py-2 font-semibold border-b-2 border-transparent text-slate-500 hover:text-slate-800 cursor-pointer inline-flex items-center gap-1.5';
+    }
+    if (badge) {
+      badge.className = t === activeDjSheetTab
+        ? 'px-1.5 py-0.5 rounded-full bg-sky-100 text-[#0284c7] text-[10px] font-bold'
+        : 'px-1.5 py-0.5 rounded-full bg-slate-100 text-slate-600 text-[10px] font-bold';
+    }
+  });
+  renderDjSheetTable();
+}
+
+function buildDemSummaryForJob(job) {
+  const dj = job.djCosts || {};
+  if (dj.demurrageSummary) return dj.demurrageSummary;
+  if (typeof window.calculateDemurrage === 'function' && job.arrivalDate) {
+    return window.calculateDemurrage({
+      shippingLine: job.shippingLine || 'MAERSK',
+      containerType: job.containerType || "1*20' GP",
+      containerCount: Math.max(1, Number(job.containersCount) || (Array.isArray(job.containers) ? job.containers.length : 1)),
+      arrivalDate: job.arrivalDate,
+      freeDays: job.freeDaysRemaining ?? 10,
+      actualReturnDate: job.actualReturnDate || '',
+      depositUsd: Number(job.demurrageDepositUsd) || 0
+    });
+  }
+  return null;
+}
+
+function formatDemDiffHtml(demSummary) {
+  if (!demSummary || !(demSummary.actualOverdueDays > 0 || demSummary.differenceUsd !== 0)) {
+    return '<span class="text-slate-400">—</span>';
+  }
+  if (demSummary.status === 'REFUND_DUE') {
+    return `<div class="text-[10px] font-bold text-emerald-700 bg-emerald-50 border border-emerald-200 px-1.5 py-0.5 rounded whitespace-nowrap">REFUND $${Math.abs(Number(demSummary.differenceUsd || 0)).toFixed(2)}</div><div class="text-[9px] text-slate-500 mt-0.5">${demSummary.actualOverdueDays || 0}d overdue</div>`;
+  }
+  if (demSummary.status === 'EXTRA_PAYABLE') {
+    return `<div class="text-[10px] font-bold text-rose-700 bg-rose-50 border border-rose-200 px-1.5 py-0.5 rounded whitespace-nowrap">EXTRA $${Math.abs(Number(demSummary.differenceUsd || 0)).toFixed(2)}</div><div class="text-[9px] text-slate-500 mt-0.5">${demSummary.actualOverdueDays || 0}d overdue</div>`;
+  }
+  return `<div class="text-[10px] font-bold text-slate-600 bg-slate-100 px-1.5 py-0.5 rounded whitespace-nowrap">SETTLED</div><div class="text-[9px] text-slate-500 mt-0.5">${demSummary.actualOverdueDays || 0}d overdue</div>`;
+}
+
+function printNifanInvoiceForJob(jobId) {
+  const job = cachedDjJobs.find(j => j.id === jobId) || currentJobs.find(j => j.id === jobId) || activeCockpitJob;
+  if (!job) return;
+  const dj = job.djCosts || {};
+  const ni = dj.nifanInvoice || {};
+  const items = Array.isArray(ni.items) && ni.items.length > 0
+    ? ni.items
+    : [
+        { num: 1, description: 'Delivery order', reference: job.blNumber || '', amountUsd: dj.service || 0, group: 1 },
+        { num: 2, description: 'Container demurrage charge', reference: '', amountUsd: dj.demurrage || 0, group: 1 },
+        { num: 3, description: 'Correction Fee', reference: '', amountUsd: dj.correction || 0, group: 1 },
+        { num: 4, description: 'Port Dues Charges', reference: '', amountUsd: dj.portCharges || 0, group: 1 },
+        { num: 5, description: 'Documentation charge', reference: '', amountUsd: dj.doct || 0, group: 1 },
+        { num: 6, description: 'Gate pass Djibouti custom', reference: '', amountUsd: dj.custom || 0, group: 1 },
+        { num: 7, description: 'Transfer charge', reference: '', amountUsd: dj.transferCharge || 0, group: 1 },
+        { num: 8, description: 'Transit service charge & Commission', reference: 'Agency Fee', amountUsd: dj.agentFee || 0, group: 2 }
+      ];
+  const customValid = (Array.isArray(dj.customItems) ? dj.customItems : []).filter(r => r.label || Number(r.amountUsd) > 0);
+  const g1 = items.filter(it => Number(it.group) === 1);
+  const g2 = items.filter(it => Number(it.group) !== 1);
+  const sub1 = g1.reduce((s, it) => s + (Number(it.amountUsd) || 0), 0);
+  const sub2 = g2.reduce((s, it) => s + (Number(it.amountUsd) || 0), 0);
+  const customSum = customValid.reduce((s, r) => s + (Number(r.amountUsd) || 0), 0);
+  const totalUsd = Number((sub1 + sub2 + customSum).toFixed(2));
+  const djfRate = Number(ni.djfRate) || 175;
+  const words = typeof window.numberToWordsUsd === 'function' ? window.numberToWordsUsd(totalUsd) : `${totalUsd.toFixed(2)} USD`;
+  const fmt = (v) => Number(v || 0) === 0 ? '-' : Number(v).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+
+  const consignee = ni.consignee || job.consignee?.name || '—';
+  const ref = ni.reference || job.fileRefNumber || '—';
+  const desc = ni.description || job.cargoDescription || '—';
+  const bl = ni.blNumber || job.blNumber || '—';
+  const opNo = ni.operationNo || '—';
+  const ctr = ni.containerNo || job.containerNumber || '—';
+  const forwarder = ni.freightForwarder || 'ABEMHUT CUSTOMS';
+  const shipper = ni.shipper || '—';
+  const invNo = ni.invoiceNo || '—';
+  const invDate = ni.invoiceDate || new Date().toISOString().split('T')[0];
+  const decEth = ni.declarationNoEth || job.declaration?.decNumber || '—';
+  const status = ni.status || 'OPEN';
+  const remarks = ni.remarks || '';
+  const accountRaw = `${ni.accountNo || '1003552120'}${ni.bankName ? ' • ' + ni.bankName : ' • CAC Bank'}`;
+
+  const win = window.open('', '_blank', 'width=860,height=950');
+  if (!win) {
+    alert('Please allow popups to print the NIFAN Invoice.');
+    return;
+  }
+  win.document.write(`<!DOCTYPE html>
+  <html>
+  <head>
+    <title>NIFAN Invoice - ${escapeHtml(invNo)}</title>
+    <style>
+      body { font-family: 'Times New Roman', Georgia, serif; color: #000; margin: 24px 32px; font-size: 13px; }
+      .header { display: flex; align-items: center; justify-content: space-between; border-bottom: 2px solid #000; padding-bottom: 10px; margin-bottom: 10px; }
+      .logo-box { display: flex; flex-direction: column; align-items: center; }
+      .nt-badge { font-family: Arial, sans-serif; font-size: 38px; font-weight: 900; letter-spacing: -2px; line-height: 1; }
+      .nt-sub { font-family: Arial, sans-serif; font-size: 10px; font-weight: 700; letter-spacing: 1px; margin-top: 2px; }
+      .co-info { text-align: left; flex: 1; padding-left: 24px; }
+      .co-title { font-family: Arial, sans-serif; font-size: 20px; font-weight: 700; letter-spacing: 0.5px; }
+      .co-contact { font-family: Arial, sans-serif; font-size: 11px; margin-top: 4px; color: #222; }
+      .inv-title { text-align: center; font-size: 16px; font-weight: 700; letter-spacing: 1px; margin: 8px 0 10px; }
+      .meta-wrap { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; margin-bottom: 8px; }
+      table { width: 100%; border-collapse: collapse; }
+      .meta td { border: 1px solid #000; padding: 4px 7px; font-size: 12px; vertical-align: top; }
+      .meta td.lbl { font-weight: 700; width: 38%; background: #fafafa; }
+      .remarks-tbl td { border: 1px solid #000; padding: 5px 8px; font-size: 12px; margin-top: 6px; }
+      .items { margin-top: 8px; }
+      .items th, .items td { border: 1px solid #000; padding: 5px 8px; font-size: 12px; }
+      .items th { background: #f2f2f2; text-align: center; font-family: Arial, sans-serif; font-weight: 700; }
+      .num { text-align: right; font-family: 'Courier New', monospace; font-weight: 600; white-space: nowrap; }
+      .sub-row td { font-weight: 700; background: #fafafa; }
+      .total-row td { font-weight: 900; font-size: 13px; background: #f3f3f3; }
+      .words-box { border: 1px solid #000; padding: 7px 10px; margin-top: 12px; font-size: 12px; font-weight: 700; text-transform: uppercase; }
+      .acc-line { margin-top: 6px; font-size: 12px; font-weight: 600; }
+      .footer-box { border: 1px solid #000; padding: 8px 12px; margin-top: 12px; font-weight: 700; letter-spacing: 0.5px; width: 65%; }
+      .print-bar { text-align: right; margin-bottom: 12px; }
+      @media print { .print-bar { display: none; } body { margin: 12mm; } }
+    </style>
+  </head>
+  <body>
+    <div class="print-bar">
+      <button onclick="window.print()" style="padding:8px 18px;font-weight:bold;background:#0f172a;color:#fff;border:none;border-radius:6px;cursor:pointer;">Print NIFAN Invoice</button>
+    </div>
+    <div class="header">
+      <div class="logo-box">
+        <div class="nt-badge">NT</div>
+        <div class="nt-sub">TRANSIT &amp; TRANSPORT</div>
+      </div>
+      <div class="co-info">
+        <div class="co-title">NIFAN TRANSIT &amp; TRANSPORT</div>
+        <div class="co-contact">Mob: +25377814467 &nbsp;&nbsp; email: fktefera@yahoo.com</div>
+      </div>
+    </div>
+    <div class="inv-title">INVOICE</div>
+    <div class="meta-wrap">
+      <table class="meta">
+        <tr><td class="lbl">Consignee</td><td>${escapeHtml(consignee)}</td></tr>
+        <tr><td class="lbl">Reference</td><td>${escapeHtml(ref)}</td></tr>
+        <tr><td class="lbl">Description</td><td>${escapeHtml(desc)}</td></tr>
+        <tr><td class="lbl">B/L</td><td>${escapeHtml(bl)}</td></tr>
+        <tr><td class="lbl">Operation.No</td><td>${escapeHtml(opNo)}</td></tr>
+        <tr><td class="lbl">Container no.</td><td>${escapeHtml(ctr)}</td></tr>
+      </table>
+      <table class="meta">
+        <tr><td class="lbl">Freight forwarder</td><td>${escapeHtml(forwarder)}</td></tr>
+        <tr><td class="lbl">Shipper</td><td>${escapeHtml(shipper)}</td></tr>
+        <tr><td class="lbl">Invoice N&deg;</td><td><strong>${escapeHtml(invNo)}</strong></td></tr>
+        <tr><td class="lbl">Date</td><td>${escapeHtml(invDate)}</td></tr>
+        <tr><td class="lbl">Declaration No ETH</td><td>${escapeHtml(decEth)}</td></tr>
+        <tr><td class="lbl">Status</td><td><strong>${escapeHtml(status)}</strong></td></tr>
+      </table>
+    </div>
+    <table class="remarks-tbl">
+      <tr>
+        <td style="width:18%;font-weight:700;background:#fafafa;">REMARKS</td>
+        <td>${escapeHtml(remarks)}</td>
+      </tr>
+    </table>
+    <table class="items">
+      <thead>
+        <tr>
+          <th style="width:6%;">#</th>
+          <th style="width:46%;">Description</th>
+          <th style="width:26%;">Reference</th>
+          <th style="width:22%;">AMOUNT USD</th>
+        </tr>
+      </thead>
+      <tbody>
+        ${g1.map(it => `<tr><td style="text-align:center;">${it.num}</td><td>${escapeHtml(it.description)}</td><td>${escapeHtml(it.reference || '')}</td><td class="num">${fmt(it.amountUsd)}</td></tr>`).join('')}
+        <tr class="sub-row"><td colspan="3" style="text-align:right;">Sub Total 1</td><td class="num">${sub1.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td></tr>
+        ${g2.map(it => `<tr><td style="text-align:center;">${it.num}</td><td>${escapeHtml(it.description)}</td><td>${escapeHtml(it.reference || '')}</td><td class="num">${fmt(it.amountUsd)}</td></tr>`).join('')}
+        <tr class="sub-row"><td colspan="3" style="text-align:right;">Sub Total 2</td><td class="num">${sub2.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td></tr>
+        ${customValid.map((r, i) => `<tr><td style="text-align:center;">+${i + 1}</td><td>${escapeHtml(r.label || 'Other')}</td><td>${escapeHtml(r.reference || '')}</td><td class="num">${fmt(r.amountUsd)}</td></tr>`).join('')}
+        <tr class="total-row">
+          <td colspan="3" style="text-align:right;">Total USD ($1 = ${djfRate} Djf)</td>
+          <td class="num">${totalUsd.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
+        </tr>
+      </tbody>
+    </table>
+    <div class="words-box">AMOUNT IN WORD: ${escapeHtml(words)}</div>
+    <div class="acc-line">Account: ${escapeHtml(accountRaw)}</div>
+    <div class="footer-box">THANKS FOR YOUR COLLABORATION</div>
+  </body>
+  </html>`);
+  win.document.close();
+}
 
 function renderDjSheetTable() {
+  const thead = document.getElementById('djSheetTableHead');
   const tbody = document.getElementById('djSheetTableBody');
   if (!tbody) return;
   tbody.innerHTML = '';
 
   const divFilter = document.getElementById('djSheetDivisionFilter')?.value || 'ALL';
-  const agentFilter = document.getElementById('djSheetAgentFilter')?.value || 'ALL';
   const urgentFilter = document.getElementById('djSheetUrgentFilter')?.value || 'ALL';
   const q = (document.getElementById('djSheetSearch')?.value || '').toLowerCase().trim();
 
-  let list = cachedDjJobs;
+  let baseList = cachedDjJobs;
   if (divFilter !== 'ALL') {
-    list = list.filter(j => (j.division || 'ABM').toUpperCase() === divFilter);
-  }
-  if (agentFilter !== 'ALL') {
-    list = list.filter(j => {
-      const ag = (j.djCosts?.agentType || j.djAgent || 'Alpha').toLowerCase();
-      return ag === agentFilter.toLowerCase();
-    });
+    baseList = baseList.filter(j => (j.division || 'ABM').toUpperCase() === divFilter);
   }
   if (urgentFilter === 'URGENT') {
-    list = list.filter(j => j.daysToTillDate !== null && j.daysToTillDate <= 3 && j.status !== 'Cleared');
+    baseList = baseList.filter(j => j.daysToTillDate !== null && j.daysToTillDate <= 3 && j.status !== 'Cleared');
   } else if (urgentFilter === 'SAFE') {
-    list = list.filter(j => j.status === 'Cleared' || j.daysToTillDate === null || j.daysToTillDate > 3);
+    baseList = baseList.filter(j => j.status === 'Cleared' || j.daysToTillDate === null || j.daysToTillDate > 3);
   }
   if (q) {
-    list = list.filter(j =>
+    baseList = baseList.filter(j =>
       (j.fileRefNumber || '').toLowerCase().includes(q) ||
       (j.consignee?.name || '').toLowerCase().includes(q) ||
       (j.containerNumber || '').toLowerCase().includes(q) ||
       (j.djAgent || '').toLowerCase().includes(q) ||
-      (j.djAgentOther || '').toLowerCase().includes(q)
+      (j.djAgentOther || '').toLowerCase().includes(q) ||
+      (j.djCosts?.nifanInvoice?.invoiceNo || '').toLowerCase().includes(q)
     );
   }
 
-  // Update Top 4 KPI Cards
+  const alphaList = baseList.filter(j => String(j.djCosts?.agentType || j.djAgent || 'Alpha').toLowerCase() !== 'nifan');
+  const nifanList = baseList.filter(j => String(j.djCosts?.agentType || j.djAgent || 'Alpha').toLowerCase() === 'nifan');
+
+  if (document.getElementById('djTabCount-alpha')) document.getElementById('djTabCount-alpha').textContent = alphaList.length;
+  if (document.getElementById('djTabCount-nifan')) document.getElementById('djTabCount-nifan').textContent = nifanList.length;
+  if (document.getElementById('djTabCount-all')) document.getElementById('djTabCount-all').textContent = baseList.length;
+
+  const list = activeDjSheetTab === 'nifan'
+    ? nifanList
+    : activeDjSheetTab === 'all'
+      ? baseList
+      : alphaList;
+
+  // Update Top 4 KPI Cards for active tab
   const totalUsdAll = list.reduce((s, j) => s + (Number(j.djCosts?.totalUsd) || 0), 0);
   const totalEtbAll = list.reduce((s, j) => s + (Number(j.djCosts?.totalEtb) || 0), 0);
   const urgentCount = list.filter(j => j.daysToTillDate !== null && j.daysToTillDate <= 3 && j.status !== 'Cleared').length;
@@ -6469,8 +6675,70 @@ function renderDjSheetTable() {
   if (document.getElementById('djKpiTotalEtb')) document.getElementById('djKpiTotalEtb').textContent = `${totalEtbAll.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} ETB`;
   if (document.getElementById('djKpiUrgent')) document.getElementById('djKpiUrgent').textContent = urgentCount;
 
+  // Render table header per active tab
+  if (thead) {
+    if (activeDjSheetTab === 'nifan') {
+      thead.innerHTML = `<tr>
+        <th>REF &amp; INV N&deg;</th>
+        <th>CONSIGNEE / B/L</th>
+        <th>CONTAINER &amp; TYPE</th>
+        <th>ARRIVAL / RETURN</th>
+        <th>DEMURRAGE DIFF</th>
+        <th class="text-right">DELIVERY ORD ($)</th>
+        <th class="text-right">DEMURRAGE ($)</th>
+        <th class="text-right">CORRECTION ($)</th>
+        <th class="text-right">PORT DUES ($)</th>
+        <th class="text-right">DOC/GATE/TRANS ($)</th>
+        <th class="text-right bg-slate-50 font-bold">SUB TOTAL 1 ($)</th>
+        <th class="text-right">TRANSIT SVC ($)</th>
+        <th class="text-right">OTHER ($)</th>
+        <th class="text-right bg-indigo-50 font-bold">TOTAL USD</th>
+        <th class="text-right bg-amber-50 font-bold">TOTAL ETB</th>
+        <th class="text-center">STATUS</th>
+        <th class="text-center">ACTIONS</th>
+      </tr>`;
+    } else if (activeDjSheetTab === 'all') {
+      thead.innerHTML = `<tr>
+        <th>REF / AGENT</th>
+        <th>CONSIGNEE</th>
+        <th>CONTAINER &amp; TYPE</th>
+        <th>ARRIVAL DATE</th>
+        <th>RETURN DATE</th>
+        <th>DEMURRAGE DIFF</th>
+        <th class="text-right">DEMURRAGE ($)</th>
+        <th class="text-right">OTHER ($)</th>
+        <th class="text-right bg-indigo-50 font-bold">TOTAL USD</th>
+        <th class="text-right">RATE</th>
+        <th class="text-right bg-amber-50 font-bold">TOTAL ETB</th>
+        <th class="text-center">ACTIONS</th>
+      </tr>`;
+    } else {
+      thead.innerHTML = `<tr>
+        <th>REF / AGENT</th>
+        <th>CONSIGNEE</th>
+        <th>CONTAINER(S) &amp; TYPE</th>
+        <th>ARRIVAL DATE</th>
+        <th>RETURN DATE</th>
+        <th>DEMURRAGE DIFF</th>
+        <th class="text-right">DECL ($)</th>
+        <th class="text-right">DEMURRAGE ($)</th>
+        <th class="text-right">PORT ($)</th>
+        <th class="text-right">SERVICE ($)</th>
+        <th class="text-right">AGENT ($)</th>
+        <th class="text-right">ECTN/SEAL ($)</th>
+        <th class="text-right">TRANSFER/LAB ($)</th>
+        <th class="text-right">OTHER (SPECIFY) ($)</th>
+        <th class="text-right bg-indigo-50 font-bold">TOTAL USD</th>
+        <th class="text-right">RATE</th>
+        <th class="text-right bg-amber-50 font-bold">TOTAL ETB</th>
+        <th class="text-center">ACTIONS</th>
+      </tr>`;
+    }
+  }
+
+  const colSpan = activeDjSheetTab === 'nifan' ? 17 : activeDjSheetTab === 'all' ? 12 : 18;
   if (list.length === 0) {
-    tbody.innerHTML = `<tr><td colspan="18" class="text-center py-8 text-slate-400 italic">No Djibouti shipments match your filter.</td></tr>`;
+    tbody.innerHTML = `<tr><td colspan="${colSpan}" class="text-center py-8 text-slate-400 italic">No ${activeDjSheetTab === 'nifan' ? 'NIFAN' : activeDjSheetTab === 'alpha' ? 'Alpha / Standard' : 'Djibouti'} shipments match your filter.</td></tr>`;
     return;
   }
 
@@ -6481,15 +6749,13 @@ function renderDjSheetTable() {
     const isNifan = String(rawAgent).toLowerCase() === 'nifan';
     const agentLabel = (rawAgent === 'Other' && job.djAgentOther) ? job.djAgentOther : rawAgent;
     const agentBadgeCls = isNifan
-      ? 'bg-purple-100 text-purple-800 border-purple-200'
+      ? 'bg-sky-100 text-sky-800 border-sky-200'
       : String(rawAgent).toLowerCase() === 'multimodal'
         ? 'bg-indigo-100 text-indigo-800 border-indigo-200'
         : String(rawAgent).toLowerCase() === 'other'
           ? 'bg-slate-100 text-slate-700 border-slate-300'
-          : 'bg-sky-100 text-sky-800 border-sky-200';
+          : 'bg-sky-50 text-sky-700 border-sky-200';
 
-    const ectnSeal = (Number(dj.ectn) || 0) + (Number(dj.seal) || 0) + (Number(dj.capitainerie) || 0) + (Number(dj.custom) || 0) + (Number(dj.correction) || 0);
-    const transLab = (Number(dj.transferCharge) || 0) + (Number(dj.labour) || 0) + (Number(dj.offloading) || 0);
     const customItems = Array.isArray(dj.customItems) ? dj.customItems : [];
     const customTotal = customItems.length > 0
       ? customItems.reduce((s, r) => s + (Number(r.amountUsd) || 0), 0)
@@ -6503,74 +6769,167 @@ function renderDjSheetTable() {
       ? 'text-rose-700 font-black bg-rose-50 px-2 py-0.5 rounded border border-rose-200'
       : 'text-slate-700 font-semibold';
 
-    let demSummary = dj.demurrageSummary || null;
-    if (!demSummary && typeof window.calculateDemurrage === 'function' && job.arrivalDate) {
-      demSummary = window.calculateDemurrage({
-        shippingLine: job.shippingLine || 'MAERSK',
-        containerType: job.containerType || "1*20' GP",
-        containerCount: Math.max(1, Number(job.containersCount) || (Array.isArray(job.containers) ? job.containers.length : 1)),
-        arrivalDate: job.arrivalDate,
-        freeDays: job.freeDaysRemaining ?? 10,
-        actualReturnDate: job.actualReturnDate || '',
-        depositUsd: Number(job.demurrageDepositUsd) || 0
-      });
-    }
-
-    let diffHtml = '<span class="text-slate-400">—</span>';
-    if (demSummary && (demSummary.actualOverdueDays > 0 || demSummary.predictedOverdueDays > 0 || demSummary.differenceUsd !== 0)) {
-      if (demSummary.status === 'REFUND_DUE') {
-        diffHtml = `<div class="text-[10px] font-bold text-emerald-700 bg-emerald-50 border border-emerald-200 px-1.5 py-0.5 rounded whitespace-nowrap">REFUND $${Math.abs(Number(demSummary.differenceUsd || 0)).toFixed(2)}</div><div class="text-[9px] text-slate-500 mt-0.5">${demSummary.actualOverdueDays || 0}d overdue</div>`;
-      } else if (demSummary.status === 'EXTRA_PAYABLE') {
-        diffHtml = `<div class="text-[10px] font-bold text-rose-700 bg-rose-50 border border-rose-200 px-1.5 py-0.5 rounded whitespace-nowrap">EXTRA $${Math.abs(Number(demSummary.differenceUsd || 0)).toFixed(2)}</div><div class="text-[9px] text-slate-500 mt-0.5">${demSummary.actualOverdueDays || 0}d overdue</div>`;
-      } else {
-        diffHtml = `<div class="text-[10px] font-bold text-slate-600 bg-slate-100 px-1.5 py-0.5 rounded whitespace-nowrap">SETTLED</div><div class="text-[9px] text-slate-500 mt-0.5">${demSummary.actualOverdueDays || 0}d overdue</div>`;
-      }
-    }
+    const demSummary = buildDemSummaryForJob(job);
+    const diffHtml = formatDemDiffHtml(demSummary);
 
     const tr = document.createElement('tr');
     tr.className = 'border-b border-slate-100 hover:bg-slate-50';
-    tr.innerHTML = `
-      <td>
-        <div class="font-extrabold text-sky-800 cursor-pointer hover:underline" onclick="loadJobCockpit('${job.id}')">${escapeHtml(job.fileRefNumber)}</div>
-        <div class="flex items-center gap-1 mt-0.5 flex-wrap">
-          <span class="text-[9px] font-bold px-1.5 py-0.5 rounded ${divLabel === 'HALAL' ? 'bg-purple-100 text-purple-800' : 'bg-slate-100 text-slate-700'}">${escapeHtml(divLabel)}</span>
-          <span class="text-[9px] font-extrabold px-1.5 py-0.5 rounded border ${agentBadgeCls}">${escapeHtml(String(agentLabel).toUpperCase())}</span>
-        </div>
-      </td>
-      <td><div class="font-bold text-slate-900">${escapeHtml(job.consignee?.name || 'N/A')}</div></td>
-      <td class="font-mono">
-        <div>${escapeHtml(job.containerNumber || '—')}${job.containersCount > 1 ? ` <span class="text-[10px] bg-sky-100 text-sky-800 px-1 rounded">${job.containersCount}×</span>` : ''}</div>
-        <div class="text-[10px] font-sans font-semibold text-slate-500">${escapeHtml(job.containerType || "1*20' GP")}</div>
-      </td>
-      <td class="text-slate-600 whitespace-nowrap">${escapeHtml(job.arrivalDate || '—')}</td>
-      <td class="whitespace-nowrap">
-        <span class="${retClass}">${escapeHtml(retDate || ((job.freeDaysRemaining ?? 10) + 'd free'))}</span>
-        ${job.actualReturnDate && freeExpDate ? `<div class="text-[9px] text-slate-400 mt-0.5">Free Exp: ${escapeHtml(freeExpDate)}</div>` : ''}
-      </td>
-      <td>${diffHtml}</td>
-      <td class="text-right tabular-nums">${(Number(dj.declaration) || 0).toFixed(0)}</td>
-      <td class="text-right tabular-nums text-rose-700 font-semibold">${(Number(dj.demurrage) || 0).toFixed(0)}</td>
-      <td class="text-right tabular-nums">${(Number(dj.portCharges) || 0).toFixed(0)}</td>
-      <td class="text-right tabular-nums">${(Number(dj.service) || 0).toFixed(0)}</td>
-      <td class="text-right tabular-nums">${(Number(dj.agentFee) || 0).toFixed(0)}</td>
-      <td class="text-right tabular-nums">${ectnSeal.toFixed(0)}</td>
-      <td class="text-right tabular-nums">${transLab.toFixed(0)}</td>
-      <td class="text-right tabular-nums" title="${escapeHtml(customTooltip)}">
-        <div class="font-semibold text-indigo-700">${customTotal > 0 ? '$' + customTotal.toFixed(2) : '0'}</div>
-        ${customItems.length > 0 ? `<div class="text-[9px] text-slate-500 truncate max-w-[110px] ml-auto">${escapeHtml(customItems[0].label || 'Other')}${customItems.length > 1 ? ` +${customItems.length - 1}` : ''}</div>` : ''}
-      </td>
-      <td class="text-right tabular-nums font-black bg-indigo-50/70 text-indigo-900">$${(Number(dj.totalUsd) || 0).toLocaleString('en-US', { minimumFractionDigits: 2 })}</td>
-      <td class="text-right tabular-nums">${Number(dj.exchangeRate || job.exchangeRate || 161.81).toFixed(2)}</td>
-      <td class="text-right tabular-nums font-black bg-amber-50/70 text-amber-900">${(Number(dj.totalEtb) || 0).toLocaleString('en-US', { minimumFractionDigits: 2 })} ETB</td>
-      <td class="text-center">
-        <div class="inline-flex items-center gap-1">
-          <button onclick="openDjCostsModal('${job.id}')" class="bg-[#0284c7] hover:bg-[#0369a1] text-white text-[11px] font-bold px-2.5 py-1 rounded shadow-xs cursor-pointer whitespace-nowrap">Edit</button>
-          <button onclick="jumpToShipmentForJob('${job.id}')" class="border border-slate-300 bg-white hover:bg-slate-100 text-slate-700 text-[11px] font-semibold px-2 py-1 rounded cursor-pointer" title="Edit Shipment & Cargo Details">Shipment</button>
-        </div>
-      </td>
-    `;
+
+    if (activeDjSheetTab === 'nifan') {
+      const ni = dj.nifanInvoice || {};
+      const items = Array.isArray(ni.items) ? ni.items : [];
+      const itemVal = (num, fallback = 0) => {
+        const found = items.find(it => Number(it.num) === num);
+        return found ? (Number(found.amountUsd) || 0) : (Number(fallback) || 0);
+      };
+      const doFee = itemVal(1, dj.service);
+      const demFee = itemVal(2, dj.demurrage);
+      const corrFee = itemVal(3, dj.correction);
+      const portDues = itemVal(4, dj.portCharges);
+      const docFee = itemVal(5, dj.doct);
+      const gateFee = itemVal(6, dj.custom);
+      const transFee = itemVal(7, dj.transferCharge);
+      const docGateTrans = docFee + gateFee + transFee;
+      const sub1 = Number(ni.subTotal1 ?? (doFee + demFee + corrFee + portDues + docGateTrans));
+      const sub2 = Number(ni.subTotal2 ?? itemVal(8, dj.agentFee));
+      const totalUsd = Number(dj.totalUsd ?? (sub1 + sub2 + customTotal));
+      const djfRate = Number(ni.djfRate) || 175;
+      const totalDjf = totalUsd * djfRate;
+      const statusVal = String(ni.status || 'OPEN').toUpperCase();
+      const statusCls = statusVal === 'PAID'
+        ? 'bg-emerald-100 text-emerald-800'
+        : statusVal === 'CLOSED'
+          ? 'bg-slate-200 text-slate-700'
+          : 'bg-sky-100 text-sky-800';
+
+      tr.innerHTML = `
+        <td>
+          <div class="font-extrabold text-sky-800 cursor-pointer hover:underline" onclick="loadJobCockpit('${job.id}')">${escapeHtml(job.fileRefNumber)}</div>
+          <div class="text-[10px] font-mono text-slate-600 mt-0.5">${escapeHtml(ni.invoiceNo || 'No Inv #')}${ni.operationNo ? ` · ${escapeHtml(ni.operationNo)}` : ''}</div>
+        </td>
+        <td>
+          <div class="font-bold text-slate-900">${escapeHtml(ni.consignee || job.consignee?.name || 'N/A')}</div>
+          <div class="text-[10px] font-mono text-slate-500">B/L: ${escapeHtml(ni.blNumber || job.blNumber || '—')}</div>
+        </td>
+        <td class="font-mono">
+          <div>${escapeHtml(ni.containerNo || job.containerNumber || '—')}${job.containersCount > 1 ? ` <span class="text-[10px] bg-sky-100 text-sky-800 px-1 rounded">${job.containersCount}×</span>` : ''}</div>
+          <div class="text-[10px] font-sans font-semibold text-slate-500">${escapeHtml(job.containerType || "1*20' GP")}</div>
+        </td>
+        <td class="whitespace-nowrap">
+          <div class="text-slate-600">${escapeHtml(job.arrivalDate || '—')}</div>
+          <div class="text-[10px] ${isUrgent ? 'text-rose-700 font-bold' : 'text-slate-500'}">Ret: ${escapeHtml(retDate || ((job.freeDaysRemaining ?? 10) + 'd free'))}</div>
+          ${job.actualReturnDate && freeExpDate ? `<div class="text-[9px] text-slate-400">Free Exp: ${escapeHtml(freeExpDate)}</div>` : ''}
+        </td>
+        <td>${diffHtml}</td>
+        <td class="text-right tabular-nums">${doFee.toFixed(2)}</td>
+        <td class="text-right tabular-nums text-rose-700 font-semibold">${demFee.toFixed(2)}</td>
+        <td class="text-right tabular-nums">${corrFee.toFixed(2)}</td>
+        <td class="text-right tabular-nums">${portDues.toFixed(2)}</td>
+        <td class="text-right tabular-nums" title="Doc: $${docFee.toFixed(2)} | Gate Pass: $${gateFee.toFixed(2)} | Transfer: $${transFee.toFixed(2)}">${docGateTrans.toFixed(2)}</td>
+        <td class="text-right tabular-nums font-bold bg-slate-50 text-slate-900">$${sub1.toLocaleString('en-US', { minimumFractionDigits: 2 })}</td>
+        <td class="text-right tabular-nums font-semibold">${sub2.toFixed(2)}</td>
+        <td class="text-right tabular-nums" title="${escapeHtml(customTooltip)}">
+          <div class="font-semibold text-slate-700">${customTotal > 0 ? '$' + customTotal.toFixed(2) : '0'}</div>
+          ${customItems.length > 0 ? `<div class="text-[9px] text-slate-500 truncate max-w-[100px] ml-auto">${escapeHtml(customItems[0].label || 'Other')}${customItems.length > 1 ? ` +${customItems.length - 1}` : ''}</div>` : ''}
+        </td>
+        <td class="text-right tabular-nums bg-indigo-50/70">
+          <div class="font-black text-indigo-900">$${totalUsd.toLocaleString('en-US', { minimumFractionDigits: 2 })}</div>
+          <div class="text-[9px] text-slate-500">${totalDjf.toLocaleString('en-US', { maximumFractionDigits: 0 })} DJF</div>
+        </td>
+        <td class="text-right tabular-nums font-black bg-amber-50/70 text-amber-900">${(Number(dj.totalEtb) || 0).toLocaleString('en-US', { minimumFractionDigits: 2 })} ETB</td>
+        <td class="text-center"><span class="text-[10px] font-bold px-2 py-0.5 rounded ${statusCls}">${escapeHtml(statusVal)}</span></td>
+        <td class="text-center">
+          <div class="inline-flex items-center gap-1">
+            <button onclick="openDjCostsModal('${job.id}')" class="bg-[#0284c7] hover:bg-[#0369a1] text-white text-[11px] font-bold px-2.5 py-1 rounded shadow-xs cursor-pointer whitespace-nowrap">Edit</button>
+            <button onclick="printNifanInvoiceForJob('${job.id}')" class="border border-slate-300 bg-white hover:bg-slate-100 text-slate-700 text-[11px] font-semibold px-2 py-1 rounded cursor-pointer" title="Print NIFAN Invoice">Print</button>
+            <button onclick="jumpToShipmentForJob('${job.id}')" class="border border-slate-300 bg-white hover:bg-slate-100 text-slate-700 text-[11px] font-semibold px-2 py-1 rounded cursor-pointer" title="Edit Shipment & Cargo Details">Shipment</button>
+          </div>
+        </td>
+      `;
+    } else if (activeDjSheetTab === 'all') {
+      tr.innerHTML = `
+        <td>
+          <div class="font-extrabold text-sky-800 cursor-pointer hover:underline" onclick="loadJobCockpit('${job.id}')">${escapeHtml(job.fileRefNumber)}</div>
+          <div class="flex items-center gap-1 mt-0.5 flex-wrap">
+            <span class="text-[9px] font-bold px-1.5 py-0.5 rounded ${divLabel === 'HALAL' ? 'bg-purple-100 text-purple-800' : 'bg-slate-100 text-slate-700'}">${escapeHtml(divLabel)}</span>
+            <span class="text-[9px] font-extrabold px-1.5 py-0.5 rounded border ${agentBadgeCls}">${escapeHtml(String(agentLabel).toUpperCase())}</span>
+          </div>
+        </td>
+        <td><div class="font-bold text-slate-900">${escapeHtml(job.consignee?.name || 'N/A')}</div></td>
+        <td class="font-mono">
+          <div>${escapeHtml(job.containerNumber || '—')}${job.containersCount > 1 ? ` <span class="text-[10px] bg-sky-100 text-sky-800 px-1 rounded">${job.containersCount}×</span>` : ''}</div>
+          <div class="text-[10px] font-sans font-semibold text-slate-500">${escapeHtml(job.containerType || "1*20' GP")}</div>
+        </td>
+        <td class="text-slate-600 whitespace-nowrap">${escapeHtml(job.arrivalDate || '—')}</td>
+        <td class="whitespace-nowrap">
+          <span class="${retClass}">${escapeHtml(retDate || ((job.freeDaysRemaining ?? 10) + 'd free'))}</span>
+          ${job.actualReturnDate && freeExpDate ? `<div class="text-[9px] text-slate-400 mt-0.5">Free Exp: ${escapeHtml(freeExpDate)}</div>` : ''}
+        </td>
+        <td>${diffHtml}</td>
+        <td class="text-right tabular-nums text-rose-700 font-semibold">${(Number(dj.demurrage) || 0).toFixed(2)}</td>
+        <td class="text-right tabular-nums" title="${escapeHtml(customTooltip)}">
+          <div class="font-semibold text-slate-700">${customTotal > 0 ? '$' + customTotal.toFixed(2) : '0'}</div>
+        </td>
+        <td class="text-right tabular-nums font-black bg-indigo-50/70 text-indigo-900">$${(Number(dj.totalUsd) || 0).toLocaleString('en-US', { minimumFractionDigits: 2 })}</td>
+        <td class="text-right tabular-nums">${Number(dj.exchangeRate || job.exchangeRate || 161.81).toFixed(2)}</td>
+        <td class="text-right tabular-nums font-black bg-amber-50/70 text-amber-900">${(Number(dj.totalEtb) || 0).toLocaleString('en-US', { minimumFractionDigits: 2 })} ETB</td>
+        <td class="text-center">
+          <div class="inline-flex items-center gap-1">
+            <button onclick="openDjCostsModal('${job.id}')" class="bg-[#0284c7] hover:bg-[#0369a1] text-white text-[11px] font-bold px-2.5 py-1 rounded shadow-xs cursor-pointer whitespace-nowrap">Edit</button>
+            ${isNifan ? `<button onclick="printNifanInvoiceForJob('${job.id}')" class="border border-slate-300 bg-white hover:bg-slate-100 text-slate-700 text-[11px] font-semibold px-2 py-1 rounded cursor-pointer">Print</button>` : ''}
+            <button onclick="jumpToShipmentForJob('${job.id}')" class="border border-slate-300 bg-white hover:bg-slate-100 text-slate-700 text-[11px] font-semibold px-2 py-1 rounded cursor-pointer" title="Edit Shipment & Cargo Details">Shipment</button>
+          </div>
+        </td>
+      `;
+    } else {
+      const ectnSeal = (Number(dj.ectn) || 0) + (Number(dj.seal) || 0) + (Number(dj.capitainerie) || 0) + (Number(dj.custom) || 0) + (Number(dj.correction) || 0);
+      const transLab = (Number(dj.transferCharge) || 0) + (Number(dj.labour) || 0) + (Number(dj.offloading) || 0);
+      tr.innerHTML = `
+        <td>
+          <div class="font-extrabold text-sky-800 cursor-pointer hover:underline" onclick="loadJobCockpit('${job.id}')">${escapeHtml(job.fileRefNumber)}</div>
+          <div class="flex items-center gap-1 mt-0.5 flex-wrap">
+            <span class="text-[9px] font-bold px-1.5 py-0.5 rounded ${divLabel === 'HALAL' ? 'bg-purple-100 text-purple-800' : 'bg-slate-100 text-slate-700'}">${escapeHtml(divLabel)}</span>
+            <span class="text-[9px] font-extrabold px-1.5 py-0.5 rounded border ${agentBadgeCls}">${escapeHtml(String(agentLabel).toUpperCase())}</span>
+          </div>
+        </td>
+        <td><div class="font-bold text-slate-900">${escapeHtml(job.consignee?.name || 'N/A')}</div></td>
+        <td class="font-mono">
+          <div>${escapeHtml(job.containerNumber || '—')}${job.containersCount > 1 ? ` <span class="text-[10px] bg-sky-100 text-sky-800 px-1 rounded">${job.containersCount}×</span>` : ''}</div>
+          <div class="text-[10px] font-sans font-semibold text-slate-500">${escapeHtml(job.containerType || "1*20' GP")}</div>
+        </td>
+        <td class="text-slate-600 whitespace-nowrap">${escapeHtml(job.arrivalDate || '—')}</td>
+        <td class="whitespace-nowrap">
+          <span class="${retClass}">${escapeHtml(retDate || ((job.freeDaysRemaining ?? 10) + 'd free'))}</span>
+          ${job.actualReturnDate && freeExpDate ? `<div class="text-[9px] text-slate-400 mt-0.5">Free Exp: ${escapeHtml(freeExpDate)}</div>` : ''}
+        </td>
+        <td>${diffHtml}</td>
+        <td class="text-right tabular-nums">${(Number(dj.declaration) || 0).toFixed(0)}</td>
+        <td class="text-right tabular-nums text-rose-700 font-semibold">${(Number(dj.demurrage) || 0).toFixed(0)}</td>
+        <td class="text-right tabular-nums">${(Number(dj.portCharges) || 0).toFixed(0)}</td>
+        <td class="text-right tabular-nums">${(Number(dj.service) || 0).toFixed(0)}</td>
+        <td class="text-right tabular-nums">${(Number(dj.agentFee) || 0).toFixed(0)}</td>
+        <td class="text-right tabular-nums">${ectnSeal.toFixed(0)}</td>
+        <td class="text-right tabular-nums">${transLab.toFixed(0)}</td>
+        <td class="text-right tabular-nums" title="${escapeHtml(customTooltip)}">
+          <div class="font-semibold text-slate-700">${customTotal > 0 ? '$' + customTotal.toFixed(2) : '0'}</div>
+          ${customItems.length > 0 ? `<div class="text-[9px] text-slate-500 truncate max-w-[110px] ml-auto">${escapeHtml(customItems[0].label || 'Other')}${customItems.length > 1 ? ` +${customItems.length - 1}` : ''}</div>` : ''}
+        </td>
+        <td class="text-right tabular-nums font-black bg-indigo-50/70 text-indigo-900">$${(Number(dj.totalUsd) || 0).toLocaleString('en-US', { minimumFractionDigits: 2 })}</td>
+        <td class="text-right tabular-nums">${Number(dj.exchangeRate || job.exchangeRate || 161.81).toFixed(2)}</td>
+        <td class="text-right tabular-nums font-black bg-amber-50/70 text-amber-900">${(Number(dj.totalEtb) || 0).toLocaleString('en-US', { minimumFractionDigits: 2 })} ETB</td>
+        <td class="text-center">
+          <div class="inline-flex items-center gap-1">
+            <button onclick="openDjCostsModal('${job.id}')" class="bg-[#0284c7] hover:bg-[#0369a1] text-white text-[11px] font-bold px-2.5 py-1 rounded shadow-xs cursor-pointer whitespace-nowrap">Edit</button>
+            <button onclick="jumpToShipmentForJob('${job.id}')" class="border border-slate-300 bg-white hover:bg-slate-100 text-slate-700 text-[11px] font-semibold px-2 py-1 rounded cursor-pointer" title="Edit Shipment & Cargo Details">Shipment</button>
+          </div>
+        </td>
+      `;
+    }
+
     tbody.appendChild(tr);
   });
+
+  refreshIcons();
 }
 
 function jStatusNotCleared(job) {
