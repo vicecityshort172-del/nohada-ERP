@@ -1969,13 +1969,19 @@
                   <h4 class="font-bold text-slate-900 text-xs uppercase tracking-wider">Container Return Date &amp; Demurrage Settlement</h4>
                   <p class="text-[11px] text-slate-500">Free Expiry = Arrival Date + Free Days · Overdue = Actual Return Date − Free Expiry Date</p>
                 </div>
-                <button type="button" onclick="saveCockpitReturnDemurrage()" class="bg-[#0284c7] hover:bg-[#0369a1] text-white px-4 py-1.5 rounded-lg text-xs font-bold shadow-xs cursor-pointer transition inline-flex items-center gap-1.5">
-                  <i data-lucide="save" class="w-3.5 h-3.5"></i>
-                  <span>Save Return &amp; Demurrage</span>
-                </button>
+                <div class="flex flex-wrap items-center gap-2">
+                  <button type="button" onclick="if(activeCockpitJob) openDjCostsModal(activeCockpitJob.id);" class="bg-white border border-slate-300 hover:bg-slate-50 text-slate-700 px-3 py-1.5 rounded-lg text-xs font-bold shadow-xs cursor-pointer transition inline-flex items-center gap-1.5">
+                    <i data-lucide="file-spreadsheet" class="w-3.5 h-3.5 text-[#0284c7]"></i>
+                    <span>Open DJ Cost Sheet</span>
+                  </button>
+                  <button type="button" onclick="saveCockpitReturnDemurrage()" class="bg-[#0284c7] hover:bg-[#0369a1] text-white px-4 py-1.5 rounded-lg text-xs font-bold shadow-xs cursor-pointer transition inline-flex items-center gap-1.5">
+                    <i data-lucide="save" class="w-3.5 h-3.5"></i>
+                    <span>Save Return &amp; Demurrage</span>
+                  </button>
+                </div>
               </div>
 
-              <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
+              <div class="grid grid-cols-2 sm:grid-cols-5 gap-3">
                 <div>
                   <label class="block text-[11px] font-semibold text-slate-600 mb-1">Shipping Line</label>
                   <select id="cpDemLine" onchange="recalcCockpitDemurrage()" class="w-full border border-slate-300 rounded px-2.5 py-1.5 bg-white">
@@ -2018,6 +2024,14 @@
                 <div>
                   <label class="block text-[11px] font-semibold text-slate-600 mb-1">Demurrage Deposit ($)</label>
                   <input type="number" step="0.01" id="cpDemDepositUsd" placeholder="0.00" oninput="recalcCockpitDemurrage()" class="w-full border border-slate-300 rounded px-2.5 py-1.5 bg-white font-mono font-semibold">
+                </div>
+                <div>
+                  <label class="block text-[11px] font-semibold text-slate-600 mb-1">Tier 1 Rate ($/d)</label>
+                  <input type="number" step="0.01" id="cpDemTier1Rate" placeholder="0.00 (Days 1–7)" oninput="recalcCockpitDemurrage()" class="w-full border border-slate-300 rounded px-2.5 py-1.5 bg-white font-mono">
+                </div>
+                <div>
+                  <label class="block text-[11px] font-semibold text-slate-600 mb-1">Tier 2 Rate ($/d)</label>
+                  <input type="number" step="0.01" id="cpDemTier2Rate" placeholder="0.00 (Day 8+)" oninput="recalcCockpitDemurrage()" class="w-full border border-slate-300 rounded px-2.5 py-1.5 bg-white font-mono">
                 </div>
               </div>
 
@@ -5374,11 +5388,11 @@
           </div>
           <div>
             <label class="text-[11px] font-semibold text-slate-600 block mb-1">Tier 1 Rate ($/d)</label>
-            <input type="number" step="0.01" id="djCalcTier1Rate" placeholder="Auto (Days 1–7)" oninput="recalcDjModalDemurrage()" class="w-full border border-slate-300 rounded px-2 py-1.5 bg-white">
+            <input type="number" step="0.01" id="djCalcTier1Rate" placeholder="0.00 (Days 1–7)" oninput="recalcDjModalDemurrage()" class="w-full border border-slate-300 rounded px-2 py-1.5 bg-white">
           </div>
           <div>
             <label class="text-[11px] font-semibold text-slate-600 block mb-1">Tier 2 Rate ($/d)</label>
-            <input type="number" step="0.01" id="djCalcTier2Rate" placeholder="Auto (Day 8+)" oninput="recalcDjModalDemurrage()" class="w-full border border-slate-300 rounded px-2 py-1.5 bg-white">
+            <input type="number" step="0.01" id="djCalcTier2Rate" placeholder="0.00 (Day 8+)" oninput="recalcDjModalDemurrage()" class="w-full border border-slate-300 rounded px-2 py-1.5 bg-white">
           </div>
         </div>
 

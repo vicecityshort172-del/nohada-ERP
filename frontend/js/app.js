@@ -667,7 +667,9 @@ async function renderCockpitLinkedSummaryBar(job) {
         arrivalDate: job.arrivalDate || '',
         freeDays: job.freeDaysRemaining ?? 10,
         actualReturnDate: job.actualReturnDate || '',
-        depositUsd: Number(job.demurrageDepositUsd) || 0
+        depositUsd: Number(job.demurrageDepositUsd) || 0,
+        tier1Rate: job.demurrageTier1Rate ?? dj.demurrageTier1Rate ?? '',
+        tier2Rate: job.demurrageTier2Rate ?? dj.demurrageTier2Rate ?? ''
       })
     : null;
   const demBadge = demRes
@@ -798,7 +800,9 @@ async function loadJobCockpit(jobId) {
             arrivalDate: job.arrivalDate || '',
             freeDays: job.freeDaysRemaining ?? 10,
             actualReturnDate: job.actualReturnDate || '',
-            depositUsd: Number(job.demurrageDepositUsd) || 0
+            depositUsd: Number(job.demurrageDepositUsd) || 0,
+            tier1Rate: job.demurrageTier1Rate ?? job.djCosts?.demurrageTier1Rate ?? '',
+            tier2Rate: job.demurrageTier2Rate ?? job.djCosts?.demurrageTier2Rate ?? ''
           })
         : null;
       if (demLive && demLive.freeExpiryDate) {
@@ -894,6 +898,8 @@ async function loadJobCockpit(jobId) {
     if (document.getElementById('cpDemFreeDays')) document.getElementById('cpDemFreeDays').value = job.freeDaysRemaining ?? 10;
     if (document.getElementById('cpDemActualReturn')) document.getElementById('cpDemActualReturn').value = job.actualReturnDate || '';
     if (document.getElementById('cpDemDepositUsd')) document.getElementById('cpDemDepositUsd').value = job.demurrageDepositUsd || '';
+    if (document.getElementById('cpDemTier1Rate')) document.getElementById('cpDemTier1Rate').value = job.demurrageTier1Rate ?? job.djCosts?.demurrageTier1Rate ?? '';
+    if (document.getElementById('cpDemTier2Rate')) document.getElementById('cpDemTier2Rate').value = job.demurrageTier2Rate ?? job.djCosts?.demurrageTier2Rate ?? '';
     recalcCockpitDemurrage();
 
     // Populate Deposits & CPO Guarantees sub-table
@@ -922,6 +928,8 @@ function renderCockpitLinkedModules(job) {
   if (container) container.innerHTML = '';
 }
 
+let lastCockpitDemurrageSummary = null;
+
 function recalcCockpitDemurrage() {
   const box = document.getElementById('cpDemSummaryBox');
   const expEl = document.getElementById('cpDemFreeExpiry');
@@ -934,8 +942,11 @@ function recalcCockpitDemurrage() {
   const freeDays = document.getElementById('cpDemFreeDays')?.value ?? 10;
   const actualReturnDate = document.getElementById('cpDemActualReturn')?.value || '';
   const depositUsd = Number(document.getElementById('cpDemDepositUsd')?.value) || 0;
+  const tier1Rate = document.getElementById('cpDemTier1Rate')?.value ?? '';
+  const tier2Rate = document.getElementById('cpDemTier2Rate')?.value ?? '';
 
   if (!arrivalDate) {
+    lastCockpitDemurrageSummary = null;
     if (expEl) expEl.value = '';
     box.innerHTML = `<span class="text-slate-500">Enter Arrival Date and Free Days to auto-calculate Free Expiry Date, overdue days &amp; settlement.</span>`;
     return;
@@ -948,8 +959,11 @@ function recalcCockpitDemurrage() {
     arrivalDate,
     freeDays,
     actualReturnDate,
-    depositUsd
+    depositUsd,
+    tier1Rate: tier1Rate !== '' ? tier1Rate : null,
+    tier2Rate: tier2Rate !== '' ? tier2Rate : null
   });
+  lastCockpitDemurrageSummary = r;
 
   if (expEl) expEl.value = r.freeExpiryDate || '';
   const freeDaysDisplayEl = document.getElementById('cockpitFreeDaysDisplay');
@@ -985,11 +999,15 @@ async function saveCockpitReturnDemurrage() {
 
   const shippingLine = document.getElementById('cpDemLine')?.value || 'MAERSK';
   const containerType = document.getElementById('cpDemCtrType')?.value || "1*20' GP";
+  const containersCount = Math.max(1, Number(document.getElementById('cpDemCtrCount')?.value) || 1);
   const arrivalDate = document.getElementById('cpDemArrivalDate')?.value || '';
   const freeDaysRemaining = Number(document.getElementById('cpDemFreeDays')?.value ?? 10);
   const freeExpiryDate = document.getElementById('cpDemFreeExpiry')?.value || '';
   const actualReturnDate = document.getElementById('cpDemActualReturn')?.value || '';
   const demurrageDepositUsd = Number(document.getElementById('cpDemDepositUsd')?.value) || 0;
+  const demurrageTier1Rate = document.getElementById('cpDemTier1Rate')?.value ?? '';
+  const demurrageTier2Rate = document.getElementById('cpDemTier2Rate')?.value ?? '';
+  const actualDemurrageUsd = lastCockpitDemurrageSummary ? Number(lastCockpitDemurrageSummary.actualCostUsd || 0) : 0;
 
   try {
     const res = await fetch(`/api/jobs/${activeCockpitJob.id}`, {
@@ -998,19 +1016,26 @@ async function saveCockpitReturnDemurrage() {
       body: JSON.stringify({
         shippingLine,
         containerType,
+        containersCount,
         arrivalDate: arrivalDate || null,
         freeDaysRemaining,
         tillDate: freeExpiryDate || null,
         predictedReturnDate: freeExpiryDate || null,
         actualReturnDate: actualReturnDate || null,
         returnDate: actualReturnDate || freeExpiryDate || null,
-        demurrageDepositUsd
+        demurrageDepositUsd,
+        demurrageTier1Rate,
+        demurrageTier2Rate,
+        demurrageSummary: lastCockpitDemurrageSummary,
+        actualDemurrageUsd,
+        syncDjDemurrage: true
       })
     });
     if (res.ok) {
-      showToast('✅ Return Date & Demurrage Settlement saved!', 'success');
+      showToast('✅ Return Date & Demurrage synced to Djibouti Cost Sheet!', 'success');
       await loadJobCockpit(activeCockpitJob.id);
       switchCockpitTab('containers');
+      await loadDjSheet();
       await loadDashboardData();
     } else {
       const err = await res.json().catch(() => ({}));
@@ -7115,7 +7140,9 @@ function buildDemSummaryForJob(job) {
       arrivalDate: job.arrivalDate,
       freeDays: job.freeDaysRemaining ?? 10,
       actualReturnDate: job.actualReturnDate || '',
-      depositUsd: Number(job.demurrageDepositUsd) || 0
+      depositUsd: Number(job.demurrageDepositUsd) || 0,
+      tier1Rate: job.demurrageTier1Rate ?? dj.demurrageTier1Rate ?? '',
+      tier2Rate: job.demurrageTier2Rate ?? dj.demurrageTier2Rate ?? ''
     });
   }
   return null;
@@ -8008,8 +8035,8 @@ function openDjCostsModal(jobId) {
   if (document.getElementById('djCalcFreeDays')) document.getElementById('djCalcFreeDays').value = job.freeDaysRemaining ?? 10;
   if (document.getElementById('djCalcActualReturn')) document.getElementById('djCalcActualReturn').value = job.actualReturnDate || '';
   if (document.getElementById('djCalcDepositUsd')) document.getElementById('djCalcDepositUsd').value = job.demurrageDepositUsd || '';
-  if (document.getElementById('djCalcTier1Rate')) document.getElementById('djCalcTier1Rate').value = '';
-  if (document.getElementById('djCalcTier2Rate')) document.getElementById('djCalcTier2Rate').value = '';
+  if (document.getElementById('djCalcTier1Rate')) document.getElementById('djCalcTier1Rate').value = job.demurrageTier1Rate ?? dj.demurrageTier1Rate ?? '';
+  if (document.getElementById('djCalcTier2Rate')) document.getElementById('djCalcTier2Rate').value = job.demurrageTier2Rate ?? dj.demurrageTier2Rate ?? '';
   recalcDjModalDemurrage();
 
   // Populate Case A fields
@@ -8118,6 +8145,13 @@ async function submitDjCostsModal() {
     predictedReturnDate: freeExp,
     actualReturnDate: actRet,
     demurrageDepositUsd: Number(document.getElementById('djCalcDepositUsd')?.value) || 0,
+    demurrageTier1Rate: document.getElementById('djCalcTier1Rate')?.value ?? '',
+    demurrageTier2Rate: document.getElementById('djCalcTier2Rate')?.value ?? '',
+    shippingLine: document.getElementById('djCalcLine')?.value || 'MAERSK',
+    containerType: document.getElementById('djCalcCtrType')?.value || "1*20' GP",
+    containersCount: Math.max(1, Number(document.getElementById('djCalcCtrCount')?.value) || 1),
+    arrivalDate: document.getElementById('djCalcArrivalDate')?.value || null,
+    freeDaysRemaining: Number(document.getElementById('djCalcFreeDays')?.value ?? 10),
     demurrageSummary: lastDjDemurrageSummary,
     djInvDate: document.getElementById('djInvDateInput')?.value || null,
     exchangeRate: Number(document.getElementById('djRateInput')?.value) || 161.8102,

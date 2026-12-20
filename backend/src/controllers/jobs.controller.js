@@ -536,6 +536,7 @@ function updateJob(req, res) {
     'division', 'officeCode', 'djAgent', 'djAgentOther', 'customerName', 'declarantName', 'exporterName',
     'permitNo', 'containerOpeningNo', 'mark', 'openingDate', 'arrivalDate',
     'tillDate', 'returnDate', 'predictedReturnDate', 'actualReturnDate', 'demurrageDepositUsd',
+    'demurrageTier1Rate', 'demurrageTier2Rate', 'containersCount',
     'assessmentDate', 'djInvDate', 'finalisedYear', 'exchangeRate', 'transportDoct',
     'remarks', 'operationPort', 'assignedStaff', 'blNumber', 'shippingLine',
     'vesselName', 'voyageNumber', 'originPort', 'packageQty', 'grossWeightKg', 'cbm',
@@ -563,6 +564,83 @@ function updateJob(req, res) {
     job.containerNumber = job.containers[0].containerNumber;
     job.containerType = job.containers[0].containerType;
     job.sealNumber = job.containers[0].sealNumber;
+  }
+
+  // 2-way sync: Cockpit "Containers & Return Date" -> Djibouti Cost Sheet & Expenses
+  if (req.body.syncDjDemurrage === true) {
+    job.djCosts = job.djCosts || { agentType: job.djAgent || 'Alpha' };
+    job.djCosts.demurrageSummary = req.body.demurrageSummary || null;
+    if (req.body.demurrageTier1Rate !== undefined) job.djCosts.demurrageTier1Rate = req.body.demurrageTier1Rate;
+    if (req.body.demurrageTier2Rate !== undefined) job.djCosts.demurrageTier2Rate = req.body.demurrageTier2Rate;
+
+    if (req.body.actualDemurrageUsd !== undefined) {
+      const newDem = Number(req.body.actualDemurrageUsd) || 0;
+      job.djCosts.demurrage = newDem;
+      const rate = Number(job.djCosts.exchangeRate || job.exchangeRate || 161.8102);
+      const transportEtb = Number(job.djCosts.transportEtb || 0);
+      const agentType = job.djCosts.agentType || job.djAgent || 'Alpha';
+      const isNifan = String(agentType).toLowerCase() === 'nifan';
+      let totalUsd = 0;
+
+      if (isNifan && job.djCosts.nifanInvoice && Array.isArray(job.djCosts.nifanInvoice.items)) {
+        const items = job.djCosts.nifanInvoice.items;
+        const demItem = items.find(it => Number(it.num) === 2 || String(it.description || '').toLowerCase().includes('demurrage'));
+        if (demItem) demItem.amountUsd = newDem;
+        const subTotal1 = items.filter(it => Number(it.group) === 1).reduce((s, it) => s + (Number(it.amountUsd) || 0), 0);
+        const subTotal2 = items.filter(it => Number(it.group) !== 1).reduce((s, it) => s + (Number(it.amountUsd) || 0), 0);
+        job.djCosts.nifanInvoice.subTotal1 = Number(subTotal1.toFixed(2));
+        job.djCosts.nifanInvoice.subTotal2 = Number(subTotal2.toFixed(2));
+        totalUsd = subTotal1 + subTotal2 + (Number(job.djCosts.customTotalUsd) || 0);
+      } else {
+        const usdFields = [
+          'declaration', 'demurrage', 'service', 'portCharges', 'agentFee',
+          'correction', 'capitainerie', 'seal', 'custom', 'ectn',
+          'offloading', 'labour', 'transferCharge', 'officeCharge', 'doct'
+        ];
+        usdFields.forEach(f => {
+          totalUsd += Number(job.djCosts[f]) || 0;
+        });
+        totalUsd += Number(job.djCosts.customTotalUsd) || 0;
+      }
+
+      const totalEtb = Number(((totalUsd * rate) + transportEtb).toFixed(2));
+      const todayStr = new Date().toISOString().split('T')[0];
+      job.djCosts.exchangeRate = rate;
+      job.djCosts.totalUsd = Number(totalUsd.toFixed(2));
+      job.djCosts.totalEtb = totalEtb;
+      job.djCosts.updatedAt = todayStr;
+
+      if (!job.expenses) job.expenses = [];
+      const existingDjExpIdx = job.expenses.findIndex(
+        e => (e.category || '').includes('Djibouti Port') || (e.description || '').includes('ONLY DJ') || (e.description || '').includes('NIFAN')
+      );
+      const displayAgent = agentType === 'Other' && job.djAgentOther ? job.djAgentOther : agentType;
+      const nifanInvoice = job.djCosts.nifanInvoice;
+      if (existingDjExpIdx !== -1) {
+        job.expenses[existingDjExpIdx].date = todayStr;
+        job.expenses[existingDjExpIdx].originalAmount = job.djCosts.totalUsd;
+        job.expenses[existingDjExpIdx].exchangeRate = rate;
+        job.expenses[existingDjExpIdx].amount = totalEtb;
+        job.expenses[existingDjExpIdx].description = isNifan
+          ? `[NIFAN Invoice ${nifanInvoice?.invoiceNo || ''}] Djibouti Transit & Port Costs ($${job.djCosts.totalUsd.toFixed(2)} USD @ ${rate.toFixed(2)})`
+          : `[ONLY DJ Sheet - ${displayAgent}] Djibouti Port, Demurrage & Transit Costs ($${job.djCosts.totalUsd.toFixed(2)} USD @ ${rate.toFixed(2)})`;
+      } else if (totalEtb > 0) {
+        job.expenses.push({
+          id: `exp-dj-${Date.now()}`,
+          date: todayStr,
+          category: 'Djibouti Port & Loading',
+          description: isNifan
+            ? `[NIFAN Invoice ${nifanInvoice?.invoiceNo || ''}] Djibouti Transit & Port Costs ($${job.djCosts.totalUsd.toFixed(2)} USD @ ${rate.toFixed(2)})`
+            : `[ONLY DJ Sheet - ${displayAgent}] Djibouti Port, Demurrage & Transit Costs ($${job.djCosts.totalUsd.toFixed(2)} USD @ ${rate.toFixed(2)})`,
+          currency: 'ETB',
+          originalAmount: job.djCosts.totalUsd,
+          exchangeRate: rate,
+          amount: totalEtb,
+          paidTo: displayAgent || 'Alpha',
+          receiptNo: isNifan && nifanInvoice?.invoiceNo ? nifanInvoice.invoiceNo : `DJ-${(job.fileRefNumber || '').slice(-4)}`
+        });
+      }
+    }
   }
 
   writeDB(db);
@@ -660,6 +738,8 @@ function saveDjCosts(req, res) {
     customTotalUsd: Number(customTotalUsd.toFixed(2)),
     nifanInvoice,
     demurrageSummary: c.demurrageSummary || null,
+    demurrageTier1Rate: c.demurrageTier1Rate !== undefined ? c.demurrageTier1Rate : (job.djCosts?.demurrageTier1Rate ?? ''),
+    demurrageTier2Rate: c.demurrageTier2Rate !== undefined ? c.demurrageTier2Rate : (job.djCosts?.demurrageTier2Rate ?? ''),
     exchangeRate: rate,
     transportEtb,
     totalUsd: Number(totalUsd.toFixed(2)),
@@ -677,6 +757,13 @@ function saveDjCosts(req, res) {
   if (c.predictedReturnDate !== undefined) job.predictedReturnDate = c.predictedReturnDate;
   if (c.actualReturnDate !== undefined) job.actualReturnDate = c.actualReturnDate;
   if (c.demurrageDepositUsd !== undefined) job.demurrageDepositUsd = Number(c.demurrageDepositUsd) || 0;
+  if (c.demurrageTier1Rate !== undefined) job.demurrageTier1Rate = c.demurrageTier1Rate;
+  if (c.demurrageTier2Rate !== undefined) job.demurrageTier2Rate = c.demurrageTier2Rate;
+  if (c.shippingLine !== undefined) job.shippingLine = c.shippingLine;
+  if (c.containerType !== undefined) job.containerType = c.containerType;
+  if (c.containersCount !== undefined) job.containersCount = Number(c.containersCount) || 1;
+  if (c.arrivalDate !== undefined) job.arrivalDate = c.arrivalDate;
+  if (c.freeDaysRemaining !== undefined) job.freeDaysRemaining = Number(c.freeDaysRemaining);
   if (c.djInvDate !== undefined) job.djInvDate = c.djInvDate;
 
   if (!job.expenses) job.expenses = [];

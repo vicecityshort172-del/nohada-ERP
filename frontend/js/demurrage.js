@@ -105,50 +105,11 @@
 
     function calcCostForOverdueDays(days) {
       if (days <= 0) return { cost: 0, tier1Days: 0, tier2Days: 0 };
-      var costPerCtr = 0;
-      var tier1Days = 0;
-      var tier2Days = 0;
-
-      if (rawLine.indexOf('CMA') !== -1) {
-        var c1 = Math.min(days, 8);
-        var c2 = Math.min(Math.max(0, days - 8), 8);
-        var c3 = Math.min(Math.max(0, days - 16), 8);
-        var c4 = Math.max(0, days - 24);
-        var r1 = customT1 !== null ? customT1 : (is40ft ? 20 : 10);
-        var r2 = customT2 !== null ? customT2 : (is40ft ? 40 : 20);
-        var r3 = is40ft ? 50 : 25;
-        var r4 = is40ft ? 60 : 30;
-        tier1Days = c1;
-        tier2Days = c2 + c3 + c4;
-        costPerCtr = (c1 * r1) + (c2 * r2) + (c3 * r3) + (c4 * r4);
-      } else if (rawLine.indexOf('MAERSK') !== -1) {
-        var m1 = Math.min(days, 7);
-        var m2 = Math.max(0, days - 7);
-        var mr1 = customT1 !== null ? customT1 : (is40ft ? 45 : 25);
-        var mr2 = customT2 !== null ? customT2 : (is40ft ? 90 : 35);
-        tier1Days = m1;
-        tier2Days = m2;
-        costPerCtr = (m1 * mr1) + (m2 * mr2);
-      } else if (rawLine.indexOf('PIL') !== -1) {
-        var p1 = Math.min(days, 7);
-        var p2 = Math.min(Math.max(0, days - 7), 7);
-        var p3 = Math.max(0, days - 14);
-        var pr1 = customT1 !== null ? customT1 : (is40ft ? 50 : 25);
-        var pr2 = customT2 !== null ? customT2 : (is40ft ? 90 : 45);
-        var pr3 = is40ft ? 200 : 100;
-        tier1Days = p1;
-        tier2Days = p2 + p3;
-        costPerCtr = (p1 * pr1) + (p2 * pr2) + (p3 * pr3);
-      } else {
-        // Default / Africa Shipping Agency (editable tier 1 & tier 2)
-        var a1 = Math.min(days, 7);
-        var a2 = Math.max(0, days - 7);
-        var ar1 = customT1 !== null ? customT1 : (is40ft ? 40 : 20);
-        var ar2 = customT2 !== null ? customT2 : (is40ft ? 80 : 40);
-        tier1Days = a1;
-        tier2Days = a2;
-        costPerCtr = (a1 * ar1) + (a2 * ar2);
-      }
+      var tier1Days = Math.min(days, 7);
+      var tier2Days = Math.max(0, days - 7);
+      var r1 = (customT1 !== null && customT1 > 0) ? customT1 : 0;
+      var r2 = (customT2 !== null && customT2 > 0) ? customT2 : 0;
+      var costPerCtr = (tier1Days * r1) + (tier2Days * r2);
 
       return {
         cost: Number((costPerCtr * count).toFixed(2)),
@@ -169,7 +130,7 @@
     var message = 'No Demurrage ($0.00)';
     if (actualCostUsd === 0 && depositUsd === 0) {
       status = 'SETTLED';
-      message = 'No Demurrage ($0.00)';
+      message = actualOverdueDays > 0 ? 'Actual: $0.00 (No Rate Entered)' : 'No Demurrage ($0.00)';
     } else if (differenceUsd > 0.009) {
       status = 'REFUND_DUE';
       message = 'REFUND DUE: $' + differenceUsd.toFixed(2);
