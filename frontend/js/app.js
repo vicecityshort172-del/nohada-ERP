@@ -6439,7 +6439,7 @@ function renderDjSheetTable() {
       <td class="text-right tabular-nums font-black bg-amber-50/70 text-amber-900">${(Number(dj.totalEtb) || 0).toLocaleString('en-US', { minimumFractionDigits: 2 })} ETB</td>
       <td class="text-center">
         <div class="inline-flex items-center gap-1">
-          <button onclick="openDjCostsModal('${job.id}')" class="${isNifan ? 'bg-purple-700 hover:bg-purple-800' : 'bg-[#0284c7] hover:bg-[#0369a1]'} text-white text-[11px] font-bold px-2.5 py-1 rounded shadow-xs cursor-pointer whitespace-nowrap">${isNifan ? 'NIFAN Inv' : 'Edit DJ'}</button>
+          <button onclick="openDjCostsModal('${job.id}')" class="bg-[#0284c7] hover:bg-[#0369a1] text-white text-[11px] font-bold px-2.5 py-1 rounded shadow-xs cursor-pointer whitespace-nowrap">Edit</button>
           <button onclick="jumpToShipmentForJob('${job.id}')" class="border border-slate-300 bg-white hover:bg-slate-100 text-slate-700 text-[11px] font-semibold px-2 py-1 rounded cursor-pointer" title="Edit Shipment & Cargo Details">Shipment</button>
         </div>
       </td>
@@ -6452,18 +6452,36 @@ function jStatusNotCleared(job) {
   return (job?.status || '') !== 'Cleared';
 }
 
+function recalcActiveDjModal() {
+  const agentVal = document.getElementById('djModalAgentSelect')?.value || 'Alpha';
+  if (String(agentVal).toLowerCase() === 'nifan') {
+    recalcNifanInvoice();
+  } else {
+    recalcDjModalTotals();
+  }
+}
+
+function syncDjReturnDateToCalc() {
+  const topRet = document.getElementById('djTillDateInput')?.value || '';
+  const predEl = document.getElementById('djCalcPredReturn');
+  if (predEl && topRet) predEl.value = topRet;
+  recalcDjModalDemurrage();
+}
+
 function onDjModalAgentChange(agentVal) {
   const isNifan = String(agentVal || '').toLowerCase() === 'nifan';
   const caseA = document.getElementById('djModalCaseA');
   const caseB = document.getElementById('djModalCaseB');
+  const printBtn = document.getElementById('djModalPrintNifanBtn');
   const titleEl = document.getElementById('djModalTitle');
 
   if (caseA) caseA.classList.toggle('hidden', isNifan);
   if (caseB) caseB.classList.toggle('hidden', !isNifan);
+  if (printBtn) printBtn.classList.toggle('hidden', !isNifan);
   if (titleEl) {
     titleEl.textContent = isNifan
-      ? 'NIFAN Transit & Transport Invoice'
-      : `Djibouti Cost Sheet (${agentVal || 'Alpha'})`;
+      ? 'Djibouti Cost Sheet — Nifan'
+      : `Djibouti Cost Sheet — ${agentVal || 'Alpha'}`;
   }
 
   if (isNifan) {
@@ -6515,13 +6533,13 @@ function renderNifanInvoiceItems() {
   const tbody = document.getElementById('nifanInvoiceTableBody');
   if (!tbody) return;
   tbody.innerHTML = nifanLineItems.map((it, idx) => `
-    <tr class="${Number(it.group) === 2 ? 'bg-indigo-50/40' : 'bg-white'}">
+    <tr class="${Number(it.group) === 2 ? 'bg-slate-50/70' : 'bg-white'}">
       <td class="p-2 font-mono font-bold text-slate-500 text-center">${it.num || idx + 1}</td>
       <td class="p-2">
-        <input type="text" value="${escapeHtml(it.description || '')}" oninput="updateNifanLineItem(${idx}, 'description', this.value)" class="w-full border border-slate-200 rounded px-2 py-1 font-semibold text-slate-800 bg-white">
+        <input type="text" value="${escapeHtml(it.description || '')}" oninput="updateNifanLineItem(${idx}, 'description', this.value)" class="w-full border border-slate-300 rounded px-2 py-1 text-slate-800 bg-white">
       </td>
       <td class="p-2">
-        <input type="text" value="${escapeHtml(it.reference || '')}" oninput="updateNifanLineItem(${idx}, 'reference', this.value)" placeholder="Ref..." class="w-full border border-slate-200 rounded px-2 py-1 font-mono text-slate-700 bg-white">
+        <input type="text" value="${escapeHtml(it.reference || '')}" oninput="updateNifanLineItem(${idx}, 'reference', this.value)" placeholder="Ref..." class="w-full border border-slate-300 rounded px-2 py-1 font-mono text-slate-700 bg-white">
       </td>
       <td class="p-2">
         <input type="number" step="0.01" value="${it.amountUsd !== undefined && it.amountUsd !== null ? it.amountUsd : 0}" oninput="updateNifanLineItem(${idx}, 'amountUsd', this.value)" class="w-full border border-slate-300 rounded px-2 py-1 font-mono font-bold text-right text-slate-900 bg-white">
@@ -6687,12 +6705,12 @@ function applyDemurrageToDjModal() {
 }
 
 function printNifanInvoice() {
-  const consignee = document.getElementById('nifanConsigneeName')?.textContent || '—';
-  const ref = document.getElementById('nifanReferenceInput')?.value || document.getElementById('nifanRefNo')?.textContent || '—';
+  const consignee = document.getElementById('nifanConsigneeInput')?.value || '—';
+  const ref = document.getElementById('nifanReferenceInput')?.value || '—';
   const desc = document.getElementById('nifanDescriptionInput')?.value || '—';
-  const bl = document.getElementById('nifanBlNo')?.textContent || '—';
+  const bl = document.getElementById('nifanBlInput')?.value || '—';
   const opNo = document.getElementById('nifanOperationNo')?.value || '—';
-  const ctr = document.getElementById('nifanContainerNo')?.textContent || '—';
+  const ctr = document.getElementById('nifanContainerInput')?.value || '—';
   const forwarder = document.getElementById('nifanForwarder')?.value || 'ABEMHUT CUSTOMS';
   const shipper = document.getElementById('nifanShipper')?.value || '—';
   const invNo = document.getElementById('nifanInvoiceNo')?.value || '—';
@@ -6886,15 +6904,14 @@ function openDjCostsModal(jobId) {
   nifanCustomRows = Array.isArray(dj.customItems) ? dj.customItems.map(r => ({ ...r })) : [];
   renderCustomRowsCaseA();
 
-  // Populate Case B (NIFAN Invoice fields matching Image #1)
+  // Populate Case B (NIFAN editable fields)
   const ni = dj.nifanInvoice || {};
-  if (document.getElementById('nifanConsigneeName')) document.getElementById('nifanConsigneeName').textContent = job.consignee?.name || job.consigneeName || '—';
-  if (document.getElementById('nifanRefNo')) document.getElementById('nifanRefNo').textContent = job.fileRefNumber || '—';
+  if (document.getElementById('nifanConsigneeInput')) document.getElementById('nifanConsigneeInput').value = ni.consignee || job.consignee?.name || job.consigneeName || '';
   if (document.getElementById('nifanReferenceInput')) document.getElementById('nifanReferenceInput').value = ni.reference || job.fileRefNumber || '';
-  if (document.getElementById('nifanDescriptionInput')) document.getElementById('nifanDescriptionInput').value = job.cargoDescription || '';
+  if (document.getElementById('nifanDescriptionInput')) document.getElementById('nifanDescriptionInput').value = ni.description || job.cargoDescription || '';
   if (document.getElementById('nifanOperationNo')) document.getElementById('nifanOperationNo').value = ni.operationNo || '';
-  if (document.getElementById('nifanBlNo')) document.getElementById('nifanBlNo').textContent = job.blNumber || '—';
-  if (document.getElementById('nifanContainerNo')) document.getElementById('nifanContainerNo').textContent = job.containerNumber || '—';
+  if (document.getElementById('nifanBlInput')) document.getElementById('nifanBlInput').value = ni.blNumber || job.blNumber || '';
+  if (document.getElementById('nifanContainerInput')) document.getElementById('nifanContainerInput').value = ni.containerNo || job.containerNumber || '';
 
   if (document.getElementById('nifanInvoiceNo')) document.getElementById('nifanInvoiceNo').value = ni.invoiceNo || `00${Math.floor(Math.random() * 800 + 100)}/26/IMP`;
   if (document.getElementById('nifanInvoiceDate')) document.getElementById('nifanInvoiceDate').value = ni.invoiceDate || new Date().toISOString().split('T')[0];
@@ -6982,6 +6999,10 @@ async function submitDjCostsModal() {
     doct: Number(document.getElementById('djDoctInput')?.value) || 0,
     customItems: isNifan ? nifanCustomRows : customRowsCaseA,
     nifanInvoice: isNifan ? {
+      consignee: document.getElementById('nifanConsigneeInput')?.value || '',
+      blNumber: document.getElementById('nifanBlInput')?.value || '',
+      containerNo: document.getElementById('nifanContainerInput')?.value || '',
+      description: document.getElementById('nifanDescriptionInput')?.value || '',
       invoiceNo: document.getElementById('nifanInvoiceNo')?.value || '',
       invoiceDate: document.getElementById('nifanInvoiceDate')?.value || '',
       freightForwarder: document.getElementById('nifanForwarder')?.value || 'ABEMHUT CUSTOMS',

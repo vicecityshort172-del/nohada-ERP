@@ -614,6 +614,10 @@ function saveDjCosts(req, res) {
     totalUsd = subTotal1 + subTotal2 + customTotalUsd;
 
     nifanInvoice = {
+      consignee: ni.consignee || '',
+      blNumber: ni.blNumber || '',
+      containerNo: ni.containerNo || '',
+      description: ni.description || '',
       freightForwarder: ni.freightForwarder || 'ABEMHUT CUSTOMS',
       shipper: ni.shipper || '',
       reference: ni.reference || '',
