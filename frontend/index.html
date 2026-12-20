@@ -368,6 +368,11 @@
           <i data-lucide="layout-grid"></i>
           <span>Dashboard</span>
         </a>
+        <!-- Employee Self-Service Portal (All Staff) -->
+        <a href="#my-portal" onclick="switchView('my-portal')" id="nav-my-portal" class="sidebar-nav-item">
+          <i data-lucide="user-check"></i>
+          <span>My Portal (Leave &amp; Att.)</span>
+        </a>
 
         <!-- RECEPTION & CLIENT ONBOARDING -->
         <div class="sidebar-subhead">RECEPTION &amp; ONBOARDING</div>
@@ -3633,38 +3638,133 @@
         </div>
       </div>
 
-      <!-- 11. FINANCE — MONTHLY PAYROLL (EXACT IMAGE 2 + BATCH & INDIVIDUAL) -->
-      <div id="view-hr-payroll-batch" class="space-y-4 hidden">
-        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+      <!-- EMPLOYEE SELF-SERVICE PORTAL (My Attendance, Leave Requests & Payslips) -->
+      <div id="view-my-portal" class="space-y-5 hidden">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-200 pb-4">
           <div>
-            <h2 class="text-2xl font-bold text-[#0f172a]">Monthly Payroll</h2>
-            <p class="text-xs text-[#64748b] mt-0.5">Generate monthly payroll sheets with Ethiopian income tax, 7%/11% pension, overtime, salary advance &amp; container commissions.</p>
+            <h2 class="text-2xl font-extrabold text-slate-900 tracking-tight" id="myPortalEmpName">My Portal</h2>
+            <p class="text-xs text-slate-500 mt-0.5" id="myPortalEmpMeta">Personal attendance summary, leave requests &amp; monthly payslips</p>
           </div>
           <div class="flex flex-wrap items-center gap-2">
-            <button onclick="openHrModal('advance')" class="px-3.5 py-2 text-xs font-semibold bg-white border border-slate-300 hover:bg-slate-50 text-slate-700 rounded-lg cursor-pointer">+ Salary Advance</button>
-            <button onclick="openHrModal('payroll')" class="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-bold bg-[#0284c7] hover:bg-[#0369a1] text-white rounded-lg shadow-xs cursor-pointer">
+            <input type="month" id="myPortalMonthInput" onchange="loadMyPortalView()" class="border border-slate-300 rounded-lg px-3 py-2 text-xs font-bold bg-white text-slate-800">
+            <button type="button" onclick="openMyLeaveModal()" id="myPortalReqLeaveBtn" class="inline-flex items-center gap-1.5 bg-[#0284c7] hover:bg-[#0369a1] text-white text-xs font-bold px-4 py-2 rounded-lg shadow-xs cursor-pointer">+ Request Leave</button>
+          </div>
+        </div>
+
+        <div id="myPortalUnlinkedBox" class="hidden bg-amber-50 border border-amber-300 rounded-xl p-5 text-xs text-amber-900 space-y-1">
+          <div class="font-bold text-sm">Account Not Linked to an HR Employee Profile</div>
+          <p id="myPortalUnlinkedMsg">Ask HR to link your login account on the Employees page to view your personal attendance, request leave, and see your payslips.</p>
+        </div>
+
+        <div id="myPortalContent" class="space-y-5">
+          <div class="grid grid-cols-2 lg:grid-cols-4 gap-4">
+            <div class="bg-white border border-slate-200 rounded-xl p-4 shadow-2xs">
+              <span class="text-xs font-medium text-slate-500">Present Days</span>
+              <p id="myKpiPresent" class="text-2xl font-bold text-emerald-700 mt-1 tabular-nums">0</p>
+              <span id="myKpiWorkedHrs" class="text-[10px] text-slate-500 font-semibold">0.0 hrs worked</span>
+            </div>
+            <div class="bg-white border border-slate-200 rounded-xl p-4 shadow-2xs">
+              <span class="text-xs font-medium text-slate-500">Late Days</span>
+              <p id="myKpiLate" class="text-2xl font-bold text-amber-700 mt-1 tabular-nums">0</p>
+              <span id="myKpiLateMin" class="text-[10px] text-amber-600 font-semibold">0 min late</span>
+            </div>
+            <div class="bg-white border border-slate-200 rounded-xl p-4 shadow-2xs">
+              <span class="text-xs font-medium text-slate-500">Absent Days</span>
+              <p id="myKpiAbsent" class="text-2xl font-bold text-rose-700 mt-1 tabular-nums">0</p>
+              <span id="myKpiOnLeaveSub" class="text-[10px] text-slate-500">0 on leave</span>
+            </div>
+            <div class="bg-white border border-slate-200 rounded-xl p-4 shadow-2xs">
+              <span class="text-xs font-medium text-slate-500">Annual Leave Balance</span>
+              <p id="myKpiLeaveBal" class="text-2xl font-bold text-[#0284c7] mt-1 tabular-nums">0 / 0</p>
+              <span id="myKpiLeaveSub" class="text-[10px] text-slate-500 font-semibold">0 used · 0 pending</span>
+            </div>
+          </div>
+
+          <div class="bg-white rounded-xl border border-slate-200 shadow-2xs overflow-hidden">
+            <div class="px-5 py-3.5 bg-slate-50 border-b border-slate-200 flex items-center justify-between">
+              <h3 class="text-sm font-bold text-slate-900">My Leave Requests &amp; Approval Status</h3>
+              <button type="button" onclick="openMyLeaveModal()" class="text-xs font-bold text-[#0284c7] hover:underline cursor-pointer">+ New Request</button>
+            </div>
+            <div class="overflow-x-auto"><table class="custom-table text-xs"><thead id="myLeaveHead"></thead><tbody id="myLeaveBody"></tbody></table></div>
+          </div>
+
+          <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+            <div class="bg-white rounded-xl border border-slate-200 shadow-2xs overflow-hidden">
+              <div class="px-5 py-3.5 bg-slate-50 border-b border-slate-200 font-bold text-sm text-slate-900">My Monthly Attendance Log</div>
+              <div class="overflow-x-auto"><table class="custom-table text-xs"><thead id="myAttHead"></thead><tbody id="myAttBody"></tbody></table></div>
+            </div>
+            <div class="bg-white rounded-xl border border-slate-200 shadow-2xs overflow-hidden">
+              <div class="px-5 py-3.5 bg-slate-50 border-b border-slate-200 font-bold text-sm text-slate-900">My Posted Payslips</div>
+              <div class="overflow-x-auto"><table class="custom-table text-xs"><thead id="myPayslipHead"></thead><tbody id="myPayslipBody"></tbody></table></div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 11. FINANCE — MONTHLY PAYROLL (Unified #0284c7 + Live Preview + Payslips + Bank CSV) -->
+      <div id="view-hr-payroll-batch" class="space-y-4 hidden">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-200 pb-4">
+          <div>
+            <h2 class="text-2xl font-extrabold text-slate-900 tracking-tight">Monthly Payroll</h2>
+            <p class="text-xs text-slate-500 mt-0.5">Live preview, Draft/Posted workflow, Ethiopian tax, 7%/11% pension, Bank Transfer CSV &amp; A4 employee payslips</p>
+          </div>
+          <div class="flex flex-wrap items-center gap-2">
+            <button type="button" onclick="openHrModal('advance')" class="px-3.5 py-2 text-xs font-bold bg-white border border-slate-300 hover:bg-slate-50 text-slate-700 rounded-lg cursor-pointer">+ Salary Advance</button>
+            <button type="button" onclick="openHrModal('payroll')" class="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-bold bg-[#0284c7] hover:bg-[#0369a1] text-white rounded-lg shadow-xs cursor-pointer">
               <i data-lucide="calculator" class="w-3.5 h-3.5"></i>
               <span>Generate Payroll</span>
             </button>
           </div>
         </div>
 
-        <div class="flex border-b border-slate-200 gap-2 text-xs">
-          <button type="button" onclick="switchPayrollSubTab('batch')" id="paySubTabBtn-batch" class="px-4 py-2 font-bold border-b-2 border-[#0284c7] text-[#0284c7] cursor-pointer">Monthly Batch Payroll</button>
-          <button type="button" onclick="switchPayrollSubTab('individual')" id="paySubTabBtn-individual" class="px-4 py-2 font-semibold text-slate-500 hover:text-slate-800 cursor-pointer">Individual &amp; Container Commissions</button>
-          <button type="button" onclick="switchPayrollSubTab('advances')" id="paySubTabBtn-advances" class="px-4 py-2 font-semibold text-slate-500 hover:text-slate-800 cursor-pointer">Salary Advances</button>
+        <div class="grid grid-cols-2 lg:grid-cols-4 gap-4">
+          <div class="bg-white border border-slate-200 rounded-xl p-4 shadow-2xs">
+            <span class="text-xs font-medium text-slate-500">Latest Net Payroll</span>
+            <p id="payKpiNet" class="text-2xl font-bold text-emerald-700 mt-1 tabular-nums">0.00 ETB</p>
+            <span id="payKpiNetSub" class="text-[10px] text-slate-400">No runs yet</span>
+          </div>
+          <div class="bg-white border border-slate-200 rounded-xl p-4 shadow-2xs">
+            <span class="text-xs font-medium text-slate-500">Tax + Pension (7% + 11%)</span>
+            <p id="payKpiTaxPen" class="text-2xl font-bold text-rose-700 mt-1 tabular-nums">0.00 ETB</p>
+            <span class="text-[10px] text-slate-400">Latest run ERCA / POESSA</span>
+          </div>
+          <div class="bg-white border border-slate-200 rounded-xl p-4 shadow-2xs">
+            <span class="text-xs font-medium text-slate-500">Individual &amp; Commissions</span>
+            <p id="payKpiIndComm" class="text-2xl font-bold text-[#0284c7] mt-1 tabular-nums">0.00 ETB</p>
+            <span id="payKpiIndSub" class="text-[10px] text-slate-400">0 payouts</span>
+          </div>
+          <div class="bg-white border border-slate-200 rounded-xl p-4 shadow-2xs">
+            <span class="text-xs font-medium text-slate-500">Active Advances &amp; Loans</span>
+            <p id="payKpiAdvLoan" class="text-2xl font-bold text-amber-700 mt-1 tabular-nums">0.00 ETB</p>
+            <span class="text-[10px] text-slate-400">Outstanding staff balances</span>
+          </div>
         </div>
 
-        <div id="paySubPane-batch" class="bg-white rounded-xl border border-slate-200 shadow-2xs overflow-hidden">
-          <div class="overflow-x-auto"><table class="w-full text-left border-collapse"><thead id="hrPayBatchHead"></thead><tbody id="hrPayBatchBody" class="divide-y divide-slate-100 text-xs"></tbody></table></div>
+        <div class="inline-flex flex-wrap items-center bg-slate-100 p-1 rounded-lg border border-slate-200 text-xs gap-1">
+          <button type="button" onclick="switchPayrollSubTab('batch')" id="paySubTabBtn-batch" class="px-3.5 py-1.5 rounded-md bg-white text-[#0284c7] font-bold shadow-2xs cursor-pointer">Monthly Batch Payroll</button>
+          <button type="button" onclick="switchPayrollSubTab('individual')" id="paySubTabBtn-individual" class="px-3.5 py-1.5 rounded-md text-slate-600 hover:text-slate-900 font-semibold cursor-pointer">Individual &amp; Container Commissions</button>
+          <button type="button" onclick="switchPayrollSubTab('advances')" id="paySubTabBtn-advances" class="px-3.5 py-1.5 rounded-md text-slate-600 hover:text-slate-900 font-semibold cursor-pointer">Salary Advances</button>
+        </div>
+
+        <div id="paySubPane-batch" class="space-y-3">
+          <div class="bg-white rounded-xl border border-slate-200 p-3 shadow-2xs flex flex-col sm:flex-row gap-2.5">
+            <div class="relative flex-1">
+              <i data-lucide="search" class="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2"></i>
+              <input id="hrPaySearch" oninput="renderHrPayrollViews()" placeholder="Search payroll #, period or notes..." class="w-full border border-slate-300 rounded-lg pl-9 pr-3 py-1.5 text-xs focus:outline-none focus:border-[#0284c7]">
+            </div>
+            <input type="month" id="hrPayMonthFilter" onchange="renderHrPayrollViews()" class="border border-slate-300 rounded-lg px-3 py-1.5 text-xs font-semibold bg-white text-slate-700">
+          </div>
+          <div class="bg-white rounded-xl border border-slate-200 shadow-2xs overflow-hidden">
+            <div class="overflow-x-auto"><table class="custom-table text-xs"><thead id="hrPayBatchHead"></thead><tbody id="hrPayBatchBody"></tbody></table></div>
+          </div>
         </div>
 
         <div id="paySubPane-individual" class="bg-white rounded-xl border border-slate-200 shadow-2xs overflow-hidden hidden">
-          <div class="overflow-x-auto"><table class="w-full text-left border-collapse"><thead id="hrPayIndHead"></thead><tbody id="hrPayIndBody" class="divide-y divide-slate-100 text-xs"></tbody></table></div>
+          <div class="overflow-x-auto"><table class="custom-table text-xs"><thead id="hrPayIndHead"></thead><tbody id="hrPayIndBody"></tbody></table></div>
         </div>
 
         <div id="paySubPane-advances" class="bg-white rounded-xl border border-slate-200 shadow-2xs overflow-hidden hidden">
-          <div class="overflow-x-auto"><table class="w-full text-left border-collapse"><thead id="hrAdvHead"></thead><tbody id="hrAdvBody" class="divide-y divide-slate-100 text-xs"></tbody></table></div>
+          <div class="overflow-x-auto"><table class="custom-table text-xs"><thead id="hrAdvHead"></thead><tbody id="hrAdvBody"></tbody></table></div>
         </div>
       </div>
 

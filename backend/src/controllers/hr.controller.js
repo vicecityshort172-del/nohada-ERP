@@ -1,6 +1,213 @@
 const { readDB, writeDB } = require('../config/db');
 const { ensureHrCollections } = require('../services/hr.service');
 const { calcEthiopianIncomeTax } = require('../lib/tax');
+const { DEFAULT_STAFF_USERS } = require('../lib/constants');
+
+function resolveEmployeeForUser(db, username, displayName, employeeId) {
+  const emps = db.hr.employees || [];
+  if (employeeId) {
+    const byId = emps.find(e => e.id === employeeId);
+    if (byId) return byId;
+  }
+  const cleanUser = String(username || '').trim().toLowerCase();
+  if (cleanUser && Array.isArray(db.users)) {
+    const usr = db.users.find(u => (u.username || '').toLowerCase() === cleanUser);
+    if (usr && usr.employeeId) {
+      const byUsrLink = emps.find(e => e.id === usr.employeeId);
+      if (byUsrLink) return byUsrLink;
+    }
+  }
+  if (cleanUser) {
+    const byUsername = emps.find(e => (e.username || '').toLowerCase() === cleanUser);
+    if (byUsername) return byUsername;
+    const byCode = emps.find(e => (e.employeeCode || '').toLowerCase() === cleanUser);
+    if (byCode) return byCode;
+  }
+  const cleanDisp = String(displayName || '').trim().toLowerCase();
+  if (cleanDisp) {
+    const byName = emps.find(e => (e.fullName || '').toLowerCase() === cleanDisp);
+    if (byName) return byName;
+  }
+  return null;
+}
+
+function createEmployeeLogin(req, res) {
+  const db = readDB();
+  ensureHrCollections(db);
+  const emp = db.hr.employees.find(e => e.id === req.params.id);
+  if (!emp) return res.status(404).json({ error: 'Employee not found' });
+
+  const { username, password, role } = req.body || {};
+  const cleanUser = String(username || '').trim().toLowerCase();
+  if (!cleanUser) return res.status(400).json({ error: 'Username is required' });
+  if (!password || String(password).length < 4) return res.status(400).json({ error: 'Password must be at least 4 characters' });
+
+  if (!Array.isArray(db.users) || db.users.length === 0) {
+    db.users = DEFAULT_STAFF_USERS.map(u => ({ ...u }));
+  }
+
+  const targetRole = String(role || 'EMPLOYEE').toUpperCase().trim();
+  const existing = db.users.find(u => (u.username || '').toLowerCase() === cleanUser);
+  if (existing) {
+    if (existing.employeeId && existing.employeeId !== emp.id) {
+      return res.status(400).json({ error: `Username "${cleanUser}" is already assigned to another employee.` });
+    }
+    existing.password = String(password);
+    existing.displayName = existing.displayName || emp.fullName;
+    existing.role = role ? targetRole : (existing.role || 'EMPLOYEE');
+    existing.employeeId = emp.id;
+  } else {
+    db.users.push({
+      username: cleanUser,
+      password: String(password),
+      displayName: emp.fullName,
+      role: targetRole,
+      employeeId: emp.id
+    });
+  }
+
+  emp.username = cleanUser;
+  writeDB(db);
+  res.json({ success: true, username: cleanUser, role: existing ? existing.role : targetRole, message: `Login account "${cleanUser}" linked to ${emp.fullName}` });
+}
+
+function getMyPortalData(req, res) {
+  const db = readDB();
+  ensureHrCollections(db);
+  const ethNow = getEthiopiaNow();
+  const month = String(req.query?.month || ethNow.dateStr.slice(0, 7)).slice(0, 7);
+  const curYear = ethNow.dateStr.slice(0, 4);
+  const { username, displayName, employeeId } = req.query || {};
+
+  const emp = resolveEmployeeForUser(db, username, displayName, employeeId);
+  if (!emp) {
+    return res.json({
+      success: true,
+      linked: false,
+      message: 'Your login account is not linked to an HR Employee profile yet. Ask HR to click the Login button on your row in HR → Employees.'
+    });
+  }
+
+  const isSameEmp = (rec) => (rec.employeeId && rec.employeeId === emp.id) || (rec.employeeName || '').toLowerCase() === (emp.fullName || '').toLowerCase();
+
+  const monthLogs = db.hr.attendance
+    .filter(a => isSameEmp(a) && String(a.date || '').startsWith(month))
+    .sort((a, b) => String(b.date || '').localeCompare(String(a.date || '')))
+    .map(a => ({
+      ...a,
+      workedHours: a.workedHours !== undefined && a.workedHours !== null ? Number(a.workedHours) : calcWorkedHours(a.checkIn, a.checkOut),
+      lateMinutes: Number(a.lateMinutes || 0)
+    }));
+
+  const attendanceSummary = {
+    present: monthLogs.filter(a => ['PRESENT', 'PRESENT_OFFICE', 'FIELD_PORT'].includes((a.status || '').toUpperCase())).length,
+    late: monthLogs.filter(a => (a.status || '').toUpperCase() === 'LATE').length,
+    absent: monthLogs.filter(a => (a.status || '').toUpperCase() === 'ABSENT').length,
+    halfDay: monthLogs.filter(a => (a.status || '').toUpperCase() === 'HALF_DAY').length,
+    onLeave: monthLogs.filter(a => (a.status || '').toUpperCase() === 'ON_LEAVE').length,
+    totalLateMinutes: monthLogs.reduce((s, a) => s + Number(a.lateMinutes || 0), 0),
+    totalWorkedHours: Math.round(monthLogs.reduce((s, a) => s + Number(a.workedHours || 0), 0) * 100) / 100
+  };
+
+  const leaveRequests = db.hr.leaveRequests
+    .filter(isSameEmp)
+    .sort((a, b) => String(b.createdAt || b.startDate || '').localeCompare(String(a.createdAt || a.startDate || '')));
+
+  const annualYear = leaveRequests.filter(l => String(l.leaveType || '').toLowerCase().includes('annual') && String(l.startDate || '').startsWith(curYear));
+  const entitledDays = Number(emp.annualLeaveEntitlement ?? 25);
+  const usedDays = annualYear.filter(l => (l.status || '').toUpperCase() === 'APPROVED').reduce((s, l) => s + Number(l.days || 0), 0);
+  const pendingDays = annualYear.filter(l => (l.status || '').toUpperCase() === 'PENDING').reduce((s, l) => s + Number(l.days || 0), 0);
+  const leaveBalance = {
+    entitledDays,
+    usedDays,
+    pendingDays,
+    remainingDays: Math.max(0, entitledDays - usedDays)
+  };
+
+  const payslips = [];
+  (db.hr.payrollRuns || []).forEach(r => {
+    const rStatus = (r.status || (r.syncedToFinance ? 'POSTED' : 'DRAFT')).toUpperCase();
+    if (rStatus !== 'POSTED') return;
+    const item = (r.items || []).find(i => (i.employeeId && i.employeeId === emp.id) || (i.fullName || '').toLowerCase() === (emp.fullName || '').toLowerCase());
+    if (item) {
+      payslips.push({
+        runId: r.id,
+        payrollNumber: r.payrollNumber || r.id,
+        month: r.month,
+        runDate: r.runDate,
+        ...item
+      });
+    }
+  });
+
+  res.json({
+    success: true,
+    linked: true,
+    employee: {
+      id: emp.id,
+      employeeCode: emp.employeeCode,
+      fullName: emp.fullName,
+      department: emp.department,
+      roleTitle: emp.roleTitle,
+      grade: emp.grade,
+      bankName: emp.bankName,
+      bankAccount: emp.bankAccount
+    },
+    month,
+    attendanceSummary,
+    attendanceLogs: monthLogs,
+    leaveBalance,
+    leaveRequests,
+    payslips
+  });
+}
+
+function createMyLeave(req, res) {
+  const db = readDB();
+  ensureHrCollections(db);
+  const { username, displayName, employeeId, leaveType, startDate, endDate, days, reason } = req.body || {};
+  const emp = resolveEmployeeForUser(db, username, displayName, employeeId);
+  if (!emp) return res.status(404).json({ error: 'Employee profile not linked to this login account.' });
+  if (!startDate) return res.status(400).json({ error: 'Start date is required' });
+
+  const finalEnd = endDate || startDate;
+  if (finalEnd < startDate) return res.status(400).json({ error: 'End date must be on or after start date.' });
+  const computedDays = enumerateDates(startDate, finalEnd).length || 1;
+  const rawDays = Number(days || 0);
+
+  const lv = {
+    id: `lv-${Date.now()}`,
+    employeeId: emp.id,
+    employeeName: emp.fullName,
+    leaveType: String(leaveType || 'Annual Leave').trim(),
+    startDate,
+    endDate: finalEnd,
+    days: rawDays > 0 ? rawDays : computedDays,
+    reason: String(reason || '').trim(),
+    status: 'PENDING',
+    decisionNote: '',
+    approvedBy: '',
+    decisionDate: '',
+    requestedVia: 'SELF_SERVICE',
+    createdAt: new Date().toISOString()
+  };
+  db.hr.leaveRequests.unshift(lv);
+  writeDB(db);
+  res.status(201).json({ success: true, leave: lv });
+}
+
+function cancelMyLeave(req, res) {
+  const db = readDB();
+  ensureHrCollections(db);
+  const lv = db.hr.leaveRequests.find(l => l.id === req.params.id);
+  if (!lv) return res.status(404).json({ error: 'Leave request not found' });
+  if ((lv.status || 'PENDING').toUpperCase() !== 'PENDING') {
+    return res.status(400).json({ error: 'Only PENDING leave requests can be cancelled.' });
+  }
+  db.hr.leaveRequests = db.hr.leaveRequests.filter(l => l.id !== req.params.id);
+  writeDB(db);
+  res.json({ success: true });
+}
 
 function getEthiopiaNow() {
   const now = new Date();
@@ -1455,20 +1662,13 @@ function deleteRecruitment(req, res) {
   res.json({ success: true });
 }
 
-// Batch Payroll
-function runBatchPayroll(req, res) {
-  const db = readDB();
-  ensureHrCollections(db);
-  const { month, accountSource, deductionsEtb, syncToFinance, notes } = req.body || {};
+// Batch Payroll Engine (Preview + Draft + Post + Delete + Allowance Integration)
+function computeBatchPayrollItems(db, runMonth, mutateAdvancesAndLoans = false) {
   const salariedActive = db.hr.employees.filter(e =>
     (e.status || 'ACTIVE').toUpperCase() === 'ACTIVE' &&
     (e.payType || 'SALARIED').toUpperCase() !== 'COMMISSION'
   );
-  if (salariedActive.length === 0) {
-    return res.status(400).json({ error: 'No active Salaried employees found for Batch Payroll' });
-  }
 
-  const runMonth = month || new Date().toISOString().slice(0, 7);
   let totalBasic = 0;
   let totalAllowances = 0;
   let totalOt = 0;
@@ -1476,44 +1676,74 @@ function runBatchPayroll(req, res) {
   let totalIncomeTax = 0;
   let totalEmpPension = 0;
   let totalEmployerPension = 0;
-  let totalAdvanceDed = 0;
+  let totalAdvanceLoanDed = 0;
+  let totalAbsenceDed = 0;
   const items = [];
+
+  const activeMonthlyAllowances = (db.hr.allowances || []).filter(a =>
+    a.active !== false && (a.frequency || 'MONTHLY').toUpperCase() === 'MONTHLY'
+  );
 
   salariedActive.forEach(emp => {
     const basic = Number(emp.basicSalary || 0);
-    const allow = Number(emp.monthlyAllowance || 0);
+    const baseAllow = Number(emp.monthlyAllowance || 0);
+
+    let extraAllow = 0;
+    let taxableExtraAllow = 0;
+    activeMonthlyAllowances.forEach(a => {
+      const targetDept = String(a.departmentName || '').trim().toLowerCase();
+      const targetEmp = String(a.employeeName || '').trim().toLowerCase();
+      const matchesDept = targetDept && (emp.department || '').toLowerCase() === targetDept;
+      const matchesEmp = targetEmp && (emp.fullName || '').toLowerCase() === targetEmp;
+      const appliesAll = (!targetDept && !targetEmp && !a.customerName) || String(a.appliesTo || '').toUpperCase() === 'ALL';
+      if (!matchesEmp && !matchesDept && !appliesAll) return;
+      const amt = String(a.calculationType || 'FIXED').toUpperCase() === 'PERCENT'
+        ? Math.round((basic * (Number(a.defaultAmount || 0) / 100)) * 100) / 100
+        : Number(a.defaultAmount || 0);
+      if (amt <= 0) return;
+      extraAllow += amt;
+      if (a.taxable !== false) {
+        taxableExtraAllow += Math.max(0, amt - Number(a.exemptLimitEtb || 0));
+      }
+    });
+
+    const allow = Math.round((baseAllow + extraAllow) * 100) / 100;
     const empOt = db.hr.overtime
-      .filter(o => (o.status || 'APPROVED').toUpperCase() === 'APPROVED' && (o.employeeId === emp.id || o.employeeName === emp.fullName) && String(o.date || '').startsWith(runMonth))
+      .filter(o => (o.status || 'APPROVED').toUpperCase() === 'APPROVED' && (o.employeeId === emp.id || (o.employeeName || '').toLowerCase() === (emp.fullName || '').toLowerCase()) && String(o.date || '').startsWith(runMonth))
       .reduce((s, o) => s + Number(o.otPayEtb || 0), 0);
     const empBonus = db.hr.bonuses
-      .filter(b => b.status === 'APPROVED' && (b.employeeId === emp.id || b.employeeName === emp.fullName) && b.payrollMonth === runMonth)
+      .filter(b => b.status === 'APPROVED' && (b.employeeId === emp.id || (b.employeeName || '').toLowerCase() === (emp.fullName || '').toLowerCase()) && b.payrollMonth === runMonth)
       .reduce((s, b) => s + Number(b.amount || 0), 0);
     const empAbsDays = db.hr.absences
-      .filter(a => (a.employeeId === emp.id || a.employeeName === emp.fullName) && a.deductible !== false && String(a.date || '').startsWith(runMonth))
+      .filter(a => (a.employeeId === emp.id || (a.employeeName || '').toLowerCase() === (emp.fullName || '').toLowerCase()) && a.deductible !== false && String(a.date || '').startsWith(runMonth))
       .reduce((s, a) => s + Number(a.days || 0), 0);
     const absDed = Math.round(((basic / 30) * empAbsDays) * 100) / 100;
 
-    const taxable = Math.max(0, basic + empOt + empBonus - absDed);
+    const taxable = Math.max(0, basic + taxableExtraAllow + empOt + empBonus - absDed);
     const tax = emp.taxExempt ? 0 : Math.round(calcEthiopianIncomeTax(taxable) * 100) / 100;
     const pen7 = emp.pensionExempt ? 0 : Math.round(basic * 0.07 * 100) / 100;
     const pen11 = emp.pensionExempt ? 0 : Math.round(basic * 0.11 * 100) / 100;
 
     let advDed = 0;
-    db.hr.advances.filter(a => a.status === 'ACTIVE' && (a.employeeId === emp.id || a.employeeName === emp.fullName)).forEach(adv => {
+    db.hr.advances.filter(a => a.status === 'ACTIVE' && (a.employeeId === emp.id || (a.employeeName || '').toLowerCase() === (emp.fullName || '').toLowerCase())).forEach(adv => {
       const take = Math.min(Number(adv.remainingBalanceEtb || 0), Number(adv.monthlyDeductionEtb || 0));
       advDed += take;
-      adv.remainingBalanceEtb = Math.max(0, Number(adv.remainingBalanceEtb || 0) - take);
-      if (adv.remainingBalanceEtb <= 0) adv.status = 'SETTLED';
+      if (mutateAdvancesAndLoans) {
+        adv.remainingBalanceEtb = Math.max(0, Number(adv.remainingBalanceEtb || 0) - take);
+        if (adv.remainingBalanceEtb <= 0) adv.status = 'SETTLED';
+      }
     });
     let loanDed = 0;
-    db.hr.loans.filter(l => l.status === 'ACTIVE' && (l.employeeId === emp.id || l.employeeName === emp.fullName)).forEach(ln => {
+    db.hr.loans.filter(l => l.status === 'ACTIVE' && (l.employeeId === emp.id || (l.employeeName || '').toLowerCase() === (emp.fullName || '').toLowerCase())).forEach(ln => {
       const take = Math.min(Number(ln.remainingBalance || 0), Number(ln.monthlyDeduction || 0));
       loanDed += take;
-      ln.remainingBalance = Math.max(0, Number(ln.remainingBalance || 0) - take);
-      if (ln.remainingBalance <= 0) ln.status = 'PAID';
+      if (mutateAdvancesAndLoans) {
+        ln.remainingBalance = Math.max(0, Number(ln.remainingBalance || 0) - take);
+        if (ln.remainingBalance <= 0) ln.status = 'PAID';
+      }
     });
 
-    const empGross = basic + allow + empOt + empBonus;
+    const empGross = Math.round((basic + allow + empOt + empBonus) * 100) / 100;
     const empDed = Math.round((tax + pen7 + advDed + loanDed + absDed) * 100) / 100;
     const empNet = Math.max(0, Math.round((empGross - empDed) * 100) / 100);
 
@@ -1521,19 +1751,22 @@ function runBatchPayroll(req, res) {
       employeeId: emp.id,
       employeeCode: emp.employeeCode || '',
       fullName: emp.fullName,
-      department: emp.department,
+      department: emp.department || '',
       basicSalary: basic,
       allowance: allow,
-      overtimePay: empOt,
-      bonusPay: empBonus,
+      overtimePay: Math.round(empOt * 100) / 100,
+      bonusPay: Math.round(empBonus * 100) / 100,
       grossPay: empGross,
+      taxableIncome: Math.round(taxable * 100) / 100,
       incomeTax: tax,
       empPension7: pen7,
       employerPension11: pen11,
-      advanceAndLoanDed: advDed + loanDed,
+      advanceAndLoanDed: Math.round((advDed + loanDed) * 100) / 100,
+      absenceDays: empAbsDays,
       absenceDed: absDed,
       totalDeductions: empDed,
       netPay: empNet,
+      bankName: emp.bankName || '',
       bankAccount: emp.bankAccount || ''
     });
 
@@ -1544,39 +1777,83 @@ function runBatchPayroll(req, res) {
     totalIncomeTax += tax;
     totalEmpPension += pen7;
     totalEmployerPension += pen11;
-    totalAdvanceDed += (advDed + loanDed + absDed);
+    totalAdvanceLoanDed += (advDed + loanDed);
+    totalAbsenceDed += absDed;
   });
 
-  const totalGross = totalBasic + totalAllowances + totalOt + totalBonuses;
-  const extraDed = Number(deductionsEtb || 0);
-  const totalDeductions = Math.round((totalIncomeTax + totalEmpPension + totalAdvanceDed + extraDed) * 100) / 100;
+  const totalGross = Math.round((totalBasic + totalAllowances + totalOt + totalBonuses) * 100) / 100;
+  const totalDeductions = Math.round((totalIncomeTax + totalEmpPension + totalAdvanceLoanDed + totalAbsenceDed) * 100) / 100;
   const totalNetPay = Math.max(0, Math.round((totalGross - totalDeductions) * 100) / 100);
+
+  return {
+    items,
+    totals: {
+      employeeCount: salariedActive.length,
+      totalBasic: Math.round(totalBasic * 100) / 100,
+      totalAllowances: Math.round(totalAllowances * 100) / 100,
+      totalOt: Math.round(totalOt * 100) / 100,
+      totalBonuses: Math.round(totalBonuses * 100) / 100,
+      totalGross,
+      totalIncomeTax: Math.round(totalIncomeTax * 100) / 100,
+      totalEmpPension: Math.round(totalEmpPension * 100) / 100,
+      totalEmployerPension: Math.round(totalEmployerPension * 100) / 100,
+      totalAdvanceLoanDed: Math.round(totalAdvanceLoanDed * 100) / 100,
+      totalAbsenceDed: Math.round(totalAbsenceDed * 100) / 100,
+      totalDeductions,
+      totalNetPay
+    }
+  };
+}
+
+function previewBatchPayroll(req, res) {
+  const db = readDB();
+  ensureHrCollections(db);
+  const runMonth = req.body?.month || getEthiopiaNow().dateStr.slice(0, 7);
+  const duplicateExists = db.hr.payrollRuns.some(r => r.month === runMonth);
+  const result = computeBatchPayrollItems(db, runMonth, false);
+  res.json({ success: true, month: runMonth, duplicateExists, ...result });
+}
+
+function runBatchPayroll(req, res) {
+  const db = readDB();
+  ensureHrCollections(db);
+  const { month, accountSource, deductionsEtb, syncToFinance, status, forceDuplicate, notes } = req.body || {};
+  const runMonth = month || getEthiopiaNow().dateStr.slice(0, 7);
+
+  if (!forceDuplicate && db.hr.payrollRuns.some(r => r.month === runMonth)) {
+    return res.status(409).json({ error: `A payroll run already exists for ${runMonth}. Delete it first or confirm duplicate.` });
+  }
+
+  const runStatus = String(status || (syncToFinance ? 'POSTED' : 'DRAFT')).toUpperCase();
+  const shouldPost = runStatus === 'POSTED';
+  const result = computeBatchPayrollItems(db, runMonth, shouldPost);
+  if (result.totals.employeeCount === 0) {
+    return res.status(400).json({ error: 'No active Salaried employees found for Batch Payroll' });
+  }
+
+  const extraDed = Number(deductionsEtb || 0);
+  const totalDeductions = Math.round((result.totals.totalDeductions + extraDed) * 100) / 100;
+  const totalNetPay = Math.max(0, Math.round((result.totals.totalGross - totalDeductions) * 100) / 100);
 
   const run = {
     id: `pay-${Date.now()}`,
     payrollNumber: `PAY-${runMonth}-${String(db.hr.payrollRuns.length + 1).padStart(2, '0')}`,
     month: runMonth,
-    runDate: new Date().toISOString().split('T')[0],
-    employeeCount: salariedActive.length,
-    totalBasic,
-    totalAllowances,
-    totalOt,
-    totalBonuses,
-    totalGross,
-    totalIncomeTax,
-    totalEmpPension,
-    totalEmployerPension,
+    runDate: getEthiopiaNow().dateStr,
+    status: runStatus,
+    ...result.totals,
+    extraDeductionsEtb: extraDed,
     deductionsEtb: totalDeductions,
     totalNetPay,
     accountSource: accountSource || 'Company Bank / Telebirr',
-    syncedToFinance: Boolean(syncToFinance),
+    syncedToFinance: shouldPost && Boolean(syncToFinance),
     notes: String(notes || '').trim(),
-    items
+    items: result.items
   };
 
   db.hr.payrollRuns.unshift(run);
 
-  if (syncToFinance && totalNetPay > 0) {
+  if (shouldPost && syncToFinance && totalNetPay > 0) {
     if (!Array.isArray(db.pettyCash)) db.pettyCash = [];
     db.pettyCash.unshift({
       id: `pc-pay-${run.id}`,
@@ -1585,7 +1862,7 @@ function runBatchPayroll(req, res) {
       accountSource: run.accountSource,
       fromPerson: '',
       category: 'Staff Salaries (Batch Payroll)',
-      description: `Batch Payroll (${run.month}) — ${run.employeeCount} Staff (Tax: ${totalIncomeTax.toFixed(0)}, Pen 7%: ${totalEmpPension.toFixed(0)})`,
+      description: `Batch Payroll (${run.month}) — ${run.employeeCount} Staff (Tax: ${run.totalIncomeTax.toFixed(0)}, Pen 7%: ${run.totalEmpPension.toFixed(0)})`,
       qty: run.employeeCount,
       amount: totalNetPay,
       linkedJobRef: '',
@@ -1596,6 +1873,79 @@ function runBatchPayroll(req, res) {
 
   writeDB(db);
   res.status(201).json({ success: true, payrollRun: run });
+}
+
+function postPayrollRun(req, res) {
+  const db = readDB();
+  ensureHrCollections(db);
+  const run = db.hr.payrollRuns.find(r => r.id === req.params.id);
+  if (!run) return res.status(404).json({ error: 'Payroll run not found' });
+  if ((run.status || '').toUpperCase() === 'POSTED' || run.syncedToFinance) {
+    return res.status(400).json({ error: 'This payroll run is already posted.' });
+  }
+
+  // Deduct active advances/loans now that the draft is posted
+  (run.items || []).forEach(item => {
+    const emp = db.hr.employees.find(e => e.id === item.employeeId || (e.fullName || '').toLowerCase() === (item.fullName || '').toLowerCase());
+    if (!emp) return;
+    db.hr.advances.filter(a => a.status === 'ACTIVE' && (a.employeeId === emp.id || (a.employeeName || '').toLowerCase() === (emp.fullName || '').toLowerCase())).forEach(adv => {
+      const take = Math.min(Number(adv.remainingBalanceEtb || 0), Number(adv.monthlyDeductionEtb || 0));
+      adv.remainingBalanceEtb = Math.max(0, Number(adv.remainingBalanceEtb || 0) - take);
+      if (adv.remainingBalanceEtb <= 0) adv.status = 'SETTLED';
+    });
+    db.hr.loans.filter(l => l.status === 'ACTIVE' && (l.employeeId === emp.id || (l.employeeName || '').toLowerCase() === (emp.fullName || '').toLowerCase())).forEach(ln => {
+      const take = Math.min(Number(ln.remainingBalance || 0), Number(ln.monthlyDeduction || 0));
+      ln.remainingBalance = Math.max(0, Number(ln.remainingBalance || 0) - take);
+      if (ln.remainingBalance <= 0) ln.status = 'PAID';
+    });
+  });
+
+  run.status = 'POSTED';
+  run.syncedToFinance = true;
+  if (!Array.isArray(db.pettyCash)) db.pettyCash = [];
+  if (!db.pettyCash.some(p => p.id === `pc-pay-${run.id}`) && Number(run.totalNetPay || 0) > 0) {
+    db.pettyCash.unshift({
+      id: `pc-pay-${run.id}`,
+      date: getEthiopiaNow().dateStr,
+      entryType: 'WOCHI',
+      accountSource: run.accountSource || 'Company Bank / Telebirr',
+      fromPerson: '',
+      category: 'Staff Salaries (Batch Payroll)',
+      description: `Batch Payroll (${run.month}) — ${run.employeeCount} Staff (Tax: ${Number(run.totalIncomeTax || 0).toFixed(0)}, Pen 7%: ${Number(run.totalEmpPension || 0).toFixed(0)})`,
+      qty: run.employeeCount,
+      amount: Number(run.totalNetPay || 0),
+      linkedJobRef: '',
+      nbNote: run.notes || 'Posted from HR Draft Payroll',
+      createdAt: new Date().toISOString()
+    });
+  }
+
+  writeDB(db);
+  res.json({ success: true, payrollRun: run });
+}
+
+function deletePayrollRun(req, res) {
+  const db = readDB();
+  ensureHrCollections(db);
+  const id = req.params.id;
+  db.hr.payrollRuns = db.hr.payrollRuns.filter(r => r.id !== id);
+  if (Array.isArray(db.pettyCash)) {
+    db.pettyCash = db.pettyCash.filter(p => p.id !== `pc-pay-${id}`);
+  }
+  writeDB(db);
+  res.json({ success: true });
+}
+
+function deleteIndividualPayout(req, res) {
+  const db = readDB();
+  ensureHrCollections(db);
+  const id = req.params.id;
+  db.hr.individualPayouts = db.hr.individualPayouts.filter(p => p.id !== id);
+  if (Array.isArray(db.pettyCash)) {
+    db.pettyCash = db.pettyCash.filter(p => p.id !== `pc-ind-${id}`);
+  }
+  writeDB(db);
+  res.json({ success: true });
 }
 
 // Individual & Per-Container Commission Payout
@@ -1680,7 +2030,11 @@ module.exports = {
   getHrData,
   createEmployee,
   updateEmployee,
+  createEmployeeLogin,
   deleteEmployee,
+  getMyPortalData,
+  createMyLeave,
+  cancelMyLeave,
   createContract,
   updateContract,
   deleteContract,
@@ -1736,6 +2090,10 @@ module.exports = {
   createRecruitment,
   updateRecruitment,
   deleteRecruitment,
+  previewBatchPayroll,
   runBatchPayroll,
-  runIndividualPayout
+  postPayrollRun,
+  deletePayrollRun,
+  runIndividualPayout,
+  deleteIndividualPayout
 };

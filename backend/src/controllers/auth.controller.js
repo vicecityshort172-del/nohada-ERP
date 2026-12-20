@@ -18,7 +18,8 @@ function login(req, res) {
   const tokenPayload = {
     username: found.username,
     displayName: found.displayName,
-    role: found.role
+    role: found.role,
+    employeeId: found.employeeId || ''
   };
   const token = signJwt(tokenPayload);
 

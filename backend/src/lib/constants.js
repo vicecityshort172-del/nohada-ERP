@@ -18,31 +18,37 @@ const DEFAULT_SYSTEM_ROLES = [
     code: 'RECEPTION',
     name: 'Reception Desk Team',
     isSystem: true,
-    permissions: ['nav-dashboard', 'nav-rec-overview', 'nav-rec-new', 'nav-rec-files']
+    permissions: ['nav-dashboard', 'nav-my-portal', 'nav-rec-overview', 'nav-rec-new', 'nav-rec-files']
   },
   {
     code: 'OPERATIONS',
     name: 'Operations & Clearing Specialist',
     isSystem: true,
-    permissions: ['nav-dashboard', 'nav-jobs', 'nav-newjob', 'nav-cockpit', 'nav-dj', 'nav-tax']
+    permissions: ['nav-dashboard', 'nav-my-portal', 'nav-jobs', 'nav-newjob', 'nav-cockpit', 'nav-dj', 'nav-tax']
   },
   {
     code: 'HR',
     name: 'HR & Workforce Manager',
     isSystem: true,
-    permissions: ['nav-dashboard', 'nav-hr-overview', 'nav-hr-employees', 'nav-hr-contracts', 'nav-hr-grades', 'nav-hr-allowances', 'nav-hr-departments', 'nav-hr-attendance', 'nav-hr-overtime', 'nav-hr-absences', 'nav-hr-leave', 'nav-hr-payroll-batch']
+    permissions: ['nav-dashboard', 'nav-my-portal', 'nav-hr-overview', 'nav-hr-employees', 'nav-hr-contracts', 'nav-hr-grades', 'nav-hr-allowances', 'nav-hr-departments', 'nav-hr-attendance', 'nav-hr-overtime', 'nav-hr-absences', 'nav-hr-leave', 'nav-hr-payroll-batch']
   },
   {
     code: 'FINANCE',
     name: 'Finance & Treasury Officer',
     isSystem: true,
-    permissions: ['nav-dashboard', 'nav-finance-overview', 'nav-hr-payroll-batch', 'nav-pettycash', 'nav-cpo', 'nav-clients', 'nav-invoices']
+    permissions: ['nav-dashboard', 'nav-my-portal', 'nav-finance-overview', 'nav-hr-payroll-batch', 'nav-pettycash', 'nav-cpo', 'nav-clients', 'nav-invoices']
   },
   {
     code: 'TRANSPORT',
     name: 'Inland Transport & Fleet Team',
     isSystem: true,
-    permissions: ['nav-dashboard', 'nav-transport', 'nav-newtransport']
+    permissions: ['nav-dashboard', 'nav-my-portal', 'nav-transport', 'nav-newtransport']
+  },
+  {
+    code: 'EMPLOYEE',
+    name: 'Staff / Employee Self-Service',
+    isSystem: true,
+    permissions: ['nav-my-portal', 'nav-chat']
   }
 ];
 

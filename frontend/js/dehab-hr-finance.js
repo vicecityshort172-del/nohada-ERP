@@ -105,6 +105,7 @@ function renderDehabEmployeesTable() {
         <td class="text-right whitespace-nowrap">
           <div class="inline-flex items-center gap-1">
             <button onclick="openDehabEmployeeProfile('${e.id}')" title="View Profile" class="p-1.5 text-slate-500 hover:text-[#0284c7] hover:bg-sky-50 rounded cursor-pointer"><i data-lucide="eye" class="w-3.5 h-3.5"></i></button>
+            <button onclick="openCreateEmployeeLoginModal('${e.id}')" title="${e.username ? `Login: ${escapeHtml(e.username)}` : 'Create Login Account'}" class="px-2 py-1 border ${e.username ? 'border-emerald-300 bg-emerald-50 text-emerald-700' : 'border-slate-200 text-slate-600'} rounded hover:bg-sky-50 text-[10px] font-bold cursor-pointer">${e.username ? '🔑 ' + escapeHtml(e.username) : '🔑 Login'}</button>
             <button onclick="openDehabIdBadge('${e.id}')" title="ID Badge" class="px-2 py-1 border border-slate-200 text-slate-700 rounded hover:bg-slate-50 text-[10px] font-bold cursor-pointer">ID</button>
             <button onclick="openDehabEmployeeModal('${e.id}')" title="Edit" class="p-1.5 text-slate-500 hover:text-[#0284c7] hover:bg-sky-50 rounded cursor-pointer"><i data-lucide="pencil" class="w-3.5 h-3.5"></i></button>
             <button onclick="printDehabEmployeeProfile('${e.id}')" title="Print Profile" class="p-1.5 text-slate-500 hover:text-slate-800 hover:bg-slate-100 rounded cursor-pointer"><i data-lucide="printer" class="w-3.5 h-3.5"></i></button>
@@ -1244,4 +1245,186 @@ function printDehabEmployeeProfile(empId) {
     </div></body></html>
   `);
   win.document.close();
+}
+
+// =============================================================================
+// EMPLOYEE LOGIN CREATION (Self-Service Linking)
+// =============================================================================
+function openCreateEmployeeLoginModal(empId) {
+  const emp = (cachedHrData.employees || []).find(e => e.id === empId);
+  if (!emp) return;
+  const suggested = emp.username || (emp.employeeCode || emp.fullName || 'staff').toLowerCase().replace(/[^a-z0-9]/g, '');
+  const modal = ensureDehabOverlayModal();
+  modal.innerHTML = `
+    <div class="bg-white rounded-xl shadow-2xl w-full max-w-md border border-slate-200 overflow-hidden">
+      <div class="px-5 py-4 bg-slate-50 border-b border-slate-200 flex items-center justify-between">
+        <div>
+          <h3 class="text-sm font-extrabold text-slate-900">Employee Login Account</h3>
+          <p class="text-[11px] text-slate-500">${escapeHtml(emp.fullName)} (${escapeHtml(emp.employeeCode || 'EMP')})</p>
+        </div>
+        <button type="button" onclick="document.getElementById('dehabProfileBadgeModal').classList.add('hidden')" class="text-slate-400 hover:text-slate-700 font-bold text-lg cursor-pointer">&times;</button>
+      </div>
+      <div class="p-5 space-y-3 text-xs">
+        <div class="bg-sky-50 border border-sky-200 rounded-lg p-3 text-sky-900">
+          Creates/updates a login linked to this employee so they can see <strong>My Portal</strong> (personal attendance, leave request status &amp; payslips).
+        </div>
+        <div>
+          <label class="block font-bold mb-1">Username *</label>
+          <input id="empLoginUsername" value="${escapeHtml(suggested)}" class="w-full border border-slate-300 rounded-lg px-3 py-2 font-mono font-bold">
+        </div>
+        <div>
+          <label class="block font-bold mb-1">Password * (min 4 chars)</label>
+          <input id="empLoginPassword" type="text" value="123456" class="w-full border border-slate-300 rounded-lg px-3 py-2 font-mono">
+        </div>
+        <div>
+          <label class="block font-bold mb-1">Portal Role</label>
+          <select id="empLoginRole" class="w-full border border-slate-300 rounded-lg px-3 py-2 bg-white font-semibold">
+            <option value="EMPLOYEE">EMPLOYEE (Self-Service &amp; Chat only)</option>
+            <option value="OPERATIONS">OPERATIONS (+ My Portal)</option>
+            <option value="RECEPTION">RECEPTION (+ My Portal)</option>
+            <option value="FINANCE">FINANCE (+ My Portal)</option>
+            <option value="HR">HR (+ My Portal)</option>
+            <option value="TRANSPORT">TRANSPORT (+ My Portal)</option>
+          </select>
+        </div>
+        <div class="flex justify-end gap-2 pt-2">
+          <button type="button" onclick="document.getElementById('dehabProfileBadgeModal').classList.add('hidden')" class="px-4 py-2 rounded-lg border border-slate-300 font-bold text-slate-700 cursor-pointer">Cancel</button>
+          <button type="button" onclick="submitCreateEmployeeLogin('${emp.id}')" class="px-4 py-2 rounded-lg bg-[#0284c7] hover:bg-[#0369a1] text-white font-bold cursor-pointer">Save Login</button>
+        </div>
+      </div>
+    </div>`;
+  modal.classList.remove('hidden');
+}
+
+async function submitCreateEmployeeLogin(empId) {
+  const username = document.getElementById('empLoginUsername')?.value?.trim();
+  const password = document.getElementById('empLoginPassword')?.value || '';
+  const role = document.getElementById('empLoginRole')?.value || 'EMPLOYEE';
+  if (!username || password.length < 4) return alert('Username and password (min 4 characters) are required.');
+  try {
+    const res = await fetch(`/api/hr/employees/${empId}/create-login`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ username, password, role })
+    });
+    const data = await res.json();
+    if (!res.ok) return alert(data.error || 'Failed to save login');
+    document.getElementById('dehabProfileBadgeModal').classList.add('hidden');
+    showToast(`✅ Login "${data.username}" (${data.role}) ready!`, 'success');
+    await loadHrData();
+  } catch (err) {
+    alert('Error: ' + err.message);
+  }
+}
+
+// =============================================================================
+// PAYROLL RUN DETAILS, ERCA/POESSA SUMMARY, BANK CSV & A4 PAYSLIPS
+// =============================================================================
+function openPayrollRunDetailModal(runId) {
+  const run = (cachedHrData.payrollRuns || []).find(r => r.id === runId);
+  if (!run) return alert('Payroll run not found');
+  const items = run.items || [];
+  const fmt = (v) => Number(v || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  const rStatus = (run.status || (run.syncedToFinance ? 'POSTED' : 'DRAFT')).toUpperCase();
+  const totalPension18 = Number(run.totalEmpPension || 0) + Number(run.totalEmployerPension || 0);
+
+  const modal = ensureDehabOverlayModal();
+  modal.innerHTML = `
+    <div class="bg-slate-50 rounded-xl shadow-2xl w-full max-w-6xl max-h-[90vh] overflow-y-auto border border-slate-200">
+      <div class="bg-white px-6 py-4 border-b border-slate-200 flex flex-wrap items-center justify-between gap-3 sticky top-0 z-10">
+        <div>
+          <h2 class="text-base font-extrabold text-slate-900">${escapeHtml(run.payrollNumber || run.id)} — ${escapeHtml(run.month)} <span class="ml-2 px-2 py-0.5 rounded text-[10px] font-bold ${rStatus === 'POSTED' ? 'bg-emerald-50 text-emerald-700 border border-emerald-200' : 'bg-amber-50 text-amber-800 border border-amber-300'}">${rStatus}</span></h2>
+          <p class="text-xs text-slate-500">Run Date: ${escapeHtml(run.runDate || '')} · ${run.employeeCount || items.length} Salaried Staff · Account: ${escapeHtml(run.accountSource || '—')}</p>
+        </div>
+        <div class="flex flex-wrap items-center gap-2">
+          <button type="button" onclick="exportPayrollBankCsv('${run.id}')" class="px-3 py-1.5 border border-slate-300 bg-white hover:bg-slate-50 rounded-lg text-xs font-bold text-slate-700 cursor-pointer">Export Bank CSV</button>
+          <button type="button" onclick="printDehabPayrollSheet('${run.id}')" class="px-3 py-1.5 bg-[#0284c7] hover:bg-[#0369a1] text-white rounded-lg text-xs font-bold cursor-pointer">Print Master Sheet</button>
+          <button type="button" onclick="document.getElementById('dehabProfileBadgeModal').classList.add('hidden')" class="px-3 py-1.5 bg-slate-200 hover:bg-slate-300 rounded-lg text-xs font-bold cursor-pointer">Close</button>
+        </div>
+      </div>
+
+      <div class="p-6 space-y-4 text-xs">
+        <div class="grid grid-cols-2 sm:grid-cols-5 gap-3 bg-white p-4 rounded-xl border border-slate-200">
+          <div><span class="text-slate-400 block">Total Gross Pay</span><strong class="text-slate-900 text-sm">${fmt(run.totalGross)} ETB</strong></div>
+          <div><span class="text-slate-400 block">ERCA Income Tax</span><strong class="text-rose-700 text-sm">${fmt(run.totalIncomeTax)} ETB</strong></div>
+          <div><span class="text-slate-400 block">Emp. Pension (7%)</span><strong class="text-rose-700 text-sm">${fmt(run.totalEmpPension)} ETB</strong></div>
+          <div><span class="text-slate-400 block">POESSA Total (18%)</span><strong class="text-[#0284c7] text-sm">${fmt(totalPension18)} ETB</strong><span class="text-[10px] text-slate-400 block">+11% Co.: ${fmt(run.totalEmployerPension)}</span></div>
+          <div><span class="text-slate-400 block">Total Net Pay</span><strong class="text-emerald-700 text-sm font-extrabold">${fmt(run.totalNetPay)} ETB</strong></div>
+        </div>
+
+        <div class="bg-white rounded-xl border border-slate-200 overflow-hidden">
+          <div class="overflow-x-auto">
+            <table class="custom-table text-xs">
+              <thead><tr><th>Employee</th><th class="text-right">Basic</th><th class="text-right">Allow.</th><th class="text-right">OT / Bonus</th><th class="text-right">Gross</th><th class="text-right">Tax</th><th class="text-right">Pen 7%</th><th class="text-right">Abs / Adv</th><th class="text-right">Net Pay</th><th class="text-center">Payslip</th></tr></thead>
+              <tbody>
+                ${items.map(i => `<tr class="hover:bg-slate-50">
+                  <td><div class="font-bold text-slate-900">${escapeHtml(i.fullName)}</div><div class="text-[10px] text-slate-400 font-mono">${escapeHtml(i.bankName || '')} ${escapeHtml(i.bankAccount || '')}</div></td>
+                  <td class="text-right tabular-nums">${fmt(i.basicSalary)}</td>
+                  <td class="text-right tabular-nums">${fmt(i.allowance)}</td>
+                  <td class="text-right tabular-nums">${fmt((i.overtimePay || 0) + (i.bonusPay || 0))}</td>
+                  <td class="text-right font-semibold tabular-nums">${fmt(i.grossPay)}</td>
+                  <td class="text-right text-rose-600 tabular-nums">${fmt(i.incomeTax)}</td>
+                  <td class="text-right text-rose-600 tabular-nums">${fmt(i.empPension7)}</td>
+                  <td class="text-right text-rose-600 tabular-nums">${fmt((i.advanceAndLoanDed || 0) + (i.absenceDed || 0))}</td>
+                  <td class="text-right font-extrabold text-emerald-700 tabular-nums">${fmt(i.netPay)}</td>
+                  <td class="text-center"><button type="button" onclick="printEmployeeA4Payslip('${run.id}','${escapeHtml(i.employeeId || '')}','${escapeHtml(i.fullName || '')}')" class="px-2.5 py-1 rounded bg-sky-50 border border-sky-200 text-[#0284c7] hover:bg-sky-100 font-bold text-[10px] cursor-pointer">Print A4</button></td>
+                </tr>`).join('')}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </div>`;
+  modal.classList.remove('hidden');
+}
+
+function exportPayrollBankCsv(runId) {
+  if (typeof downloadCsv !== 'function') return;
+  const run = (cachedHrData.payrollRuns || []).find(r => r.id === runId);
+  if (!run || !(run.items || []).length) return alert('No employees in this payroll run.');
+  const headers = ['EMPLOYEE CODE', 'FULL NAME', 'DEPARTMENT', 'BANK NAME', 'ACCOUNT NUMBER', 'NET PAY (ETB)', 'MONTH', 'PAYROLL REF'];
+  const rows = run.items.map(i => [i.employeeCode || '', i.fullName || '', i.department || '', i.bankName || '', i.bankAccount || '', Number(i.netPay || 0).toFixed(2), run.month, run.payrollNumber || run.id]);
+  downloadCsv(`nohada_bank_transfer_${run.month}.csv`, headers, rows);
+}
+
+function renderPayslipHtmlWindow(slip) {
+  const fmt = (v) => Number(v || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  const win = window.open('', '_blank', 'width=820,height=920');
+  if (!win) return alert('Allow pop-ups to print the payslip.');
+  win.document.write(`<!DOCTYPE html><html><head><title>Payslip — ${escapeHtml(slip.fullName)} (${escapeHtml(slip.month)})</title>
+    <style>body{font-family:Arial,sans-serif;color:#0f172a;padding:36px;max-width:740px;margin:0 auto;font-size:12.5px;line-height:1.5;}
+    .hdr{border-bottom:3px solid #0284c7;padding-bottom:10px;margin-bottom:18px;display:flex;justify-content:space-between;align-items:flex-end;}
+    h1{color:#0284c7;margin:0;font-size:20px;} table{width:100%;border-collapse:collapse;margin:14px 0;}
+    th,td{border:1px solid #cbd5e1;padding:7px 10px;} th{background:#f1f5f9;text-align:left;font-size:11px;} td.r{text-align:right;font-variant-numeric:tabular-nums;}
+    .net{background:#ecfdf5;border:2px solid #059669;border-radius:8px;padding:12px 16px;display:flex;justify-content:space-between;font-size:15px;font-weight:bold;color:#065f46;margin:14px 0;}
+    .sig{display:flex;justify-content:space-between;margin-top:56px;} .sig div{width:38%;border-top:1px solid #334155;padding-top:6px;text-align:center;font-size:11px;}</style></head><body>
+    <div class="hdr"><div><h1>NOHADA TRADING PLC</h1><div style="color:#475569;">Official Employee Monthly Payslip</div></div>
+    <div style="text-align:right;"><strong>${escapeHtml(slip.payrollNumber || '')}</strong><br>Period: ${escapeHtml(slip.month || '')}<br>Date: ${escapeHtml(slip.runDate || '')}</div></div>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;background:#f8fafc;border:1px solid #cbd5e1;border-radius:8px;padding:12px 14px;">
+      <div><strong>Employee:</strong> ${escapeHtml(slip.fullName)} (${escapeHtml(slip.employeeCode || 'EMP')})<br><strong>Department:</strong> ${escapeHtml(slip.department || '—')}</div>
+      <div><strong>Bank:</strong> ${escapeHtml(slip.bankName || '—')}<br><strong>Account #:</strong> ${escapeHtml(slip.bankAccount || '—')}</div>
+    </div>
+    <table>
+      <thead><tr><th>Earnings</th><th style="text-align:right;">Amount (ETB)</th><th>Deductions</th><th style="text-align:right;">Amount (ETB)</th></tr></thead>
+      <tbody>
+        <tr><td>Basic Salary</td><td class="r">${fmt(slip.basicSalary)}</td><td>Income Tax (ERCA)</td><td class="r">${fmt(slip.incomeTax)}</td></tr>
+        <tr><td>Monthly &amp; Recurring Allowances</td><td class="r">${fmt(slip.allowance)}</td><td>Employee Pension (7%)</td><td class="r">${fmt(slip.empPension7)}</td></tr>
+        <tr><td>Approved Overtime (OT)</td><td class="r">${fmt(slip.overtimePay)}</td><td>Absence Deduction (${slip.absenceDays || 0}d)</td><td class="r">${fmt(slip.absenceDed)}</td></tr>
+        <tr><td>Approved Bonuses</td><td class="r">${fmt(slip.bonusPay)}</td><td>Salary Advance / Loan</td><td class="r">${fmt(slip.advanceAndLoanDed)}</td></tr>
+        <tr style="background:#f8fafc;font-weight:bold;"><td>Total Gross Pay</td><td class="r">${fmt(slip.grossPay)}</td><td>Total Deductions</td><td class="r">${fmt(slip.totalDeductions)}</td></tr>
+      </tbody>
+    </table>
+    <div class="net"><span>NET PAY (ETB)</span><span>${fmt(slip.netPay)} ETB</span></div>
+    <div style="font-size:11px;color:#475569;">Note: Employer Pension Contribution (11%): <strong>${fmt(slip.employerPension11)} ETB</strong> (paid directly by Nohada Trading PLC to POESSA).</div>
+    <div class="sig"><div>HR / Finance Signature</div><div>Employee Signature</div></div>
+    <script>setTimeout(()=>window.print(),300);</script></body></html>`);
+  win.document.close();
+}
+
+function printEmployeeA4Payslip(runId, empId, empName) {
+  const run = (cachedHrData.payrollRuns || []).find(r => r.id === runId);
+  if (!run) return;
+  const item = (run.items || []).find(i => (empId && i.employeeId === empId) || (empName && (i.fullName || '').toLowerCase() === empName.toLowerCase()));
+  if (!item) return;
+  renderPayslipHtmlWindow({ payrollNumber: run.payrollNumber || run.id, month: run.month, runDate: run.runDate, ...item });
 }

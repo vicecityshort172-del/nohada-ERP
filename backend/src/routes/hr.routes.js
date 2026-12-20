@@ -7,7 +7,12 @@ router.get('/hr/data', hrController.getHrData);
 
 router.post('/hr/employees', hrController.createEmployee);
 router.put('/hr/employees/:id', hrController.updateEmployee);
+router.post('/hr/employees/:id/create-login', hrController.createEmployeeLogin);
 router.delete('/hr/employees/:id', hrController.deleteEmployee);
+
+router.get('/hr/my-portal', hrController.getMyPortalData);
+router.post('/hr/my/leave', hrController.createMyLeave);
+router.delete('/hr/my/leave/:id', hrController.cancelMyLeave);
 
 router.post('/hr/contracts', hrController.createContract);
 router.put('/hr/contracts/:id', hrController.updateContract);
@@ -82,7 +87,11 @@ router.post('/hr/recruitment', hrController.createRecruitment);
 router.put('/hr/recruitment/:id', hrController.updateRecruitment);
 router.delete('/hr/recruitment/:id', hrController.deleteRecruitment);
 
+router.post('/hr/payroll/preview', hrController.previewBatchPayroll);
 router.post('/hr/payroll', hrController.runBatchPayroll);
+router.put('/hr/payroll/:id/post', hrController.postPayrollRun);
+router.delete('/hr/payroll/:id', hrController.deletePayrollRun);
 router.post('/hr/payroll/individual', hrController.runIndividualPayout);
+router.delete('/hr/payroll/individual/:id', hrController.deleteIndividualPayout);
 
 module.exports = router;
