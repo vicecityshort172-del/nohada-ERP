@@ -7,31 +7,93 @@ import { Save, ArrowLeft } from 'lucide-react';
 import { api } from '../../../../lib/api';
 import { useToast } from '../../../../context/ToastContext';
 
+const AVAILABLE_STAFF = [
+  'Imran (Operations)',
+  'Sofia (Clearing)',
+  'Tofik (Transit)',
+  'Abera (Customs)',
+  'Kibrom (Finance)'
+];
+
 export default function NewJobFilePage() {
   const router = useRouter();
   const { showToast } = useToast();
   const [saving, setSaving] = useState(false);
+  const [errors, setErrors] = useState({});
+
   const [form, setForm] = useState({
     fileRefNumber: '',
     division: 'ABM',
     consigneeName: '',
+    clientName: '',
+    assignedStaff: ['Imran (Operations)'],
     consigneeTin: '',
     consigneePhone: '',
     consigneeAddress: 'Addis Ababa',
-    customerName: '',
+    consigneeRep: '',
+    mark: 'CY/TO CY',
+    modeOfOperation: 'Unimodal',
     declarantName: 'ABEMHUT TRADING PLC',
     djAgent: 'DJIBODDA TRANSIT',
     operationPort: 'MOJ',
-    assignedStaff: 'Imran (0911525317)',
     openingDate: new Date().toISOString().split('T')[0],
+    initialDepositDate: '',
+    initialDepositAmount: '',
+    initialDepositType: 'Cash',
+    initialDepositBank: 'Bank of Abyssinia (BOA)',
+    initialDepositCategory: '',
     remarks: ''
   });
 
+  const handleStaffToggle = (staff) => {
+    setForm((prev) => {
+      const current = Array.isArray(prev.assignedStaff) ? prev.assignedStaff : [];
+      const updated = current.includes(staff) ? current.filter((s) => s !== staff) : [...current, staff];
+      return { ...prev, assignedStaff: updated };
+    });
+    setErrors((prev) => {
+      const next = { ...prev };
+      delete next.assignedStaff;
+      return next;
+    });
+  };
+
+  const validateField = (field, val, message) => {
+    if (!val || !val.trim()) {
+      setErrors((prev) => ({ ...prev, [field]: message }));
+    } else {
+      setErrors((prev) => {
+        const next = { ...prev };
+        delete next[field];
+        return next;
+      });
+    }
+  };
+
   const handleSubmit = async (e) => {
     e.preventDefault();
+
+    const newErrors = {};
+    if (!form.consigneeName.trim()) newErrors.consigneeName = 'Consignee Name is required *';
+    if (!form.clientName.trim()) newErrors.clientName = 'Client Name is required *';
+    if (!form.fileRefNumber.trim()) newErrors.fileRefNumber = 'Company File Ref No. is required *';
+    if (!form.consigneeTin.trim()) newErrors.consigneeTin = 'TIN Number is required *';
+    if (!form.consigneePhone.trim()) newErrors.consigneePhone = 'Phone Number is required *';
+    if (!form.assignedStaff || form.assignedStaff.length === 0) newErrors.assignedStaff = 'Select at least 1 assigned staff *';
+
+    if (Object.keys(newErrors).length > 0) {
+      setErrors(newErrors);
+      showToast('Please fill in all required fields highlighted in red (*).', 'warning');
+      return;
+    }
+
     setSaving(true);
     try {
-      const res = await api.post('/api/jobs', form);
+      const payload = {
+        ...form,
+        assignedStaff: Array.isArray(form.assignedStaff) ? form.assignedStaff.join(', ') : form.assignedStaff
+      };
+      const res = await api.post('/api/jobs', payload);
       showToast(`Job File ${res?.job?.fileRefNumber || form.fileRefNumber} created!`, 'success');
       router.push('/erp/customs/shipment');
     } catch (err) {
@@ -39,6 +101,15 @@ export default function NewJobFilePage() {
     } finally {
       setSaving(false);
     }
+  };
+
+  const getInputClass = (field, extra = '') => {
+    const hasErr = !!errors[field];
+    return `w-full h-10 px-3 rounded-lg border text-xs outline-none transition ${
+      hasErr
+        ? 'border-red-500 bg-red-50/30 text-red-900 focus:ring-2 focus:ring-red-400'
+        : 'border-slate-300 focus:border-[#c28b00]'
+    } ${extra}`;
   };
 
   return (
@@ -62,10 +133,82 @@ export default function NewJobFilePage() {
         </div>
 
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-          <div>
-            <label className="block font-bold text-slate-700 mb-1">Company File Ref No. *</label>
-            <input required value={form.fileRefNumber} onChange={(e) => setForm({ ...form, fileRefNumber: e.target.value })} placeholder="e.g. ABM00250/26" className="w-full h-10 px-3 rounded-lg border border-slate-300 focus:border-[#c28b00] outline-none font-mono font-bold" />
+          {/* 1. Consignee Name */}
+          <div className="sm:col-span-2">
+            <label className={`block font-bold mb-1 ${errors.consigneeName ? 'text-red-600' : 'text-slate-700'}`}>
+              Consignee Name *
+            </label>
+            <input
+              value={form.consigneeName}
+              onChange={(e) => {
+                setForm({ ...form, consigneeName: e.target.value });
+                validateField('consigneeName', e.target.value, 'Consignee Name is required *');
+              }}
+              onBlur={(e) => validateField('consigneeName', e.target.value, 'Consignee Name is required *')}
+              placeholder="Consignee Full Name"
+              className={getInputClass('consigneeName', 'font-bold')}
+            />
+            {errors.consigneeName && <p className="text-[11px] font-bold text-red-600 mt-1">{errors.consigneeName}</p>}
           </div>
+
+          {/* 2. Client Name */}
+          <div>
+            <label className={`block font-bold mb-1 ${errors.clientName ? 'text-red-600' : 'text-slate-700'}`}>
+              Client Name *
+            </label>
+            <input
+              value={form.clientName}
+              onChange={(e) => {
+                setForm({ ...form, clientName: e.target.value });
+                validateField('clientName', e.target.value, 'Client Name is required *');
+              }}
+              onBlur={(e) => validateField('clientName', e.target.value, 'Client Name is required *')}
+              placeholder="e.g. Abemhut Trading PLC..."
+              className={getInputClass('clientName')}
+            />
+            {errors.clientName && <p className="text-[11px] font-bold text-red-600 mt-1">{errors.clientName}</p>}
+          </div>
+
+          {/* 3. Assigned Staff (Multi-assign) */}
+          <div>
+            <label className={`block font-bold mb-1 ${errors.assignedStaff ? 'text-red-600' : 'text-slate-700'}`}>
+              Assigned Staff * <span className="text-[10px] text-slate-400 font-normal">(1, 2, 3 or more)</span>
+            </label>
+            <div className={`border rounded-lg p-2 bg-white max-h-32 overflow-y-auto space-y-1 ${errors.assignedStaff ? 'border-red-500 bg-red-50/20' : 'border-slate-300'}`}>
+              {AVAILABLE_STAFF.map((staff) => (
+                <label key={staff} className="flex items-center gap-2 cursor-pointer hover:bg-slate-50 p-1 rounded">
+                  <input
+                    type="checkbox"
+                    checked={form.assignedStaff.includes(staff)}
+                    onChange={() => handleStaffToggle(staff)}
+                    className="rounded border-slate-300 text-[#c28b00] focus:ring-[#c28b00]"
+                  />
+                  <span className="font-semibold text-slate-800">{staff}</span>
+                </label>
+              ))}
+            </div>
+            {errors.assignedStaff && <p className="text-[11px] font-bold text-red-600 mt-1">{errors.assignedStaff}</p>}
+          </div>
+
+          {/* Company File Ref No. */}
+          <div>
+            <label className={`block font-bold mb-1 ${errors.fileRefNumber ? 'text-red-600' : 'text-slate-700'}`}>
+              Company File Ref No. *
+            </label>
+            <input
+              value={form.fileRefNumber}
+              onChange={(e) => {
+                setForm({ ...form, fileRefNumber: e.target.value });
+                validateField('fileRefNumber', e.target.value, 'Company File Ref No. is required *');
+              }}
+              onBlur={(e) => validateField('fileRefNumber', e.target.value, 'Company File Ref No. is required *')}
+              placeholder="e.g. ABM00250/26"
+              className={getInputClass('fileRefNumber', 'font-mono font-bold')}
+            />
+            {errors.fileRefNumber && <p className="text-[11px] font-bold text-red-600 mt-1">{errors.fileRefNumber}</p>}
+          </div>
+
+          {/* Division */}
           <div>
             <label className="block font-bold text-slate-700 mb-1">Division</label>
             <select value={form.division} onChange={(e) => setForm({ ...form, division: e.target.value })} className="w-full h-10 px-3 rounded-lg border border-slate-300 focus:border-[#c28b00] outline-none font-bold">
@@ -73,30 +216,66 @@ export default function NewJobFilePage() {
               <option value="HALAL">HALAL</option>
             </select>
           </div>
+
+          {/* TIN Number */}
           <div>
-            <label className="block font-bold text-slate-700 mb-1">Opening Date</label>
-            <input type="date" value={form.openingDate} onChange={(e) => setForm({ ...form, openingDate: e.target.value })} className="w-full h-10 px-3 rounded-lg border border-slate-300 focus:border-[#c28b00] outline-none" />
+            <label className={`block font-bold mb-1 ${errors.consigneeTin ? 'text-red-600' : 'text-slate-700'}`}>
+              TIN Number *
+            </label>
+            <input
+              value={form.consigneeTin}
+              onChange={(e) => {
+                setForm({ ...form, consigneeTin: e.target.value });
+                validateField('consigneeTin', e.target.value, 'TIN Number is required *');
+              }}
+              onBlur={(e) => validateField('consigneeTin', e.target.value, 'TIN Number is required *')}
+              placeholder="e.g. 0107735519"
+              className={getInputClass('consigneeTin', 'font-mono')}
+            />
+            {errors.consigneeTin && <p className="text-[11px] font-bold text-red-600 mt-1">{errors.consigneeTin}</p>}
           </div>
-          <div className="sm:col-span-2">
-            <label className="block font-bold text-slate-700 mb-1">Consignee Name *</label>
-            <input required value={form.consigneeName} onChange={(e) => setForm({ ...form, consigneeName: e.target.value })} placeholder="Client / Company Name" className="w-full h-10 px-3 rounded-lg border border-slate-300 focus:border-[#c28b00] outline-none font-bold" />
-          </div>
+
+          {/* Phone */}
           <div>
-            <label className="block font-bold text-slate-700 mb-1">TIN Number</label>
-            <input value={form.consigneeTin} onChange={(e) => setForm({ ...form, consigneeTin: e.target.value })} className="w-full h-10 px-3 rounded-lg border border-slate-300 focus:border-[#c28b00] outline-none font-mono" />
+            <label className={`block font-bold mb-1 ${errors.consigneePhone ? 'text-red-600' : 'text-slate-700'}`}>
+              Phone *
+            </label>
+            <input
+              value={form.consigneePhone}
+              onChange={(e) => {
+                setForm({ ...form, consigneePhone: e.target.value });
+                validateField('consigneePhone', e.target.value, 'Phone Number is required *');
+              }}
+              onBlur={(e) => validateField('consigneePhone', e.target.value, 'Phone Number is required *')}
+              placeholder="e.g. 0951448385"
+              className={getInputClass('consigneePhone', 'font-mono')}
+            />
+            {errors.consigneePhone && <p className="text-[11px] font-bold text-red-600 mt-1">{errors.consigneePhone}</p>}
           </div>
-          <div>
-            <label className="block font-bold text-slate-700 mb-1">Phone</label>
-            <input value={form.consigneePhone} onChange={(e) => setForm({ ...form, consigneePhone: e.target.value })} className="w-full h-10 px-3 rounded-lg border border-slate-300 focus:border-[#c28b00] outline-none font-mono" />
-          </div>
+
+          {/* Customer Representative */}
           <div>
             <label className="block font-bold text-slate-700 mb-1">Customer Representative</label>
-            <input value={form.customerName} onChange={(e) => setForm({ ...form, customerName: e.target.value })} className="w-full h-10 px-3 rounded-lg border border-slate-300 focus:border-[#c28b00] outline-none" />
+            <input value={form.consigneeRep} onChange={(e) => setForm({ ...form, consigneeRep: e.target.value })} className="w-full h-10 px-3 rounded-lg border border-slate-300 focus:border-[#c28b00] outline-none" />
           </div>
+
+          {/* Mark */}
           <div>
-            <label className="block font-bold text-slate-700 mb-1">Address</label>
-            <input value={form.consigneeAddress} onChange={(e) => setForm({ ...form, consigneeAddress: e.target.value })} className="w-full h-10 px-3 rounded-lg border border-slate-300 focus:border-[#c28b00] outline-none" />
+            <label className="block font-bold text-slate-700 mb-1">Mark (የዕቃ ምልክት)</label>
+            <input value={form.mark} onChange={(e) => setForm({ ...form, mark: e.target.value })} placeholder="e.g. CY/TO CY, FCL/FCL..." className="w-full h-10 px-3 rounded-lg border border-slate-300 focus:border-[#c28b00] outline-none" />
           </div>
+
+          {/* Mode of Operation */}
+          <div>
+            <label className="block font-bold text-slate-700 mb-1">Mode of Operation *</label>
+            <select value={form.modeOfOperation} onChange={(e) => setForm({ ...form, modeOfOperation: e.target.value })} className="w-full h-10 px-3 rounded-lg border border-slate-300 focus:border-[#c28b00] outline-none">
+              <option value="Unimodal">Unimodal</option>
+              <option value="Multimodal">Multimodal</option>
+              <option value="Intermodal">Intermodal</option>
+            </select>
+          </div>
+
+          {/* Operation Port */}
           <div>
             <label className="block font-bold text-slate-700 mb-1">Operation Port</label>
             <select value={form.operationPort} onChange={(e) => setForm({ ...form, operationPort: e.target.value })} className="w-full h-10 px-3 rounded-lg border border-slate-300 focus:border-[#c28b00] outline-none font-bold">
@@ -106,17 +285,58 @@ export default function NewJobFilePage() {
               <option value="DDL">Dewele / Djibouti (DDL)</option>
             </select>
           </div>
+
+          {/* Djibouti Transit Agent */}
           <div>
             <label className="block font-bold text-slate-700 mb-1">Djibouti Transit Agent</label>
             <input value={form.djAgent} onChange={(e) => setForm({ ...form, djAgent: e.target.value })} className="w-full h-10 px-3 rounded-lg border border-slate-300 focus:border-[#c28b00] outline-none" />
           </div>
+
+          {/* File Opening Date */}
           <div>
-            <label className="block font-bold text-slate-700 mb-1">Assigned Staff</label>
-            <input value={form.assignedStaff} onChange={(e) => setForm({ ...form, assignedStaff: e.target.value })} className="w-full h-10 px-3 rounded-lg border border-slate-300 focus:border-[#c28b00] outline-none" />
+            <label className="block font-bold text-slate-700 mb-1">Opening Date</label>
+            <input type="date" value={form.openingDate} onChange={(e) => setForm({ ...form, openingDate: e.target.value })} className="w-full h-10 px-3 rounded-lg border border-slate-300 focus:border-[#c28b00] outline-none" />
           </div>
-          <div className="sm:col-span-2 lg:col-span-3">
-            <label className="block font-bold text-slate-700 mb-1">Remarks</label>
-            <textarea rows={2} value={form.remarks} onChange={(e) => setForm({ ...form, remarks: e.target.value })} className="w-full p-3 rounded-lg border border-slate-300 focus:border-[#c28b00] outline-none" />
+
+          {/* Address */}
+          <div>
+            <label className="block font-bold text-slate-700 mb-1">Address</label>
+            <input value={form.consigneeAddress} onChange={(e) => setForm({ ...form, consigneeAddress: e.target.value })} className="w-full h-10 px-3 rounded-lg border border-slate-300 focus:border-[#c28b00] outline-none" />
+          </div>
+        </div>
+
+        {/* Section 2: Initial Deposit */}
+        <div className="border-t border-slate-100 pt-4 space-y-4">
+          <div className="font-extrabold text-slate-800 text-sm">
+            Initial Deposit
+          </div>
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+            <div>
+              <label className="block font-bold text-slate-700 mb-1">Deposit Date</label>
+              <input type="date" value={form.initialDepositDate} onChange={(e) => setForm({ ...form, initialDepositDate: e.target.value })} className="w-full h-10 px-3 rounded-lg border border-slate-300 focus:border-[#c28b00] outline-none" />
+            </div>
+            <div>
+              <label className="block font-bold text-slate-700 mb-1">Amount (ETB)</label>
+              <input type="number" value={form.initialDepositAmount} onChange={(e) => setForm({ ...form, initialDepositAmount: e.target.value })} placeholder="e.g. 385000" className="w-full h-10 px-3 rounded-lg border border-slate-300 focus:border-[#c28b00] outline-none font-bold" />
+            </div>
+            <div>
+              <label className="block font-bold text-slate-700 mb-1">Payment Type</label>
+              <select value={form.initialDepositType} onChange={(e) => setForm({ ...form, initialDepositType: e.target.value })} className="w-full h-10 px-3 rounded-lg border border-slate-300 focus:border-[#c28b00] outline-none">
+                <option value="Cash">Cash</option>
+                <option value="Bank Transfer">Bank Transfer</option>
+                <option value="CPO Guarantee">CPO Guarantee</option>
+                <option value="Cheque">Cheque</option>
+              </select>
+            </div>
+            <div>
+              <label className="block font-bold text-slate-700 mb-1">Bank Account</label>
+              <select value={form.initialDepositBank} onChange={(e) => setForm({ ...form, initialDepositBank: e.target.value })} className="w-full h-10 px-3 rounded-lg border border-slate-300 focus:border-[#c28b00] outline-none">
+                <option value="Bank of Abyssinia (BOA)">Bank of Abyssinia (BOA)</option>
+                <option value="Commercial Bank of Ethiopia (CBE)">Commercial Bank of Ethiopia (CBE)</option>
+                <option value="Awash Bank">Awash Bank</option>
+                <option value="NIB Bank">NIB International Bank</option>
+              </select>
+            </div>
           </div>
         </div>
 

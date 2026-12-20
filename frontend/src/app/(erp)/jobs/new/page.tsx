@@ -12,29 +12,33 @@ interface ClientSummary {
   phone?: string;
 }
 
-interface StaffUserOption {
-  username: string;
-  displayName: string;
-  role: string;
-}
+const AVAILABLE_STAFF = [
+  'Imran (Operations)',
+  'Sofia (Clearing)',
+  'Tofik (Transit)',
+  'Abera (Customs)',
+  'Kibrom (Finance)'
+];
 
 export default function NewJobPage() {
   const router = useRouter();
   const { showToast } = useToast();
 
   const [clients, setClients] = useState<ClientSummary[]>([]);
-  const [staffList, setStaffList] = useState<StaffUserOption[]>([]);
   const [showSuggestions, setShowSuggestions] = useState(false);
 
+  // Field values
   const [consigneeName, setConsigneeName] = useState('');
-  const [assignedStaff, setAssignedStaff] = useState('Imran (Director / Admin)');
+  const [clientName, setClientName] = useState('');
+  const [assignedStaffList, setAssignedStaffList] = useState<string[]>(['Imran (Operations)']);
   const [division, setDivision] = useState('ABM');
   const [fileRefNumber, setFileRefNumber] = useState('');
   const [decNumber, setDecNumber] = useState('');
   const [consigneeTin, setConsigneeTin] = useState('');
   const [consigneePhone, setConsigneePhone] = useState('');
   const [consigneeRep, setConsigneeRep] = useState('');
-  const [customerName, setCustomerName] = useState('');
+  const [mark, setMark] = useState('CY/TO CY');
+  const [modeOfOperation, setModeOfOperation] = useState('Unimodal');
   const [djAgent, setDjAgent] = useState('DJIBODDA TRANSIT');
   const [djAgentOther, setDjAgentOther] = useState('');
   const [openingDate, setOpeningDate] = useState('');
@@ -42,31 +46,54 @@ export default function NewJobPage() {
   const [operationPort, setOperationPort] = useState('MOJ');
   const [portOther, setPortOther] = useState('');
 
-  // Initial Deposit / CPO
+  // Initial Deposit
   const [depositCategory, setDepositCategory] = useState('');
+  const [depositDate, setDepositDate] = useState('');
   const [depositAmount, setDepositAmount] = useState('');
-  const [depositType, setDepositType] = useState('Bank Transfer');
+  const [depositType, setDepositType] = useState('Cash');
   const [depositBank, setDepositBank] = useState('Bank of Abyssinia (BOA)');
   const [depositBankOther, setDepositBankOther] = useState('');
   const [depositAttachment, setDepositAttachment] = useState<{ name: string; url: string } | null>(null);
 
+  // Validation / Error tracking for red highlights
+  const [errors, setErrors] = useState<Record<string, string>>({});
   const [saving, setSaving] = useState(false);
 
   useEffect(() => {
-    apiFetch<ClientSummary[]>('/api/clients/summary').then((d) => setClients(Array.isArray(d) ? d : [])).catch(() => {});
-    apiFetch<{ success: boolean; users: StaffUserOption[] }>('/api/admin/roles')
-      .then((d) => {
-        if (d.success && Array.isArray(d.users) && d.users.length > 0) {
-          setStaffList(d.users);
-          setAssignedStaff(d.users[0].displayName || d.users[0].username);
-        }
-      })
+    apiFetch<ClientSummary[]>('/api/clients/summary')
+      .then((d) => setClients(Array.isArray(d) ? d : []))
       .catch(() => {});
   }, []);
 
   const matchedClients = consigneeName.trim()
     ? clients.filter((c) => (c.clientName || '').toLowerCase().includes(consigneeName.toLowerCase())).slice(0, 6)
     : [];
+
+  const handleStaffToggle = (staff: string) => {
+    setAssignedStaffList((prev) => {
+      const next = prev.includes(staff) ? prev.filter((s) => s !== staff) : [...prev, staff];
+      if (next.length > 0) {
+        setErrors((errs) => {
+          const updated = { ...errs };
+          delete updated.assignedStaff;
+          return updated;
+        });
+      }
+      return next;
+    });
+  };
+
+  const validateField = (field: string, val: string, labelMsg: string) => {
+    if (!val.trim()) {
+      setErrors((prev) => ({ ...prev, [field]: labelMsg }));
+    } else {
+      setErrors((prev) => {
+        const next = { ...prev };
+        delete next[field];
+        return next;
+      });
+    }
+  };
 
   const handleReceiptSelect = (file?: File) => {
     if (!file) return;
@@ -79,18 +106,30 @@ export default function NewJobPage() {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!consigneeName.trim() || !consigneeTin.trim() || !consigneePhone.trim()) {
-      showToast('Consignee Name, TIN Number, and Phone Number are required.', 'warning');
-      return;
-    }
+
+    const newErrors: Record<string, string> = {};
+    if (!consigneeName.trim()) newErrors.consigneeName = 'Consignee Name is required *';
+    if (!clientName.trim()) newErrors.clientName = 'Client Name is required *';
+    if (assignedStaffList.length === 0) newErrors.assignedStaff = 'Select at least 1 assigned staff *';
+    if (!fileRefNumber.trim()) newErrors.fileRefNumber = 'Company File Ref No. is required *';
+    if (!consigneeTin.trim()) newErrors.consigneeTin = 'TIN Number is required *';
+    if (!consigneePhone.trim()) newErrors.consigneePhone = 'Phone Number is required *';
+
     const amtNum = Number(depositAmount || 0);
     if (amtNum > 0 && !depositAttachment) {
-      showToast('Bank Receipt / Payment Screenshot is required when Deposit Amount > 0.', 'warning');
+      newErrors.depositAttachment = 'Bank Receipt screenshot required when Amount > 0 *';
+    }
+
+    if (Object.keys(newErrors).length > 0) {
+      setErrors(newErrors);
+      showToast('Please fill in all required fields highlighted in red (*).', 'warning');
       return;
     }
+
     const finalPort = operationPort === 'OTHER' ? portOther.trim() || 'OTHER' : operationPort;
     const finalAgent = djAgent === 'Other' ? djAgentOther.trim() || 'Other Agent' : djAgent;
     const finalBank = depositBank === 'Other' ? depositBankOther.trim() || 'Other Bank' : depositBank;
+    const finalStaff = assignedStaffList.join(', ');
 
     setSaving(true);
     try {
@@ -103,20 +142,24 @@ export default function NewJobPage() {
           officeCode: `DJ/${finalPort}`,
           djAgent: finalAgent,
           consigneeName,
-          customerName: customerName || consigneeRep || consigneeName,
+          clientName,
+          customerName: clientName || consigneeRep || consigneeName,
           consigneeTin,
           consigneePhone,
           consigneeAddress,
           consigneeRep,
+          mark,
+          modeOfOperation,
           blNumber: 'PENDING',
           operationPort: finalPort,
-          assignedStaff,
+          assignedStaff: finalStaff,
           containerNumber: 'PENDING',
           containers: [],
           openingDate: openingDate || null,
-          initialDepositAmount: depositCategory ? depositAmount : '',
-          initialDepositBank: depositCategory ? finalBank : '',
-          initialDepositType: depositCategory ? depositType : '',
+          initialDepositDate: depositDate || null,
+          initialDepositAmount: amtNum > 0 ? amtNum : '',
+          initialDepositBank: amtNum > 0 ? finalBank : '',
+          initialDepositType: amtNum > 0 ? depositType : '',
           initialDepositCategory: depositCategory,
           initialDepositAttachment: depositAttachment
         })
@@ -127,6 +170,15 @@ export default function NewJobPage() {
       showToast((err as Error).message, 'error');
       setSaving(false);
     }
+  };
+
+  const getInputStyle = (field: string, baseExtra = '') => {
+    const hasError = !!errors[field];
+    return `w-full border rounded-lg px-3 py-2.5 text-sm transition ${
+      hasError
+        ? 'border-red-500 bg-red-50/30 text-red-900 focus:ring-2 focus:ring-red-400 focus:outline-none'
+        : 'border-slate-300 focus:outline-none focus:ring-2 focus:ring-sky-400'
+    } ${baseExtra}`;
   };
 
   return (
@@ -151,39 +203,52 @@ export default function NewJobPage() {
         {/* Section 1 */}
         <div className="bg-white border border-slate-200 rounded-xl shadow-xs overflow-hidden">
           <div className="flex items-center gap-2 px-6 py-4 border-b border-slate-100">
-            <UserCheck className="w-4 h-4 text-[#c68a00]" />
-            <h2 className="font-semibold text-sm text-[#c68a00]">Consignee &amp; File Assignment</h2>
+            <UserCheck className="w-4 h-4 text-[#0284c7]" />
+            <h2 className="font-semibold text-sm text-[#0284c7]">Consignee &amp; File Assignment</h2>
           </div>
           <div className="p-6 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+            {/* 1. Consignee Name */}
             <div className="lg:col-span-2 relative">
-              <label className="block font-semibold text-slate-600 mb-1.5">Consignee (Client) Name *</label>
+              <label className={`block font-semibold mb-1.5 ${errors.consigneeName ? 'text-red-600 font-bold' : 'text-slate-600'}`}>
+                Consignee Name *
+              </label>
               <div className="relative">
                 <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
                 <input
-                  required
                   value={consigneeName}
                   onFocus={() => setShowSuggestions(true)}
                   onChange={(e) => {
                     setConsigneeName(e.target.value);
                     setShowSuggestions(true);
+                    validateField('consigneeName', e.target.value, 'Consignee Name is required *');
                   }}
-                  placeholder="Search returning client or type new client name..."
-                  className="w-full border border-slate-300 rounded-lg pl-8 pr-3 py-2.5 text-sm"
+                  onBlur={(e) => validateField('consigneeName', e.target.value, 'Consignee Name is required *')}
+                  placeholder="Search returning client or type new consignee..."
+                  className={getInputStyle('consigneeName', 'pl-8')}
                 />
               </div>
+              {errors.consigneeName && <p className="text-[11px] font-bold text-red-600 mt-1">{errors.consigneeName}</p>}
+
               {showSuggestions && matchedClients.length > 0 && (
-                <div className="absolute z-30 left-0 right-0 mt-1 bg-white border border-amber-200 rounded-xl shadow-lg max-h-48 overflow-y-auto divide-y">
+                <div className="absolute z-30 left-0 right-0 mt-1 bg-white border border-sky-200 rounded-xl shadow-lg max-h-48 overflow-y-auto divide-y">
                   {matchedClients.map((c) => (
                     <button
                       key={c.clientName}
                       type="button"
                       onClick={() => {
                         setConsigneeName(c.clientName);
+                        setClientName(c.clientName);
                         if (c.tin) setConsigneeTin(c.tin);
                         if (c.phone) setConsigneePhone(c.phone);
                         setShowSuggestions(false);
+                        setErrors((errs) => {
+                          const updated = { ...errs };
+                          delete updated.consigneeName;
+                          delete updated.clientName;
+                          return updated;
+                        });
                       }}
-                      className="w-full px-3 py-2 text-left hover:bg-amber-50 flex justify-between"
+                      className="w-full px-3 py-2 text-left hover:bg-sky-50 flex justify-between"
                     >
                       <span className="font-bold text-slate-900">{c.clientName}</span>
                       <span className="text-slate-500 font-mono">{c.tin || c.phone || ''}</span>
@@ -193,24 +258,53 @@ export default function NewJobPage() {
               )}
             </div>
 
+            {/* 2. Client Name */}
             <div>
-              <label className="block font-semibold text-slate-600 mb-1.5">Assigned Staff *</label>
-              <select value={assignedStaff} onChange={(e) => setAssignedStaff(e.target.value)} className="w-full border border-slate-300 rounded-lg px-3 py-2.5 text-sm bg-white">
-                {staffList.length === 0 ? (
-                  <>
-                    <option value="Imran (Director / Admin)">Imran (Operations)</option>
-                    <option value="Sofia (Operations & Clearing)">Sofia (Clearing)</option>
-                  </>
-                ) : (
-                  staffList.map((u) => (
-                    <option key={u.username} value={u.displayName || u.username}>
-                      {u.displayName || u.username} ({u.role})
-                    </option>
-                  ))
-                )}
-              </select>
+              <label className={`block font-semibold mb-1.5 ${errors.clientName ? 'text-red-600 font-bold' : 'text-slate-600'}`}>
+                Client Name *
+              </label>
+              <input
+                value={clientName}
+                onChange={(e) => {
+                  setClientName(e.target.value);
+                  validateField('clientName', e.target.value, 'Client Name is required *');
+                }}
+                onBlur={(e) => validateField('clientName', e.target.value, 'Client Name is required *')}
+                placeholder="e.g. Abemhut Trading PLC..."
+                className={getInputStyle('clientName')}
+              />
+              {errors.clientName && <p className="text-[11px] font-bold text-red-600 mt-1">{errors.clientName}</p>}
             </div>
 
+            {/* 3. Assigned Staff (Multi-assign: 1, 2, 3 or more staff) */}
+            <div>
+              <label className={`block font-semibold mb-1.5 ${errors.assignedStaff ? 'text-red-600 font-bold' : 'text-slate-600'}`}>
+                Assigned Staff * <span className="text-[10px] text-slate-400 font-normal">(1, 2, 3 or more)</span>
+              </label>
+              <div
+                className={`border rounded-lg p-2 bg-white max-h-32 overflow-y-auto space-y-1 transition ${
+                  errors.assignedStaff ? 'border-red-500 bg-red-50/20' : 'border-slate-300'
+                }`}
+              >
+                {AVAILABLE_STAFF.map((staff) => {
+                  const isChecked = assignedStaffList.includes(staff);
+                  return (
+                    <label key={staff} className="flex items-center gap-2 cursor-pointer hover:bg-slate-50 p-1 rounded">
+                      <input
+                        type="checkbox"
+                        checked={isChecked}
+                        onChange={() => handleStaffToggle(staff)}
+                        className="rounded border-slate-300 text-sky-600 focus:ring-sky-400"
+                      />
+                      <span className="font-semibold text-slate-800">{staff}</span>
+                    </label>
+                  );
+                })}
+              </div>
+              {errors.assignedStaff && <p className="text-[11px] font-bold text-red-600 mt-1">{errors.assignedStaff}</p>}
+            </div>
+
+            {/* Division */}
             <div>
               <label className="block font-semibold text-slate-600 mb-1.5">Division / Prefix</label>
               <select value={division} onChange={(e) => setDivision(e.target.value)} className="w-full border border-slate-300 rounded-lg px-3 py-2.5 text-sm bg-white">
@@ -219,36 +313,89 @@ export default function NewJobPage() {
               </select>
             </div>
 
+            {/* Company File Ref No. */}
             <div>
-              <label className="block font-semibold text-slate-600 mb-1.5">Company File Ref No.</label>
-              <input value={fileRefNumber} onChange={(e) => setFileRefNumber(e.target.value)} placeholder="e.g. ABM00246/26" className="w-full border border-slate-300 rounded-lg px-3 py-2.5 text-sm font-mono" />
+              <label className={`block font-semibold mb-1.5 ${errors.fileRefNumber ? 'text-red-600 font-bold' : 'text-slate-600'}`}>
+                Company File Ref No. *
+              </label>
+              <input
+                value={fileRefNumber}
+                onChange={(e) => {
+                  setFileRefNumber(e.target.value);
+                  validateField('fileRefNumber', e.target.value, 'Company File Ref No. is required *');
+                }}
+                onBlur={(e) => validateField('fileRefNumber', e.target.value, 'Company File Ref No. is required *')}
+                placeholder="e.g. ABM00246/26"
+                className={getInputStyle('fileRefNumber', 'font-mono font-bold')}
+              />
+              {errors.fileRefNumber && <p className="text-[11px] font-bold text-red-600 mt-1">{errors.fileRefNumber}</p>}
             </div>
 
+            {/* Customs Declaration No. */}
             <div>
               <label className="block font-semibold text-slate-600 mb-1.5">Customs Declaration No.</label>
               <input value={decNumber} onChange={(e) => setDecNumber(e.target.value)} placeholder="e.g. 4-006380" className="w-full border border-slate-300 rounded-lg px-3 py-2.5 text-sm font-mono" />
             </div>
 
+            {/* TIN Number */}
             <div>
-              <label className="block font-semibold text-slate-600 mb-1.5">TIN Number *</label>
-              <input required value={consigneeTin} onChange={(e) => setConsigneeTin(e.target.value)} placeholder="e.g. 0107735519" className="w-full border border-slate-300 rounded-lg px-3 py-2.5 text-sm font-mono" />
+              <label className={`block font-semibold mb-1.5 ${errors.consigneeTin ? 'text-red-600 font-bold' : 'text-slate-600'}`}>
+                TIN Number *
+              </label>
+              <input
+                value={consigneeTin}
+                onChange={(e) => {
+                  setConsigneeTin(e.target.value);
+                  validateField('consigneeTin', e.target.value, 'TIN Number is required *');
+                }}
+                onBlur={(e) => validateField('consigneeTin', e.target.value, 'TIN Number is required *')}
+                placeholder="e.g. 0107735519"
+                className={getInputStyle('consigneeTin', 'font-mono')}
+              />
+              {errors.consigneeTin && <p className="text-[11px] font-bold text-red-600 mt-1">{errors.consigneeTin}</p>}
             </div>
 
+            {/* Phone Number */}
             <div>
-              <label className="block font-semibold text-slate-600 mb-1.5">Phone Number *</label>
-              <input required value={consigneePhone} onChange={(e) => setConsigneePhone(e.target.value)} placeholder="e.g. 0951448385" className="w-full border border-slate-300 rounded-lg px-3 py-2.5 text-sm" />
+              <label className={`block font-semibold mb-1.5 ${errors.consigneePhone ? 'text-red-600 font-bold' : 'text-slate-600'}`}>
+                Phone Number *
+              </label>
+              <input
+                value={consigneePhone}
+                onChange={(e) => {
+                  setConsigneePhone(e.target.value);
+                  validateField('consigneePhone', e.target.value, 'Phone Number is required *');
+                }}
+                onBlur={(e) => validateField('consigneePhone', e.target.value, 'Phone Number is required *')}
+                placeholder="e.g. 0951448385"
+                className={getInputStyle('consigneePhone')}
+              />
+              {errors.consigneePhone && <p className="text-[11px] font-bold text-red-600 mt-1">{errors.consigneePhone}</p>}
             </div>
 
+            {/* Customer Representative */}
             <div>
               <label className="block font-semibold text-slate-600 mb-1.5">Customer Representative</label>
-              <input value={consigneeRep} onChange={(e) => setConsigneeRep(e.target.value)} className="w-full border border-slate-300 rounded-lg px-3 py-2.5 text-sm" />
+              <input value={consigneeRep} onChange={(e) => setConsigneeRep(e.target.value)} placeholder="e.g. Hamid / 0938542494" className="w-full border border-slate-300 rounded-lg px-3 py-2.5 text-sm" />
             </div>
 
+            {/* Mark */}
             <div>
-              <label className="block font-semibold text-slate-600 mb-1.5">Customer Name (If Different)</label>
-              <input value={customerName} onChange={(e) => setCustomerName(e.target.value)} className="w-full border border-slate-300 rounded-lg px-3 py-2.5 text-sm" />
+              <label className="block font-semibold text-slate-600 mb-1.5">Mark (የዕቃ ምልክት)</label>
+              <input value={mark} onChange={(e) => setMark(e.target.value)} placeholder="e.g. CY/TO CY, FCL/FCL..." className="w-full border border-slate-300 rounded-lg px-3 py-2.5 text-sm" />
             </div>
 
+            {/* Mode of Operation */}
+            <div>
+              <label className="block font-semibold text-slate-600 mb-1.5">Mode of Operation *</label>
+              <select value={modeOfOperation} onChange={(e) => setModeOfOperation(e.target.value)} className="w-full border border-slate-300 rounded-lg px-3 py-2.5 text-sm bg-white">
+                <option value="Unimodal">Unimodal</option>
+                <option value="Multimodal">Multimodal</option>
+                <option value="Intermodal">Intermodal</option>
+              </select>
+            </div>
+
+            {/* Djibouti Transit Agent */}
             <div>
               <label className="block font-semibold text-slate-600 mb-1.5">Djibouti Transit Agent</label>
               <select value={djAgent} onChange={(e) => setDjAgent(e.target.value)} className="w-full border border-slate-300 rounded-lg px-3 py-2.5 text-sm bg-white">
@@ -258,20 +405,23 @@ export default function NewJobPage() {
                 <option value="Other">Other Agent...</option>
               </select>
               {djAgent === 'Other' && (
-                <input value={djAgentOther} onChange={(e) => setDjAgentOther(e.target.value)} placeholder="Custom agent..." className="w-full mt-2 border border-amber-300 rounded-lg px-3 py-2 text-xs bg-amber-50/40" />
+                <input value={djAgentOther} onChange={(e) => setDjAgentOther(e.target.value)} placeholder="Custom agent..." className="w-full mt-2 border border-sky-300 rounded-lg px-3 py-2 text-xs bg-sky-50/40" />
               )}
             </div>
 
+            {/* Opening Date */}
             <div>
               <label className="block font-semibold text-slate-600 mb-1.5">File Opening Date</label>
               <input type="date" value={openingDate} onChange={(e) => setOpeningDate(e.target.value)} className="w-full border border-slate-300 rounded-lg px-3 py-2.5 text-sm" />
             </div>
 
+            {/* Address */}
             <div className="md:col-span-2">
               <label className="block font-semibold text-slate-600 mb-1.5">Client Address</label>
               <input value={consigneeAddress} onChange={(e) => setConsigneeAddress(e.target.value)} placeholder="e.g. Addis Ababa, Kolfe W-07" className="w-full border border-slate-300 rounded-lg px-3 py-2.5 text-sm" />
             </div>
 
+            {/* Operation Dry Port */}
             <div className="md:col-span-2">
               <label className="block font-semibold text-slate-600 mb-1.5">Operation Dry Port / Customs Office *</label>
               <select value={operationPort} onChange={(e) => setOperationPort(e.target.value)} className="w-full border border-slate-300 rounded-lg px-3 py-2.5 text-sm bg-white font-bold">
@@ -285,18 +435,18 @@ export default function NewJobPage() {
                 <option value="OTHER">Other Customs Office (Specify)...</option>
               </select>
               {operationPort === 'OTHER' && (
-                <input value={portOther} onChange={(e) => setPortOther(e.target.value)} placeholder="Enter custom Dry Port..." className="w-full mt-2 border border-amber-300 rounded-lg px-3 py-2 text-xs bg-amber-50/40" />
+                <input value={portOther} onChange={(e) => setPortOther(e.target.value)} placeholder="Enter custom Dry Port..." className="w-full mt-2 border border-sky-300 rounded-lg px-3 py-2 text-xs bg-sky-50/40" />
               )}
             </div>
           </div>
         </div>
 
-        {/* Section 2: Initial Deposit / CPO */}
+        {/* Section 2: Initial Deposit */}
         <div className="bg-white border border-slate-200 rounded-xl shadow-xs overflow-hidden">
           <div className="flex items-center justify-between px-6 py-4 border-b border-slate-100">
             <div className="flex items-center gap-2">
-              <ShieldCheck className="w-4 h-4 text-[#c68a00]" />
-              <h2 className="font-semibold text-sm text-[#c68a00]">Initial Deposit / CPO Guarantee</h2>
+              <ShieldCheck className="w-4 h-4 text-[#0284c7]" />
+              <h2 className="font-semibold text-sm text-[#0284c7]">Initial Deposit</h2>
             </div>
             <span className="text-[11px] font-semibold text-slate-400 bg-slate-100 px-2.5 py-1 rounded-full">Optional</span>
           </div>
@@ -310,15 +460,20 @@ export default function NewJobPage() {
               </select>
             </div>
             <div>
+              <label className="block font-semibold text-slate-600 mb-1.5">Deposit Date</label>
+              <input type="date" value={depositDate} onChange={(e) => setDepositDate(e.target.value)} className="w-full border border-slate-300 rounded-lg px-3 py-2.5 text-sm" />
+            </div>
+            <div>
               <label className="block font-semibold text-slate-600 mb-1.5">Amount (ETB)</label>
               <input type="number" value={depositAmount} onChange={(e) => setDepositAmount(e.target.value)} placeholder="e.g. 385000" className="w-full border border-slate-300 rounded-lg px-3 py-2.5 text-sm font-semibold" />
             </div>
             <div>
               <label className="block font-semibold text-slate-600 mb-1.5">Payment Type</label>
               <select value={depositType} onChange={(e) => setDepositType(e.target.value)} className="w-full border border-slate-300 rounded-lg px-3 py-2.5 text-sm bg-white">
+                <option value="Cash">Cash</option>
                 <option value="Bank Transfer">Bank Transfer</option>
-                <option value="Bank Deposit">Bank Deposit</option>
-                <option value="Cash">Cash Deposit</option>
+                <option value="CPO Guarantee">CPO Guarantee</option>
+                <option value="Cheque">Cheque</option>
               </select>
             </div>
             <div>
@@ -333,14 +488,15 @@ export default function NewJobPage() {
                 <option value="Other">Other Bank...</option>
               </select>
               {depositBank === 'Other' && (
-                <input value={depositBankOther} onChange={(e) => setDepositBankOther(e.target.value)} placeholder="Enter bank name..." className="w-full mt-2 border border-amber-300 rounded-lg px-3 py-2 text-xs" />
+                <input value={depositBankOther} onChange={(e) => setDepositBankOther(e.target.value)} placeholder="Enter bank name..." className="w-full mt-2 border border-sky-300 rounded-lg px-3 py-2 text-xs" />
               )}
             </div>
             <div className="md:col-span-2 lg:col-span-4 bg-slate-50 border border-dashed border-slate-300 rounded-xl p-3.5">
-              <label className="block font-bold text-slate-700 mb-1.5">
+              <label className={`block font-bold mb-1.5 ${errors.depositAttachment ? 'text-red-600 font-bold' : 'text-slate-700'}`}>
                 Bank Receipt / WhatsApp Payment Screenshot (Required if Deposit Amount &gt; 0)
               </label>
               <input type="file" accept="image/*" onChange={(e) => handleReceiptSelect(e.target.files?.[0])} className="w-full text-xs text-slate-600" />
+              {errors.depositAttachment && <p className="text-[11px] font-bold text-red-600 mt-1">{errors.depositAttachment}</p>}
               {depositAttachment && (
                 <div className="mt-2 flex items-center gap-2">
                   <img src={depositAttachment.url} alt="Receipt" className="w-12 h-12 object-cover rounded border" />
@@ -358,7 +514,7 @@ export default function NewJobPage() {
           <button type="button" onClick={() => router.push('/jobs')} className="px-5 py-2.5 text-sm font-semibold text-slate-600 hover:bg-slate-100 rounded-lg border border-slate-300 cursor-pointer">
             Cancel
           </button>
-          <button type="submit" disabled={saving} className="bg-[#c68a00] hover:bg-[#a87400] text-white px-6 py-2.5 rounded-lg text-sm font-bold inline-flex items-center gap-2 shadow-sm cursor-pointer">
+          <button type="submit" disabled={saving} className="bg-[#0284c7] hover:bg-[#0369a1] text-white px-6 py-2.5 rounded-lg text-sm font-bold inline-flex items-center gap-2 shadow-sm cursor-pointer">
             <FolderPlus className="w-4 h-4" />
             <span>{saving ? 'Opening...' : 'Open Blue File Jacket'}</span>
           </button>

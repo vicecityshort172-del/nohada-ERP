@@ -258,6 +258,7 @@ function createJob(req, res) {
     officeCode,
     djAgent,
     consigneeName,
+    clientName,
     customerName,
     consigneeTin,
     consigneePhone,
@@ -270,6 +271,8 @@ function createJob(req, res) {
     containerOpeningNo,
     decNumber,
     mark,
+    modeOfOperation,
+    modeOperation,
     containerNumber,
     containerType,
     containers,
@@ -297,6 +300,7 @@ function createJob(req, res) {
     remarks,
     vesselName,
     voyageNumber,
+    initialDepositDate,
     initialDepositAmount,
     initialDepositBank,
     initialDepositType,
@@ -332,9 +336,9 @@ function createJob(req, res) {
     const cat = initialDepositCategory || (initialDepositType === 'CPO Guarantee' ? 'GUARANTEE_CPO' : 'OPERATIONAL_CASH');
     initialDeposits.push({
       id: `dep-${Date.now()}`,
-      date: openingDate || new Date().toISOString().split('T')[0],
+      date: initialDepositDate || openingDate || new Date().toISOString().split('T')[0],
       amount: Number(initialDepositAmount),
-      type: initialDepositType || 'Bank Deposit',
+      type: initialDepositType || 'Cash',
       bank: initialDepositBank || 'Bank of Abyssinia (BOA)',
       category: cat,
       purpose: cat === 'GUARANTEE_CPO' ? 'Container Empty Return Guarantee' : 'Initial Operational Deposit',
@@ -390,15 +394,21 @@ function createJob(req, res) {
   }
   const resolvedDivision = division || (generatedRef.toUpperCase().startsWith('HALAL') ? 'HALAL' : 'ABM');
 
+  const resolvedStaff = Array.isArray(assignedStaff) ? assignedStaff.join(', ') : (assignedStaff || 'Imran (0911525317)');
+  const resolvedMode = modeOfOperation || modeOperation || 'Unimodal';
+  const resolvedClientName = clientName || consigneeName;
+
   const newJob = {
     id: jobId,
     fileRefNumber: generatedRef,
     division: resolvedDivision,
     officeCode: officeCode || `DJ/${resolvedPort}`,
     djAgent: djAgent || 'DJIBODDA TRANSIT',
-    customerName: customerName || consigneeRep || consigneeName,
+    customerName: customerName || resolvedClientName || consigneeRep || consigneeName,
+    clientName: resolvedClientName,
     consignee: {
       name: consigneeName,
+      clientName: resolvedClientName,
       tin: consigneeTin || 'Pending TIN',
       phone: consigneePhone || '',
       address: consigneeAddress || 'Addis Ababa',
@@ -406,7 +416,8 @@ function createJob(req, res) {
     },
     declarantName: declarantName || 'ABEMHUT TRADING PLC',
     exporterName: exporterName || '',
-    assignedStaff: assignedStaff || 'Imran (0911525317)',
+    assignedStaff: resolvedStaff,
+    modeOfOperation: resolvedMode,
     status: 'In Transit',
     statusStep: 2,
     operationPort: resolvedPort,

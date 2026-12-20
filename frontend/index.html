@@ -3968,23 +3968,45 @@
             </div>
             <!-- Form Grid -->
             <div class="p-6 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-5">
-              <!-- Consignee Name (with Returning Client Auto-Fill) -->
+              <!-- 1. Consignee Name (with Returning Client Auto-Fill) -->
               <div class="lg:col-span-2 relative">
-                <label class="block text-xs font-semibold text-slate-600 mb-1.5">Consignee (Client) Name *</label>
+                <label class="block text-xs font-semibold text-slate-600 mb-1.5">Consignee Name *</label>
                 <div class="relative">
                   <i data-lucide="search" class="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"></i>
-                  <input type="text" id="njConsignee" oninput="searchReturningClients(this.value)" placeholder="Search returning client or type new client name..." autocomplete="off" class="w-full border border-slate-300 rounded-lg pl-8 pr-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-sky-400 focus:border-sky-400 placeholder-slate-400">
+                  <input type="text" id="njConsignee" oninput="searchReturningClients(this.value)" onblur="validateRequiredField(this, 'Consignee Name is required *')" placeholder="Search returning client or type new consignee..." autocomplete="off" class="w-full border border-slate-300 rounded-lg pl-8 pr-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-sky-400 focus:border-sky-400 placeholder-slate-400">
                 </div>
                 <div id="njClientSuggestions" class="hidden absolute z-30 left-0 right-0 mt-1 bg-white border border-sky-200 rounded-xl shadow-lg max-h-48 overflow-y-auto text-xs"></div>
               </div>
-              <!-- Assigned Staff -->
+              <!-- 2. Client Name -->
               <div>
-                <label class="block text-xs font-semibold text-slate-600 mb-1.5">Assigned Staff *</label>
-                <select id="njStaff" class="w-full border border-slate-300 rounded-lg px-3 py-2.5 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-sky-400 focus:border-sky-400">
-                  <option value="Imran (0911525317)">Imran (Operations)</option>
-                  <option value="Sofia (0911762234)">Sofia (Clearing)</option>
-                  <option value="Tofik (0911874411)">Tofik (Transit)</option>
-                </select>
+                <label class="block text-xs font-semibold text-slate-600 mb-1.5">Client Name *</label>
+                <input type="text" id="njClientName" onblur="validateRequiredField(this, 'Client Name is required *')" oninput="validateRequiredField(this, 'Client Name is required *')" placeholder="e.g. Abemhut Trading PLC..." class="w-full border border-slate-300 rounded-lg px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-sky-400 placeholder-slate-400">
+              </div>
+              <!-- 3. Assigned Staff (Multi-assign: 1, 2, 3 or more staff) -->
+              <div>
+                <label class="block text-xs font-semibold text-slate-600 mb-1.5">Assigned Staff * <span class="text-[10px] text-slate-400 font-normal">(1, 2, 3 or more)</span></label>
+                <div id="njStaffMultiContainer" class="border border-slate-300 rounded-lg p-2 bg-white max-h-32 overflow-y-auto space-y-1 text-xs">
+                  <label class="flex items-center gap-2 cursor-pointer hover:bg-slate-50 p-1 rounded">
+                    <input type="checkbox" name="njStaffCheck" value="Imran (Operations)" checked class="rounded border-slate-300 text-sky-600 focus:ring-sky-400">
+                    <span class="font-semibold text-slate-800">Imran (Operations)</span>
+                  </label>
+                  <label class="flex items-center gap-2 cursor-pointer hover:bg-slate-50 p-1 rounded">
+                    <input type="checkbox" name="njStaffCheck" value="Sofia (Clearing)" class="rounded border-slate-300 text-sky-600 focus:ring-sky-400">
+                    <span class="font-semibold text-slate-800">Sofia (Clearing)</span>
+                  </label>
+                  <label class="flex items-center gap-2 cursor-pointer hover:bg-slate-50 p-1 rounded">
+                    <input type="checkbox" name="njStaffCheck" value="Tofik (Transit)" class="rounded border-slate-300 text-sky-600 focus:ring-sky-400">
+                    <span class="font-semibold text-slate-800">Tofik (Transit)</span>
+                  </label>
+                  <label class="flex items-center gap-2 cursor-pointer hover:bg-slate-50 p-1 rounded">
+                    <input type="checkbox" name="njStaffCheck" value="Abera (Customs)" class="rounded border-slate-300 text-sky-600 focus:ring-sky-400">
+                    <span class="font-semibold text-slate-800">Abera (Customs)</span>
+                  </label>
+                  <label class="flex items-center gap-2 cursor-pointer hover:bg-slate-50 p-1 rounded">
+                    <input type="checkbox" name="njStaffCheck" value="Kibrom (Finance)" class="rounded border-slate-300 text-sky-600 focus:ring-sky-400">
+                    <span class="font-semibold text-slate-800">Kibrom (Finance)</span>
+                  </label>
+                </div>
               </div>
               <!-- Division -->
               <div>
@@ -3997,32 +4019,41 @@
               <!-- File Ref -->
               <div>
                 <label class="block text-xs font-semibold text-slate-600 mb-1.5">Company File Ref No. *</label>
-                <input type="text" id="njFileRef" required placeholder="e.g. ABM00246/26 or HALAL018" class="w-full border border-slate-300 rounded-lg px-3 py-2.5 text-sm font-mono font-bold focus:outline-none focus:ring-2 focus:ring-sky-400 focus:border-sky-400 placeholder-slate-400">
+                <input type="text" id="njFileRef" required onblur="validateRequiredField(this, 'Company File Ref No. is required *')" oninput="validateRequiredField(this, 'Company File Ref No. is required *')" placeholder="e.g. ABM00246/26 or HALAL018" class="w-full border border-slate-300 rounded-lg px-3 py-2.5 text-sm font-mono font-bold focus:outline-none focus:ring-2 focus:ring-sky-400 placeholder-slate-400">
               </div>
               <!-- Customs Declaration No (Cross-reference) -->
               <div>
                 <label class="block text-xs font-semibold text-slate-600 mb-1.5">Customs Declaration No. (የጉምሩክ ቁጥር)</label>
-                <input type="text" id="njDecNumber" placeholder="e.g. 4-006380 (if issued)" class="w-full border border-slate-300 rounded-lg px-3 py-2.5 text-sm font-mono focus:outline-none focus:ring-2 focus:ring-sky-400 focus:border-sky-400 placeholder-slate-400">
+                <input type="text" id="njDecNumber" placeholder="e.g. 4-006380 (if issued)" class="w-full border border-slate-300 rounded-lg px-3 py-2.5 text-sm font-mono focus:outline-none focus:ring-2 focus:ring-sky-400 placeholder-slate-400">
               </div>
               <!-- TIN (Required) -->
               <div>
                 <label class="block text-xs font-semibold text-slate-600 mb-1.5">TIN Number *</label>
-                <input type="text" id="njTin" placeholder="e.g. 0107735519" class="w-full border border-slate-300 rounded-lg px-3 py-2.5 text-sm font-mono focus:outline-none focus:ring-2 focus:ring-sky-400 placeholder-slate-400">
+                <input type="text" id="njTin" onblur="validateRequiredField(this, 'TIN Number is required *')" oninput="validateRequiredField(this, 'TIN Number is required *')" placeholder="e.g. 0107735519" class="w-full border border-slate-300 rounded-lg px-3 py-2.5 text-sm font-mono focus:outline-none focus:ring-2 focus:ring-sky-400 placeholder-slate-400">
               </div>
               <!-- Phone (Required) -->
               <div>
                 <label class="block text-xs font-semibold text-slate-600 mb-1.5">Phone Number *</label>
-                <input type="text" id="njPhone" placeholder="e.g. 0951448385" class="w-full border border-slate-300 rounded-lg px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-sky-400 placeholder-slate-400">
+                <input type="text" id="njPhone" onblur="validateRequiredField(this, 'Phone Number is required *')" oninput="validateRequiredField(this, 'Phone Number is required *')" placeholder="e.g. 0951448385" class="w-full border border-slate-300 rounded-lg px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-sky-400 placeholder-slate-400">
               </div>
               <!-- Representative -->
               <div>
                 <label class="block text-xs font-semibold text-slate-600 mb-1.5">Customer Representative</label>
                 <input type="text" id="njRep" placeholder="e.g. Hamid / 0938542494" class="w-full border border-slate-300 rounded-lg px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-sky-400 placeholder-slate-400">
               </div>
-              <!-- Customer Name (if different from Consignee) -->
+              <!-- Mark (Replaced Customer Name If Different) -->
               <div>
-                <label class="block text-xs font-semibold text-slate-600 mb-1.5">Customer Name (If Different)</label>
-                <input type="text" id="njCustomerName" placeholder="e.g. Mekamu, Zekariyas..." class="w-full border border-slate-300 rounded-lg px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-sky-400 placeholder-slate-400">
+                <label class="block text-xs font-semibold text-slate-600 mb-1.5">Mark (የዕቃ ምልክት)</label>
+                <input type="text" id="njJobMark" placeholder="e.g. CY/TO CY, FCL/FCL..." class="w-full border border-slate-300 rounded-lg px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-sky-400 placeholder-slate-400">
+              </div>
+              <!-- Mode of Operation -->
+              <div>
+                <label class="block text-xs font-semibold text-slate-600 mb-1.5">Mode of Operation *</label>
+                <select id="njModeOperation" class="w-full border border-slate-300 rounded-lg px-3 py-2.5 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-sky-400">
+                  <option value="Unimodal">Unimodal</option>
+                  <option value="Multimodal">Multimodal</option>
+                  <option value="Intermodal">Intermodal</option>
+                </select>
               </div>
               <!-- Djibouti Agent -->
               <div>
@@ -4065,13 +4096,13 @@
           </div>
 
           <!-- ================================================================= -->
-          <!-- SECTION 2: INITIAL DEPOSIT / CPO (Wise Digital insurance style) -->
+          <!-- SECTION 2: INITIAL DEPOSIT (Wise Digital insurance style) -->
           <!-- ================================================================= -->
           <div class="bg-white border border-slate-200 rounded-xl shadow-xs overflow-hidden">
             <div class="flex items-center justify-between px-6 py-4 border-b border-slate-100">
               <div class="flex items-center gap-2">
                 <i data-lucide="shield-check" class="w-4 h-4 text-[#0284c7]"></i>
-                <h2 class="font-semibold text-sm text-[#0284c7]">Initial Deposit / CPO Guarantee</h2>
+                <h2 class="font-semibold text-sm text-[#0284c7]">Initial Deposit</h2>
               </div>
               <span class="text-[11px] font-semibold text-slate-400 bg-slate-100 px-2.5 py-1 rounded-full">Optional — record if already received</span>
             </div>
@@ -4085,6 +4116,11 @@
                   <option value="OPERATIONAL_CASH">Operating Cash Advance</option>
                 </select>
               </div>
+              <!-- Deposit Date -->
+              <div>
+                <label class="block text-xs font-semibold text-slate-600 mb-1.5">Deposit Date</label>
+                <input type="date" id="njDepositDate" class="w-full border border-slate-300 rounded-lg px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-sky-400">
+              </div>
               <!-- Amount -->
               <div>
                 <label class="block text-xs font-semibold text-slate-600 mb-1.5">Amount (ETB)</label>
@@ -4094,9 +4130,10 @@
               <div>
                 <label class="block text-xs font-semibold text-slate-600 mb-1.5">Payment Type</label>
                 <select id="njDepositType" class="w-full border border-slate-300 rounded-lg px-3 py-2.5 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-sky-400">
+                  <option value="Cash">Cash</option>
                   <option value="Bank Transfer">Bank Transfer</option>
-                  <option value="Bank Deposit">Bank Deposit</option>
-                  <option value="Cash">Cash Deposit</option>
+                  <option value="CPO Guarantee">CPO Guarantee</option>
+                  <option value="Cheque">Cheque</option>
                 </select>
               </div>
               <!-- Bank -->

@@ -7036,6 +7036,23 @@ function selectReturningClient(client) {
   if (box) box.classList.add('hidden');
 }
 
+function validateRequiredField(el, message) {
+  if (!el) return;
+  const val = (el.value || '').trim();
+  if (!val) {
+    markFieldInvalid(el, message || 'This field is required *');
+  } else {
+    clearFieldInvalid(el);
+  }
+}
+
+function clearFieldInvalid(el) {
+  if (!el) return;
+  el.classList.remove('border-rose-500', 'bg-rose-50', 'ring-2', 'ring-rose-300');
+  const errEl = el.parentElement?.querySelector('.nj-field-err');
+  if (errEl) errEl.remove();
+}
+
 function markFieldInvalid(el, message) {
   if (!el) return;
   el.classList.add('border-rose-500', 'bg-rose-50', 'ring-2', 'ring-rose-300');
@@ -7050,7 +7067,7 @@ function markFieldInvalid(el, message) {
 
 function clearNewJobValidation() {
   document.querySelectorAll('#view-newjob .nj-field-err').forEach(e => e.remove());
-  document.querySelectorAll('#view-newjob input, #view-newjob select').forEach(el => {
+  document.querySelectorAll('#view-newjob input, #view-newjob select, #view-newjob #njStaffMultiContainer').forEach(el => {
     el.classList.remove('border-rose-500', 'bg-rose-50', 'ring-2', 'ring-rose-300');
   });
 }
@@ -7997,13 +8014,21 @@ async function submitNewJobFromPage() {
   clearNewJobValidation();
 
   const consigneeEl = document.getElementById('njConsignee');
+  const clientNameEl = document.getElementById('njClientName');
   const tinEl = document.getElementById('njTin');
   const phoneEl = document.getElementById('njPhone');
   const portOtherEl = document.getElementById('njPortOther');
+  const staffContainerEl = document.getElementById('njStaffMultiContainer');
 
   const consigneeName = (consigneeEl?.value || '').trim();
+  const clientName = (clientNameEl?.value || '').trim();
   const consigneeTin = (tinEl?.value || '').trim();
   const consigneePhone = (phoneEl?.value || '').trim();
+
+  // Selected Assigned Staff (1, 2, 3 or more)
+  const checkedStaffEls = document.querySelectorAll('input[name="njStaffCheck"]:checked');
+  const selectedStaffList = Array.from(checkedStaffEls).map(cb => cb.value);
+  const assignedStaff = selectedStaffList.join(', ');
 
   let operationPort = document.getElementById('njPortSelect')?.value || 'MOJ';
   if (operationPort === 'OTHER') {
@@ -8018,6 +8043,7 @@ async function submitNewJobFromPage() {
   }
 
   const initialDepositCategory = document.getElementById('njDepositCategory')?.value || '';
+  const initialDepositDate = document.getElementById('njDepositDate')?.value || '';
   const initialDepositAmount = document.getElementById('njDepositAmount')?.value || '';
   const depositAmtNum = Number(initialDepositAmount || 0);
   const depositAttachmentEl = document.getElementById('newjobDepositAttachmentInput');
@@ -8042,6 +8068,11 @@ async function submitNewJobFromPage() {
   }
 
   if (!consigneeName) { markFieldInvalid(consigneeEl, 'Consignee Name is required *'); firstInvalid = firstInvalid || consigneeEl; }
+  if (!clientName) { markFieldInvalid(clientNameEl, 'Client Name is required *'); firstInvalid = firstInvalid || clientNameEl; }
+  if (selectedStaffList.length === 0 && staffContainerEl) {
+    markFieldInvalid(staffContainerEl, 'Please assign at least 1 staff member *');
+    firstInvalid = firstInvalid || staffContainerEl;
+  }
   if (!consigneeTin) { markFieldInvalid(tinEl, 'TIN Number is required *'); firstInvalid = firstInvalid || tinEl; }
   if (!consigneePhone) { markFieldInvalid(phoneEl, 'Phone Number is required *'); firstInvalid = firstInvalid || phoneEl; }
 
@@ -8059,8 +8090,8 @@ async function submitNewJobFromPage() {
 
   const division = document.getElementById('njDivision')?.value || 'ABM';
   const decNumber = (document.getElementById('njDecNumber')?.value || '').trim();
-  const assignedStaff = document.getElementById('njStaff')?.value || 'Imran (0911525317)';
-  const customerName = (document.getElementById('njCustomerName')?.value || '').trim();
+  const mark = (document.getElementById('njJobMark')?.value || '').trim() || 'CY/TO CY';
+  const modeOfOperation = document.getElementById('njModeOperation')?.value || 'Unimodal';
   let djAgent = document.getElementById('njDjAgent')?.value || 'DJIBODDA TRANSIT';
   if (djAgent === 'Other') {
     djAgent = (document.getElementById('njDjAgentOther')?.value || '').trim() || 'Other Agent';
@@ -8069,7 +8100,7 @@ async function submitNewJobFromPage() {
   const consigneeAddress = (document.getElementById('njAddress')?.value || '').trim();
   const consigneeRep = (document.getElementById('njRep')?.value || '').trim();
 
-  const initialDepositType = document.getElementById('njDepositType')?.value || '';
+  const initialDepositType = document.getElementById('njDepositType')?.value || 'Cash';
   let initialDepositBank = document.getElementById('njDepositBank')?.value || '';
   if (initialDepositBank === 'Other') {
     const customBank = (document.getElementById('njDepositBankOther')?.value || '').trim();
@@ -8087,20 +8118,45 @@ async function submitNewJobFromPage() {
         officeCode: `DJ/${operationPort}`,
         djAgent,
         consigneeName,
-        customerName: customerName || consigneeRep || consigneeName,
+        clientName,
+        customerName: clientName || consigneeRep || consigneeName,
         consigneeTin,
         consigneePhone,
         consigneeAddress,
         consigneeRep,
+        mark,
+        modeOfOperation,
         blNumber: 'PENDING',
         operationPort,
         assignedStaff,
         containerNumber: 'PENDING',
         containers: [],
         openingDate: openingDate || null,
+        initialDepositDate: initialDepositDate || null,
         initialDepositAmount: depositAmtNum > 0 ? depositAmtNum : '',
         initialDepositBank: depositAmtNum > 0 ? (initialDepositBank || 'Bank of Abyssinia (BOA)') : '',
-        initialDepositType: depositAmtNum > 0 ? (initialDepositType || 'CPO Guarantee') : '',
+        initialDepositType: depositAmtNum > 0 ? initialDepositType : '',
+        initialDepositCategory: depositAmtNum > 0 ? (initialDepositCategory || (initialDepositType === 'CPO Guarantee' ? 'GUARANTEE_CPO' : 'OPERATIONAL_CASH')) : '',
+        initialDepositAttachment: pendingAttachments.newjobDeposit || null
+      })
+    });
+
+    if (res.ok) {
+      const data = await res.json();
+      clearAttachment('newjobDeposit');
+      resetNewJobForm();
+      alert(`✅ Blue File Jacket "${data.job.fileRefNumber}" opened successfully!\n\nConsignee: ${consigneeName}\nClient: ${clientName}\nAssigned Staff: ${assignedStaff}\nMode: ${modeOfOperation}\nPort: ${operationPort}\n\nNext: Djibouti & Customs can now enter Shipment, Cargo & Container details using File Ref No. "${data.job.fileRefNumber}".`);
+      await loadDashboardData();
+      await loadJobCockpit(data.job.id);
+    } else {
+      const err = await res.json();
+      alert(`Error: ${err.error || 'Failed to open job file'}`);
+    }
+  } catch (err) {
+    console.error('Error opening new job file:', err);
+    alert('Network error. Please check the server connection.');
+  }
+}
         initialDepositCategory: depositAmtNum > 0 ? (initialDepositCategory || (initialDepositType === 'CPO Guarantee' ? 'GUARANTEE_CPO' : 'OPERATIONAL_CASH')) : '',
         initialDepositAttachment: pendingAttachments.newjobDeposit || null
       })
