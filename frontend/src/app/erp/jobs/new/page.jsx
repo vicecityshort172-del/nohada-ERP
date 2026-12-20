@@ -3,16 +3,21 @@
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
-import { Save, ArrowLeft, Check } from 'lucide-react';
+import { Save, ArrowLeft, Check, Users } from 'lucide-react';
 import { api } from '../../../../lib/api';
 import { useToast } from '../../../../context/ToastContext';
 
-const AVAILABLE_STAFF = [
+const ALL_OPERATIONS_STAFF = [
   'Imran (Operations)',
   'Sofia (Clearing)',
   'Tofik (Transit)',
   'Abera (Customs)',
-  'Kibrom (Finance)'
+  'Kibrom (Finance)',
+  'Zelalem (Documentation)',
+  'Dawit (Port Ops)',
+  'Mekonnen (Logistics)',
+  'Beni (Follow-up)',
+  'Henok (Customs Clearance)'
 ];
 
 export default function NewJobFilePage() {
@@ -20,6 +25,7 @@ export default function NewJobFilePage() {
   const { showToast } = useToast();
   const [saving, setSaving] = useState(false);
   const [errors, setErrors] = useState({});
+  const [staffSearchQuery, setStaffSearchQuery] = useState('');
 
   const [form, setForm] = useState({
     fileRefNumber: '',
@@ -57,6 +63,13 @@ export default function NewJobFilePage() {
       return next;
     });
   };
+
+  const visibleStaffOptions = ALL_OPERATIONS_STAFF.filter((staff, idx) => {
+    if (staffSearchQuery.trim()) {
+      return staff.toLowerCase().includes(staffSearchQuery.toLowerCase()) || form.assignedStaff.includes(staff);
+    }
+    return idx < 3 || form.assignedStaff.includes(staff);
+  });
 
   const validateField = (field, val, message) => {
     if (!val || !val.trim()) {
@@ -113,7 +126,7 @@ export default function NewJobFilePage() {
   };
 
   return (
-    <div className="max-w-4xl space-y-6">
+    <div className="max-w-5xl space-y-6">
       <div className="flex items-center justify-between gap-4">
         <div>
           <h1 className="text-2xl font-extrabold text-slate-900 tracking-tight">New Job File — Consignee &amp; File Assignment</h1>
@@ -128,8 +141,9 @@ export default function NewJobFilePage() {
       </div>
 
       <form onSubmit={handleSubmit} className="bg-white rounded-2xl border border-slate-200 shadow-xs p-6 space-y-5 text-xs">
+        {/* Section 1: 3-Column Grid */}
         <div className="border-b border-slate-100 pb-3 font-extrabold text-slate-800 text-sm">
-          Consignee &amp; File Assignment
+          Consignee &amp; File Assignment (3 Columns)
         </div>
 
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
@@ -169,20 +183,30 @@ export default function NewJobFilePage() {
             {errors.clientName && <p className="text-[11px] font-bold text-red-600 mt-1">{errors.clientName}</p>}
           </div>
 
-          {/* 3. Assigned Staff (Multi-assign) */}
-          <div className="sm:col-span-2 lg:col-span-3">
-            <div className="flex items-center justify-between mb-1">
-              <label className={`font-bold ${errors.assignedStaff ? 'text-red-600' : 'text-slate-700'}`}>
-                Assigned Staff *
+          {/* 3. Assigned Staff (With Search & 3 Defaults) */}
+          <div className="sm:col-span-2 lg:col-span-3 border border-slate-200 rounded-xl p-3 bg-slate-50/50 space-y-2">
+            <div className="flex items-center justify-between gap-2">
+              <label className={`font-bold flex items-center gap-1.5 ${errors.assignedStaff ? 'text-red-600' : 'text-slate-700'}`}>
+                <Users className="w-3.5 h-3.5 text-[#c28b00]" />
+                <span>Assigned Staff *</span>
               </label>
-              <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${
-                form.assignedStaff.length > 0 ? 'text-[#c28b00] bg-amber-50' : 'text-red-600 bg-red-50'
-              }`}>
-                {form.assignedStaff.length > 0 ? `${form.assignedStaff.length} Selected` : 'None Selected *'}
-              </span>
+              <div className="flex items-center gap-2">
+                <input
+                  type="text"
+                  value={staffSearchQuery}
+                  onChange={(e) => setStaffSearchQuery(e.target.value)}
+                  placeholder="Search ops staff (20+)..."
+                  className="text-xs px-2.5 py-1.5 border border-slate-300 rounded-lg bg-white focus:outline-none focus:ring-1 focus:ring-[#c28b00] w-48"
+                />
+                <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${
+                  form.assignedStaff.length > 0 ? 'text-[#c28b00] bg-amber-50' : 'text-red-600 bg-red-50'
+                }`}>
+                  {form.assignedStaff.length > 0 ? `${form.assignedStaff.length} Selected` : 'None Selected *'}
+                </span>
+              </div>
             </div>
-            <div className={`flex flex-wrap gap-2 p-2.5 rounded-xl border transition bg-slate-50/70 ${errors.assignedStaff ? 'border-red-500 bg-red-50/20' : 'border-slate-200'}`}>
-              {AVAILABLE_STAFF.map((staff) => {
+            <div className={`flex flex-wrap gap-2 p-1 transition ${errors.assignedStaff ? 'border border-red-500 bg-red-50/20 rounded-lg' : ''}`}>
+              {visibleStaffOptions.map((staff) => {
                 const isSelected = form.assignedStaff.includes(staff);
                 return (
                   <button
@@ -320,35 +344,43 @@ export default function NewJobFilePage() {
           </div>
         </div>
 
-        {/* Section 2: Initial Deposit */}
+        {/* Section 2: 6-Column Grid */}
         <div className="border-t border-slate-100 pt-4 space-y-4">
           <div className="font-extrabold text-slate-800 text-sm">
-            Initial Deposit
+            Initial Deposit (6 Columns)
           </div>
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-            <div>
+          <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-4">
+            <div className="lg:col-span-1">
               <label className="block font-bold text-slate-700 mb-1">Deposit Date</label>
-              <input type="date" value={form.initialDepositDate} onChange={(e) => setForm({ ...form, initialDepositDate: e.target.value })} className="w-full h-10 px-3 rounded-lg border border-slate-300 focus:border-[#c28b00] outline-none" />
+              <input type="date" value={form.initialDepositDate} onChange={(e) => setForm({ ...form, initialDepositDate: e.target.value })} className="w-full h-10 px-3 rounded-lg border border-slate-300 focus:border-[#c28b00] outline-none text-xs" />
             </div>
-            <div>
+            <div className="lg:col-span-1">
               <label className="block font-bold text-slate-700 mb-1">Amount (ETB)</label>
-              <input type="number" value={form.initialDepositAmount} onChange={(e) => setForm({ ...form, initialDepositAmount: e.target.value })} placeholder="e.g. 385000" className="w-full h-10 px-3 rounded-lg border border-slate-300 focus:border-[#c28b00] outline-none font-bold" />
+              <input type="number" value={form.initialDepositAmount} onChange={(e) => setForm({ ...form, initialDepositAmount: e.target.value })} placeholder="e.g. 385000" className="w-full h-10 px-3 rounded-lg border border-slate-300 focus:border-[#c28b00] outline-none font-bold text-xs" />
             </div>
-            <div>
+            <div className="lg:col-span-1">
               <label className="block font-bold text-slate-700 mb-1">Payment Type</label>
-              <select value={form.initialDepositType} onChange={(e) => setForm({ ...form, initialDepositType: e.target.value })} className="w-full h-10 px-3 rounded-lg border border-slate-300 focus:border-[#c28b00] outline-none">
+              <select value={form.initialDepositType} onChange={(e) => setForm({ ...form, initialDepositType: e.target.value })} className="w-full h-10 px-3 rounded-lg border border-slate-300 focus:border-[#c28b00] outline-none text-xs">
                 <option value="Cash">Cash</option>
                 <option value="Bank Transfer">Bank Transfer</option>
                 <option value="Cheque">Cheque</option>
               </select>
             </div>
-            <div>
+            <div className="lg:col-span-2">
               <label className="block font-bold text-slate-700 mb-1">Bank Account</label>
-              <select value={form.initialDepositBank} onChange={(e) => setForm({ ...form, initialDepositBank: e.target.value })} className="w-full h-10 px-3 rounded-lg border border-slate-300 focus:border-[#c28b00] outline-none">
+              <select value={form.initialDepositBank} onChange={(e) => setForm({ ...form, initialDepositBank: e.target.value })} className="w-full h-10 px-3 rounded-lg border border-slate-300 focus:border-[#c28b00] outline-none text-xs">
                 <option value="Bank of Abyssinia (BOA)">Bank of Abyssinia (BOA)</option>
                 <option value="Commercial Bank of Ethiopia (CBE)">Commercial Bank of Ethiopia (CBE)</option>
                 <option value="Awash Bank">Awash Bank</option>
                 <option value="NIB Bank">NIB International Bank</option>
+              </select>
+            </div>
+            <div className="lg:col-span-1">
+              <label className="block font-bold text-slate-700 mb-1">Deposit Category</label>
+              <select value={form.initialDepositCategory} onChange={(e) => setForm({ ...form, initialDepositCategory: e.target.value })} className="w-full h-10 px-3 rounded-lg border border-slate-300 focus:border-[#c28b00] outline-none text-xs">
+                <option value="">— No Deposit —</option>
+                <option value="GUARANTEE_CPO">CPO Guarantee</option>
+                <option value="OPERATIONAL_CASH">Operating Cash</option>
               </select>
             </div>
           </div>

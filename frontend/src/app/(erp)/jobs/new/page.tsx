@@ -2,7 +2,7 @@
 
 import React, { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { FolderPlus, Search, ShieldCheck, UserCheck, Check } from 'lucide-react';
+import { FolderPlus, Search, ShieldCheck, UserCheck, Check, Users } from 'lucide-react';
 import { apiFetch } from '@/lib/api';
 import { useToast } from '@/components/ui/Toast';
 
@@ -12,12 +12,17 @@ interface ClientSummary {
   phone?: string;
 }
 
-const AVAILABLE_STAFF = [
+const ALL_OPERATIONS_STAFF = [
   'Imran (Operations)',
   'Sofia (Clearing)',
   'Tofik (Transit)',
   'Abera (Customs)',
-  'Kibrom (Finance)'
+  'Kibrom (Finance)',
+  'Zelalem (Documentation)',
+  'Dawit (Port Ops)',
+  'Mekonnen (Logistics)',
+  'Beni (Follow-up)',
+  'Henok (Customs Clearance)'
 ];
 
 export default function NewJobPage() {
@@ -31,6 +36,7 @@ export default function NewJobPage() {
   const [consigneeName, setConsigneeName] = useState('');
   const [clientName, setClientName] = useState('');
   const [assignedStaffList, setAssignedStaffList] = useState<string[]>(['Imran (Operations)']);
+  const [staffSearchQuery, setStaffSearchQuery] = useState('');
   const [division, setDivision] = useState('ABM');
   const [fileRefNumber, setFileRefNumber] = useState('');
   const [decNumber, setDecNumber] = useState('');
@@ -82,6 +88,14 @@ export default function NewJobPage() {
       return next;
     });
   };
+
+  const visibleStaffOptions = ALL_OPERATIONS_STAFF.filter((staff, idx) => {
+    if (staffSearchQuery.trim()) {
+      return staff.toLowerCase().includes(staffSearchQuery.toLowerCase()) || assignedStaffList.includes(staff);
+    }
+    // Default show top 3 + any currently assigned staff
+    return idx < 3 || assignedStaffList.includes(staff);
+  });
 
   const validateField = (field: string, val: string, labelMsg: string) => {
     if (!val.trim()) {
@@ -200,13 +214,13 @@ export default function NewJobPage() {
       </div>
 
       <form onSubmit={handleSubmit} className="space-y-5 text-xs">
-        {/* Section 1 */}
+        {/* Section 1: 3 Columns Grid */}
         <div className="bg-white border border-slate-200 rounded-xl shadow-xs overflow-hidden">
           <div className="flex items-center gap-2 px-6 py-4 border-b border-slate-100">
             <UserCheck className="w-4 h-4 text-[#0284c7]" />
             <h2 className="font-semibold text-sm text-[#0284c7]">Consignee &amp; File Assignment</h2>
           </div>
-          <div className="p-6 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+          <div className="p-6 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
             {/* 1. Consignee Name */}
             <div className="lg:col-span-2 relative">
               <label className={`block font-semibold mb-1.5 ${errors.consigneeName ? 'text-red-600 font-bold' : 'text-slate-600'}`}>
@@ -276,24 +290,31 @@ export default function NewJobPage() {
               {errors.clientName && <p className="text-[11px] font-bold text-red-600 mt-1">{errors.clientName}</p>}
             </div>
 
-            {/* 3. Assigned Staff (Multi-assign: 1, 2, 3 or more staff) */}
-            <div className="lg:col-span-2">
-              <div className="flex items-center justify-between mb-1.5">
-                <label className={`font-semibold ${errors.assignedStaff ? 'text-red-600 font-bold' : 'text-slate-700'}`}>
-                  Assigned Staff *
+            {/* 3. Assigned Staff with Search & 3 Defaults */}
+            <div className="lg:col-span-3 border border-slate-200 rounded-xl p-3 bg-slate-50/50 space-y-2">
+              <div className="flex items-center justify-between gap-2">
+                <label className={`font-semibold flex items-center gap-1.5 ${errors.assignedStaff ? 'text-red-600 font-bold' : 'text-slate-700'}`}>
+                  <Users className="w-3.5 h-3.5 text-sky-600" />
+                  <span>Assigned Staff *</span>
                 </label>
-                <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${
-                  assignedStaffList.length > 0 ? 'text-sky-700 bg-sky-100' : 'text-red-600 bg-red-100'
-                }`}>
-                  {assignedStaffList.length > 0 ? `${assignedStaffList.length} Selected` : 'None Selected *'}
-                </span>
+                <div className="flex items-center gap-2">
+                  <input
+                    type="text"
+                    value={staffSearchQuery}
+                    onChange={(e) => setStaffSearchQuery(e.target.value)}
+                    placeholder="Search ops staff (20+)..."
+                    className="text-xs px-2.5 py-1.5 border border-slate-300 rounded-lg bg-white focus:outline-none focus:ring-1 focus:ring-sky-400 w-48"
+                  />
+                  <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${
+                    assignedStaffList.length > 0 ? 'text-sky-700 bg-sky-100' : 'text-red-600 bg-red-100'
+                  }`}>
+                    {assignedStaffList.length > 0 ? `${assignedStaffList.length} Selected` : 'None Selected *'}
+                  </span>
+                </div>
               </div>
-              <div
-                className={`flex flex-wrap gap-2 p-2.5 rounded-xl border transition bg-slate-50/70 ${
-                  errors.assignedStaff ? 'border-red-500 bg-red-50/20' : 'border-slate-200'
-                }`}
-              >
-                {AVAILABLE_STAFF.map((staff) => {
+
+              <div className={`flex flex-wrap gap-2 p-1 transition ${errors.assignedStaff ? 'border border-red-500 bg-red-50/20 rounded-lg' : ''}`}>
+                {visibleStaffOptions.map((staff) => {
                   const isSelected = assignedStaffList.includes(staff);
                   return (
                     <button
@@ -428,7 +449,7 @@ export default function NewJobPage() {
             </div>
 
             {/* Address */}
-            <div className="md:col-span-2">
+            <div>
               <label className="block font-semibold text-slate-600 mb-1.5">Client Address</label>
               <input value={consigneeAddress} onChange={(e) => setConsigneeAddress(e.target.value)} placeholder="e.g. Addis Ababa, Kolfe W-07" className="w-full border border-slate-300 rounded-lg px-3 py-2.5 text-sm" />
             </div>
@@ -453,7 +474,7 @@ export default function NewJobPage() {
           </div>
         </div>
 
-        {/* Section 2: Initial Deposit */}
+        {/* Section 2: 6 Columns Grid */}
         <div className="bg-white border border-slate-200 rounded-xl shadow-xs overflow-hidden">
           <div className="flex items-center justify-between px-6 py-4 border-b border-slate-100">
             <div className="flex items-center gap-2">
@@ -462,34 +483,34 @@ export default function NewJobPage() {
             </div>
             <span className="text-[11px] font-semibold text-slate-400 bg-slate-100 px-2.5 py-1 rounded-full">Optional</span>
           </div>
-          <div className="p-6 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
-            <div>
+          <div className="p-6 grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-4">
+            <div className="lg:col-span-1">
               <label className="block font-semibold text-slate-600 mb-1.5">Deposit Category</label>
-              <select value={depositCategory} onChange={(e) => setDepositCategory(e.target.value)} className="w-full border border-slate-300 rounded-lg px-3 py-2.5 text-sm bg-white">
+              <select value={depositCategory} onChange={(e) => setDepositCategory(e.target.value)} className="w-full border border-slate-300 rounded-lg px-3 py-2 text-xs bg-white">
                 <option value="">— No Deposit —</option>
                 <option value="GUARANTEE_CPO">CPO Guarantee (Held at Bank)</option>
                 <option value="OPERATIONAL_CASH">Operating Cash Advance</option>
               </select>
             </div>
-            <div>
+            <div className="lg:col-span-1">
               <label className="block font-semibold text-slate-600 mb-1.5">Deposit Date</label>
-              <input type="date" value={depositDate} onChange={(e) => setDepositDate(e.target.value)} className="w-full border border-slate-300 rounded-lg px-3 py-2.5 text-sm" />
+              <input type="date" value={depositDate} onChange={(e) => setDepositDate(e.target.value)} className="w-full border border-slate-300 rounded-lg px-3 py-2 text-xs" />
             </div>
-            <div>
+            <div className="lg:col-span-1">
               <label className="block font-semibold text-slate-600 mb-1.5">Amount (ETB)</label>
-              <input type="number" value={depositAmount} onChange={(e) => setDepositAmount(e.target.value)} placeholder="e.g. 385000" className="w-full border border-slate-300 rounded-lg px-3 py-2.5 text-sm font-semibold" />
+              <input type="number" value={depositAmount} onChange={(e) => setDepositAmount(e.target.value)} placeholder="e.g. 385000" className="w-full border border-slate-300 rounded-lg px-3 py-2 text-xs font-semibold" />
             </div>
-            <div>
+            <div className="lg:col-span-1">
               <label className="block font-semibold text-slate-600 mb-1.5">Payment Type</label>
-              <select value={depositType} onChange={(e) => setDepositType(e.target.value)} className="w-full border border-slate-300 rounded-lg px-3 py-2.5 text-sm bg-white">
+              <select value={depositType} onChange={(e) => setDepositType(e.target.value)} className="w-full border border-slate-300 rounded-lg px-3 py-2 text-xs bg-white">
                 <option value="Cash">Cash</option>
                 <option value="Bank Transfer">Bank Transfer</option>
                 <option value="Cheque">Cheque</option>
               </select>
             </div>
-            <div>
+            <div className="lg:col-span-2">
               <label className="block font-semibold text-slate-600 mb-1.5">Bank Account</label>
-              <select value={depositBank} onChange={(e) => setDepositBank(e.target.value)} className="w-full border border-slate-300 rounded-lg px-3 py-2.5 text-sm bg-white">
+              <select value={depositBank} onChange={(e) => setDepositBank(e.target.value)} className="w-full border border-slate-300 rounded-lg px-3 py-2 text-xs bg-white">
                 <option value="Bank of Abyssinia (BOA)">Bank of Abyssinia (BOA)</option>
                 <option value="Commercial Bank of Ethiopia (CBE)">Commercial Bank of Ethiopia (CBE)</option>
                 <option value="Awash Bank">Awash Bank</option>
@@ -502,7 +523,7 @@ export default function NewJobPage() {
                 <input value={depositBankOther} onChange={(e) => setDepositBankOther(e.target.value)} placeholder="Enter bank name..." className="w-full mt-2 border border-sky-300 rounded-lg px-3 py-2 text-xs" />
               )}
             </div>
-            <div className="md:col-span-2 lg:col-span-4 bg-slate-50 border border-dashed border-slate-300 rounded-xl p-3.5">
+            <div className="lg:col-span-6 bg-slate-50 border border-dashed border-slate-300 rounded-xl p-3.5">
               <label className={`block font-bold mb-1.5 ${errors.depositAttachment ? 'text-red-600 font-bold' : 'text-slate-700'}`}>
                 Bank Receipt / WhatsApp Payment Screenshot (Required if Deposit Amount &gt; 0)
               </label>
