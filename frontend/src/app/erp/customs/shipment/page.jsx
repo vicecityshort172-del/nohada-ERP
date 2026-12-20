@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 import { Save, PackageSearch } from 'lucide-react';
 import { api } from '../../../../lib/api';
 import { useToast } from '../../../../context/ToastContext';
+import { calculateDemurrage } from '../../../../lib/demurrage';
 
 export default function ShipmentCargoPage() {
   const { showToast } = useToast();
@@ -16,7 +17,8 @@ export default function ShipmentCargoPage() {
     vesselName: '', voyageNumber: '', originPort: 'Nansha Pt (China)',
     deliveryTerms: 'FOB', cargoDescription: '', containerNumber: '',
     containerType: "1*40' HQ", sealNumber: '', packageQty: 0,
-    grossWeightKg: 0, cbm: 0, arrivalDate: '', freeDaysRemaining: 14, tillDate: ''
+    grossWeightKg: 0, cbm: 0, arrivalDate: '', freeDaysRemaining: 10,
+    predictedReturnDate: '', actualReturnDate: '', returnDate: '', demurrageDepositUsd: 0
   });
 
   useEffect(() => {
@@ -48,8 +50,11 @@ export default function ShipmentCargoPage() {
       grossWeightKg: job.grossWeightKg || 0,
       cbm: job.cbm || 0,
       arrivalDate: job.arrivalDate || '',
-      freeDaysRemaining: job.freeDaysRemaining || 14,
-      tillDate: job.tillDate || ''
+      freeDaysRemaining: job.freeDaysRemaining ?? 10,
+      predictedReturnDate: job.predictedReturnDate || job.returnDate || job.tillDate || '',
+      actualReturnDate: job.actualReturnDate || '',
+      returnDate: job.returnDate || job.tillDate || '',
+      demurrageDepositUsd: Number(job.demurrageDepositUsd || 0)
     });
   };
 
@@ -63,12 +68,16 @@ export default function ShipmentCargoPage() {
     if (!selectedId) return showToast('Select a File Ref No. first', 'error');
     setSaving(true);
     try {
+      const resolvedReturn = form.actualReturnDate || form.predictedReturnDate || form.returnDate || '';
       await api.put(`/api/jobs/${encodeURIComponent(selectedId)}`, {
         ...form,
+        returnDate: resolvedReturn,
+        tillDate: resolvedReturn,
         packageQty: Number(form.packageQty) || 0,
         grossWeightKg: Number(form.grossWeightKg) || 0,
         cbm: Number(form.cbm) || 0,
-        freeDaysRemaining: Number(form.freeDaysRemaining) || 14
+        freeDaysRemaining: Number(form.freeDaysRemaining) || 10,
+        demurrageDepositUsd: Number(form.demurrageDepositUsd) || 0
       });
       showToast('Shipment, Cargo & Container details saved', 'success');
       const updated = await api.get('/api/jobs');
@@ -160,13 +169,58 @@ export default function ShipmentCargoPage() {
             <input type="date" value={form.arrivalDate} onChange={(e) => setForm({ ...form, arrivalDate: e.target.value })} className="w-full h-10 px-3 rounded-lg border border-slate-300 outline-none" />
           </div>
           <div>
-            <label className="block font-bold text-slate-700 mb-1">Free Days</label>
+            <label className="block font-bold text-slate-700 mb-1">Free Detention Days</label>
             <input type="number" value={form.freeDaysRemaining} onChange={(e) => setForm({ ...form, freeDaysRemaining: e.target.value })} className="w-full h-10 px-3 rounded-lg border border-slate-300 outline-none font-mono" />
           </div>
           <div>
-            <label className="block font-bold text-slate-700 mb-1">Till Date</label>
-            <input type="date" value={form.tillDate} onChange={(e) => setForm({ ...form, tillDate: e.target.value })} className="w-full h-10 px-3 rounded-lg border border-slate-300 outline-none" />
+            <label className="block font-bold text-slate-700 mb-1">Predicted Return Date</label>
+            <input type="date" value={form.predictedReturnDate} onChange={(e) => setForm({ ...form, predictedReturnDate: e.target.value, returnDate: e.target.value })} className="w-full h-10 px-3 rounded-lg border border-slate-300 outline-none" />
           </div>
+          <div>
+            <label className="block font-bold text-slate-700 mb-1">Actual Return Date</label>
+            <input type="date" value={form.actualReturnDate} onChange={(e) => setForm({ ...form, actualReturnDate: e.target.value })} className="w-full h-10 px-3 rounded-lg border border-slate-300 outline-none" />
+          </div>
+          <div>
+            <label className="block font-bold text-slate-700 mb-1">Demurrage Deposit (USD)</label>
+            <input type="number" step="0.01" value={form.demurrageDepositUsd} onChange={(e) => setForm({ ...form, demurrageDepositUsd: e.target.value })} className="w-full h-10 px-3 rounded-lg border border-slate-300 outline-none font-mono font-bold" />
+          </div>
+          {(() => {
+            const d = calculateDemurrage({
+              shippingLine: form.shippingLine,
+              containerType: form.containerType,
+              arrivalDate: form.arrivalDate,
+              freeDays: form.freeDaysRemaining,
+              predictedReturnDate: form.predictedReturnDate,
+              actualReturnDate: form.actualReturnDate,
+              depositUsd: form.demurrageDepositUsd
+            });
+            if (!form.arrivalDate || (!form.predictedReturnDate && !form.actualReturnDate)) return null;
+            return (
+              <div className="sm:col-span-2 lg:col-span-3 p-3.5 rounded-xl border border-amber-200 bg-amber-50/60 flex flex-wrap items-center justify-between gap-3">
+                <div className="text-[11px] font-bold text-slate-700">
+                  <span className="text-[#c28b00] uppercase mr-1">{d.lineLabel} ({d.sizeKey}&quot;):</span>
+                  Free End: <span className="font-mono">{d.freeDetentionEndDate || '—'}</span> •
+                  Predicted: <span className="font-mono">${d.predicted.totalUsd.toFixed(2)}</span>
+                  {d.actual && <> • Actual: <span className="font-mono">${d.actual.totalUsd.toFixed(2)}</span></>}
+                </div>
+                {d.settlementStatus === 'REFUND_DUE' && (
+                  <span className="px-2.5 py-1 rounded-full bg-emerald-100 text-emerald-800 font-extrabold text-[11px]">
+                    REFUND DUE: ${d.refundUsd.toFixed(2)} ({d.dayDifference}d early)
+                  </span>
+                )}
+                {d.settlementStatus === 'EXTRA_PAYMENT_DUE' && (
+                  <span className="px-2.5 py-1 rounded-full bg-rose-100 text-rose-800 font-extrabold text-[11px]">
+                    EXTRA PAYMENT: ${d.extraPayableUsd.toFixed(2)} (+{d.dayDifference}d late)
+                  </span>
+                )}
+                {d.settlementStatus === 'SETTLED' && (
+                  <span className="px-2.5 py-1 rounded-full bg-slate-200 text-slate-800 font-extrabold text-[11px]">
+                    SETTLED / EXACT
+                  </span>
+                )}
+              </div>
+            );
+          })()}
           <div className="sm:col-span-2 lg:col-span-3">
             <label className="block font-bold text-slate-700 mb-1">Cargo Description</label>
             <textarea rows={2} value={form.cargoDescription} onChange={(e) => setForm({ ...form, cargoDescription: e.target.value })} className="w-full p-3 rounded-lg border border-slate-300 focus:border-[#c28b00] outline-none" />

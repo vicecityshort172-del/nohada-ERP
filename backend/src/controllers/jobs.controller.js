@@ -279,6 +279,7 @@ function createJob(req, res) {
     fileRefNumber,
     officeCode,
     djAgent,
+    djAgentOther,
     consigneeName,
     clientName,
     customerName,
@@ -312,6 +313,10 @@ function createJob(req, res) {
     openingDate,
     arrivalDate,
     tillDate,
+    returnDate,
+    predictedReturnDate,
+    actualReturnDate,
+    demurrageDepositUsd,
     assessmentDate,
     djInvDate,
     division,
@@ -406,11 +411,12 @@ function createJob(req, res) {
   const primaryContainer = normalizedContainers[0];
   const resolvedPort = operationPort || (officeCode && officeCode.includes('NAZ') ? 'NAZ' : officeCode && officeCode.includes('KAL') ? 'KAL' : officeCode && officeCode.includes('DDL') ? 'DDL' : 'MOJ');
 
-  let resolvedTillDate = tillDate || null;
+  const resolvedReturnDate = returnDate || predictedReturnDate || tillDate || null;
+  let resolvedTillDate = resolvedReturnDate || null;
   if (!resolvedTillDate && arrivalDate) {
     const arr = new Date(arrivalDate);
     if (!isNaN(arr.getTime())) {
-      arr.setDate(arr.getDate() + (Number(freeDaysRemaining) || 14));
+      arr.setDate(arr.getDate() + (Number(freeDaysRemaining) || 10));
       resolvedTillDate = arr.toISOString().split('T')[0];
     }
   }
@@ -419,13 +425,16 @@ function createJob(req, res) {
   const resolvedStaff = Array.isArray(assignedStaff) ? assignedStaff.join(', ') : (assignedStaff || 'Imran (0911525317)');
   const resolvedMode = modeOfOperation || modeOperation || 'Unimodal';
   const resolvedClientName = clientName || consigneeName;
+  const resolvedDjAgent = djAgent || 'Alpha';
+  const resolvedDjAgentOther = resolvedDjAgent === 'Other' ? String(djAgentOther || '').trim() : '';
 
   const newJob = {
     id: jobId,
     fileRefNumber: generatedRef,
     division: resolvedDivision,
     officeCode: officeCode || `DJ/${resolvedPort}`,
-    djAgent: djAgent || 'DJIBODDA TRANSIT',
+    djAgent: resolvedDjAgent,
+    djAgentOther: resolvedDjAgentOther,
     customerName: customerName || resolvedClientName || consigneeRep || consigneeName,
     clientName: resolvedClientName,
     consignee: {
@@ -469,6 +478,10 @@ function createJob(req, res) {
     openingDate: openingDate || new Date().toISOString().split('T')[0],
     arrivalDate: arrivalDate || null,
     tillDate: resolvedTillDate,
+    returnDate: resolvedTillDate,
+    predictedReturnDate: predictedReturnDate || resolvedTillDate,
+    actualReturnDate: actualReturnDate || null,
+    demurrageDepositUsd: Number(demurrageDepositUsd || 0),
     assessmentDate: assessmentDate || null,
     djInvDate: djInvDate || null,
     finalisedYear: finalisedYear ? Number(finalisedYear) : null,
@@ -520,8 +533,9 @@ function updateJob(req, res) {
   }
 
   const updatable = [
-    'division', 'officeCode', 'djAgent', 'customerName', 'declarantName', 'exporterName',
-    'permitNo', 'containerOpeningNo', 'mark', 'openingDate', 'arrivalDate', 'tillDate',
+    'division', 'officeCode', 'djAgent', 'djAgentOther', 'customerName', 'declarantName', 'exporterName',
+    'permitNo', 'containerOpeningNo', 'mark', 'openingDate', 'arrivalDate',
+    'tillDate', 'returnDate', 'predictedReturnDate', 'actualReturnDate', 'demurrageDepositUsd',
     'assessmentDate', 'djInvDate', 'finalisedYear', 'exchangeRate', 'transportDoct',
     'remarks', 'operationPort', 'assignedStaff', 'blNumber', 'shippingLine',
     'vesselName', 'voyageNumber', 'originPort', 'packageQty', 'grossWeightKg', 'cbm',
@@ -535,6 +549,16 @@ function updateJob(req, res) {
     }
   });
 
+  // Keep tillDate and returnDate / predictedReturnDate in sync for backward compatibility
+  if (req.body.returnDate !== undefined) {
+    job.tillDate = req.body.returnDate;
+  } else if (req.body.predictedReturnDate !== undefined && !req.body.tillDate) {
+    job.returnDate = req.body.predictedReturnDate;
+    job.tillDate = req.body.predictedReturnDate;
+  } else if (req.body.tillDate !== undefined && req.body.returnDate === undefined) {
+    job.returnDate = req.body.tillDate;
+  }
+
   if (Array.isArray(job.containers) && job.containers.length > 0) {
     job.containerNumber = job.containers[0].containerNumber;
     job.containerType = job.containers[0].containerType;
@@ -545,7 +569,7 @@ function updateJob(req, res) {
   res.json({ success: true, job });
 }
 
-// 4b-2b. Save Djibouti Cost Matrix (ONLY DJ / HALAL PAYMENT)
+// 4b-2b. Save Djibouti Cost Matrix (Alpha / Multimodal / Other & Nifan Invoice)
 function saveDjCosts(req, res) {
   const db = readDB();
   const job = findJobByIdOrRef(db.jobs, req.params.id);
@@ -554,47 +578,121 @@ function saveDjCosts(req, res) {
   }
 
   const c = req.body || {};
-  const usdFields = [
-    'declaration', 'demurrage', 'service', 'portCharges', 'agentFee',
-    'correction', 'capitainerie', 'seal', 'custom', 'ectn',
-    'offloading', 'labour', 'transferCharge', 'officeCharge', 'doct'
-  ];
+  const agentType = c.agentType || job.djAgent || 'Alpha';
+  const isNifan = String(agentType).toLowerCase() === 'nifan';
+
+  // Custom "+ Other (Specify)" dynamic rows supported on both Alpha and Nifan sheets
+  const customItems = Array.isArray(c.customItems)
+    ? c.customItems
+        .map((item, idx) => ({
+          id: item.id || `oth-${Date.now()}-${idx}`,
+          label: String(item.label || '').trim(),
+          reference: String(item.reference || '').trim(),
+          amountUsd: Number(item.amountUsd) || 0
+        }))
+        .filter(item => item.label || item.amountUsd > 0)
+    : [];
+  const customTotalUsd = customItems.reduce((sum, item) => sum + item.amountUsd, 0);
+
   let totalUsd = 0;
-  const cleaned = {};
-  usdFields.forEach(f => {
-    const val = Number(c[f]) || 0;
-    cleaned[f] = val;
-    totalUsd += val;
-  });
+  let cleaned = {};
+  let nifanInvoice = null;
+
+  if (isNifan && c.nifanInvoice) {
+    const ni = c.nifanInvoice;
+    const items = Array.isArray(ni.items)
+      ? ni.items.map((it, idx) => ({
+          num: it.num || idx + 1,
+          description: String(it.description || '').trim(),
+          reference: String(it.reference || '').trim(),
+          amountUsd: Number(it.amountUsd) || 0,
+          group: it.group || (idx < 7 ? 1 : 2)
+        }))
+      : [];
+    const subTotal1 = items.filter(it => Number(it.group) === 1).reduce((s, it) => s + it.amountUsd, 0);
+    const subTotal2 = items.filter(it => Number(it.group) !== 1).reduce((s, it) => s + it.amountUsd, 0);
+    totalUsd = subTotal1 + subTotal2 + customTotalUsd;
+
+    nifanInvoice = {
+      freightForwarder: ni.freightForwarder || 'ABEMHUT CUSTOMS',
+      shipper: ni.shipper || '',
+      reference: ni.reference || '',
+      operationNo: ni.operationNo || '',
+      invoiceNo: ni.invoiceNo || '',
+      invoiceDate: ni.invoiceDate || new Date().toISOString().split('T')[0],
+      declarationNoEth: ni.declarationNoEth || '',
+      status: ni.status || 'OPEN',
+      remarks: ni.remarks || '',
+      djfRate: Number(ni.djfRate) || 175,
+      accountNo: ni.accountNo || '1003552120',
+      bankName: ni.bankName || 'CAC Bank',
+      items,
+      subTotal1: Number(subTotal1.toFixed(2)),
+      subTotal2: Number(subTotal2.toFixed(2)),
+      customTotalUsd: Number(customTotalUsd.toFixed(2))
+    };
+  } else {
+    const usdFields = [
+      'declaration', 'demurrage', 'service', 'portCharges', 'agentFee',
+      'correction', 'capitainerie', 'seal', 'custom', 'ectn',
+      'offloading', 'labour', 'transferCharge', 'officeCharge', 'doct'
+    ];
+    usdFields.forEach(f => {
+      const val = Number(c[f]) || 0;
+      cleaned[f] = val;
+      totalUsd += val;
+    });
+    totalUsd += customTotalUsd;
+  }
 
   const rate = Number(c.exchangeRate) || Number(job.exchangeRate) || 161.8102;
   const transportEtb = Number(c.transportEtb) || 0;
   const totalEtb = Number(((totalUsd * rate) + transportEtb).toFixed(2));
 
   job.djCosts = {
+    agentType,
     ...cleaned,
+    customItems,
+    customTotalUsd: Number(customTotalUsd.toFixed(2)),
+    nifanInvoice,
+    demurrageSummary: c.demurrageSummary || null,
     exchangeRate: rate,
     transportEtb,
     totalUsd: Number(totalUsd.toFixed(2)),
     totalEtb,
     updatedAt: new Date().toISOString().split('T')[0]
   };
-  if (c.tillDate !== undefined) job.tillDate = c.tillDate;
+
+  if (c.returnDate !== undefined) {
+    job.returnDate = c.returnDate;
+    job.tillDate = c.returnDate;
+  } else if (c.tillDate !== undefined) {
+    job.tillDate = c.tillDate;
+    job.returnDate = c.tillDate;
+  }
+  if (c.predictedReturnDate !== undefined) job.predictedReturnDate = c.predictedReturnDate;
+  if (c.actualReturnDate !== undefined) job.actualReturnDate = c.actualReturnDate;
+  if (c.demurrageDepositUsd !== undefined) job.demurrageDepositUsd = Number(c.demurrageDepositUsd) || 0;
   if (c.djInvDate !== undefined) job.djInvDate = c.djInvDate;
 
   if (!job.expenses) job.expenses = [];
-  const existingDjExpIdx = job.expenses.findIndex(e => (e.category || '').includes('Djibouti Port') || (e.description || '').includes('ONLY DJ'));
+  const existingDjExpIdx = job.expenses.findIndex(
+    e => (e.category || '').includes('Djibouti Port') || (e.description || '').includes('ONLY DJ') || (e.description || '').includes('NIFAN')
+  );
+  const displayAgent = agentType === 'Other' && job.djAgentOther ? job.djAgentOther : agentType;
   const djExpenseItem = {
     id: existingDjExpIdx !== -1 ? job.expenses[existingDjExpIdx].id : `exp-dj-${Date.now()}`,
     date: job.djCosts.updatedAt || new Date().toISOString().split('T')[0],
     category: 'Djibouti Port & Loading',
-    description: `[ONLY DJ Sheet] Djibouti Port, Demurrage & Transit Costs ($${totalUsd.toFixed(2)} USD @ ${rate.toFixed(2)})`,
+    description: isNifan
+      ? `[NIFAN Invoice ${nifanInvoice?.invoiceNo || ''}] Djibouti Transit & Port Costs ($${totalUsd.toFixed(2)} USD @ ${rate.toFixed(2)})`
+      : `[ONLY DJ Sheet - ${displayAgent}] Djibouti Port, Demurrage & Transit Costs ($${totalUsd.toFixed(2)} USD @ ${rate.toFixed(2)})`,
     currency: 'ETB',
     originalAmount: totalUsd,
     exchangeRate: rate,
     amount: totalEtb,
-    paidTo: job.djAgent || 'DJIBODDA TRANSIT',
-    receiptNo: `DJ-${job.fileRefNumber.slice(-4)}`
+    paidTo: displayAgent || 'Alpha',
+    receiptNo: isNifan && nifanInvoice?.invoiceNo ? nifanInvoice.invoiceNo : `DJ-${job.fileRefNumber.slice(-4)}`
   };
 
   if (existingDjExpIdx !== -1) {
@@ -604,7 +702,7 @@ function saveDjCosts(req, res) {
   }
 
   writeDB(db);
-  res.json({ success: true, djCosts: job.djCosts, tillDate: job.tillDate });
+  res.json({ success: true, djCosts: job.djCosts, returnDate: job.returnDate, tillDate: job.tillDate });
 }
 
 // 4b-3. Add Container to an Existing Job

@@ -41,7 +41,8 @@ export default function NewJobFilePage() {
     mark: 'CY/TO CY',
     modeOfOperation: 'Unimodal',
     declarantName: 'ABEMHUT TRADING PLC',
-    djAgent: 'DJIBODDA TRANSIT',
+    djAgent: 'Alpha',
+    djAgentOther: '',
     operationPort: 'MOJ',
     openingDate: new Date().toISOString().split('T')[0],
     initialDepositDate: '',
@@ -93,6 +94,7 @@ export default function NewJobFilePage() {
     if (!form.consigneeTin.trim()) newErrors.consigneeTin = 'TIN Number is required *';
     if (!form.consigneePhone.trim()) newErrors.consigneePhone = 'Phone Number is required *';
     if (!form.assignedStaff || form.assignedStaff.length === 0) newErrors.assignedStaff = 'Select at least 1 assigned staff *';
+    if (form.djAgent === 'Other' && !form.djAgentOther.trim()) newErrors.djAgentOther = 'Please specify the Djibouti Transit Agent name *';
 
     if (Object.keys(newErrors).length > 0) {
       setErrors(newErrors);
@@ -373,9 +375,36 @@ export default function NewJobFilePage() {
 
           {/* Djibouti Transit Agent */}
           <div>
-            <label className="block font-bold text-slate-700 mb-1">Djibouti Transit Agent</label>
-            <input value={form.djAgent} onChange={(e) => setForm({ ...form, djAgent: e.target.value })} className="w-full h-10 px-3 rounded-lg border border-slate-300 focus:border-[#c28b00] outline-none" />
+            <label className="block font-bold text-slate-700 mb-1">Djibouti Transit Agent *</label>
+            <select
+              value={form.djAgent}
+              onChange={(e) => setForm({ ...form, djAgent: e.target.value, djAgentOther: e.target.value === 'Other' ? form.djAgentOther : '' })}
+              className="w-full h-10 px-3 rounded-lg border border-slate-300 focus:border-[#c28b00] outline-none font-bold"
+            >
+              <option value="Alpha">Alpha</option>
+              <option value="Nifan">Nifan</option>
+              <option value="Multimodal">Multimodal</option>
+              <option value="Other">Other (Specify)</option>
+            </select>
           </div>
+
+          {form.djAgent === 'Other' && (
+            <div>
+              <label className={`block font-bold mb-1 ${errors.djAgentOther ? 'text-red-600' : 'text-slate-700'}`}>
+                Specify Agent Name *
+              </label>
+              <input
+                value={form.djAgentOther}
+                onChange={(e) => {
+                  setForm({ ...form, djAgentOther: e.target.value });
+                  validateField('djAgentOther', e.target.value, 'Please specify the Djibouti Transit Agent name *');
+                }}
+                placeholder="e.g. Africa Shipping Agency"
+                className={getInputClass('djAgentOther')}
+              />
+              {errors.djAgentOther && <p className="text-[11px] font-bold text-red-600 mt-1">{errors.djAgentOther}</p>}
+            </div>
+          )}
 
           {/* File Opening Date */}
           <div>

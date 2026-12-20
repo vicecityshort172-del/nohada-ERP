@@ -116,6 +116,8 @@ export default function JobFilesRegistryPage() {
                 <th className="px-4 py-3">Mode &amp; Mark</th>
                 <th className="px-4 py-3">Port &amp; DJ Agent</th>
                 <th className="px-4 py-3">Dec # / B/L</th>
+                <th className="px-4 py-3">Return Date</th>
+                <th className="px-4 py-3">DJ Cost (Other)</th>
                 <th className="px-4 py-3">Net Balance</th>
                 <th className="px-4 py-3">Status</th>
                 <th className="px-4 py-3 text-right">Actions</th>
@@ -149,11 +151,20 @@ export default function JobFilesRegistryPage() {
                     </td>
                     <td className="px-4 py-3 font-bold text-slate-700">
                       <div>{j.operationPort || 'MOJ'}</div>
-                      <div className="text-[10px] text-slate-400 font-normal">{j.djAgent || '—'}</div>
+                      <div className="text-[10px] text-indigo-700 font-bold">{j.djAgent === 'Other' && j.djAgentOther ? j.djAgentOther : (j.djAgent || 'Alpha')}</div>
                     </td>
                     <td className="px-4 py-3 font-mono text-slate-600">
                       <div className="font-bold text-slate-800">{decNo}</div>
                       <div className="text-[10px] text-slate-400">BL: {j.blNumber || 'PENDING'}</div>
+                    </td>
+                    <td className="px-4 py-3 font-mono text-[11px] text-slate-700">
+                      {j.actualReturnDate || j.predictedReturnDate || j.returnDate || j.tillDate || '—'}
+                    </td>
+                    <td className="px-4 py-3 font-mono text-[11px] text-slate-700">
+                      <div className="font-bold">${Number(j.djCostTotalUsd || 0).toLocaleString()}</div>
+                      {Number(j.djCosts?.customTotalUsd || 0) > 0 && (
+                        <div className="text-[10px] text-amber-700 font-semibold">Other: ${Number(j.djCosts.customTotalUsd).toLocaleString()}</div>
+                      )}
                     </td>
                     <td className={`px-4 py-3 font-mono font-bold ${Number(j.netBalance) < 0 ? 'text-rose-600' : 'text-emerald-700'}`}>
                       {Number(j.netBalance || 0).toLocaleString()} ETB
@@ -193,7 +204,7 @@ export default function JobFilesRegistryPage() {
                 );
               })}
               {paged.length === 0 && (
-                <tr><td colSpan={9} className="px-4 py-10 text-center text-slate-400">No job files found.</td></tr>
+                <tr><td colSpan={11} className="px-4 py-10 text-center text-slate-400">No job files found.</td></tr>
               )}
             </tbody>
           </table>
@@ -257,7 +268,8 @@ export default function JobFilesRegistryPage() {
                 </div>
                 <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
                   <div><span className="font-bold text-slate-500 block">Operation Port:</span> <span className="font-bold text-slate-900 bg-slate-200 px-2 py-0.5 rounded">{selectedJobDetail.operationPort || 'MOJ'}</span></div>
-                  <div><span className="font-bold text-slate-500 block">Djibouti Agent:</span> <span className="font-semibold text-slate-800">{selectedJobDetail.djAgent || '—'}</span></div>
+                  <div><span className="font-bold text-slate-500 block">Djibouti Agent:</span> <span className="font-semibold text-indigo-800">{selectedJobDetail.djAgent === 'Other' && selectedJobDetail.djAgentOther ? selectedJobDetail.djAgentOther : (selectedJobDetail.djAgent || 'Alpha')}</span></div>
+                  <div><span className="font-bold text-slate-500 block">Return Date:</span> <span className="font-mono font-semibold text-slate-800">{selectedJobDetail.actualReturnDate || selectedJobDetail.predictedReturnDate || selectedJobDetail.returnDate || selectedJobDetail.tillDate || 'N/A'}</span></div>
                   <div><span className="font-bold text-slate-500 block">Customs Dec No:</span> <span className="font-mono font-bold text-emerald-800 bg-emerald-100 px-2 py-0.5 rounded">{selectedJobDetail.declaration?.decNumber || 'Pending Dec'}</span></div>
                   <div><span className="font-bold text-slate-500 block">Bill of Lading:</span> <span className="font-mono text-slate-800">{selectedJobDetail.blNumber || 'PENDING'}</span></div>
                   <div><span className="font-bold text-slate-500 block">Container:</span> <span className="font-mono text-slate-800">{selectedJobDetail.containerNumber || 'PENDING'}</span></div>

@@ -149,7 +149,15 @@ function CockpitInner() {
         {job && (
           <div className="flex flex-wrap items-center gap-2">
             <span className="px-3 py-1.5 rounded-lg bg-slate-100 font-mono font-bold text-slate-700">B/L: {job.blNumber || 'PENDING'}</span>
+            <span className="px-3 py-1.5 rounded-lg bg-indigo-50 border border-indigo-200 font-bold text-indigo-800">
+              Agent: {job.djAgent === 'Other' && job.djAgentOther ? job.djAgentOther : (job.djAgent || 'Alpha')}
+            </span>
             <span className="px-3 py-1.5 rounded-lg bg-amber-50 border border-amber-200 font-bold text-amber-800">{job.operationPort || 'MOJ'}</span>
+            {(job.returnDate || job.tillDate) && (
+              <span className="px-3 py-1.5 rounded-lg bg-emerald-50 border border-emerald-200 font-mono font-bold text-emerald-800">
+                Return: {job.actualReturnDate || job.predictedReturnDate || job.returnDate || job.tillDate}
+              </span>
+            )}
             <span className="px-3 py-1.5 rounded-lg bg-sky-50 border border-sky-200 font-bold text-sky-700">{job.status}</span>
           </div>
         )}
@@ -214,7 +222,7 @@ function CockpitInner() {
             <div className="bg-white rounded-2xl border border-slate-200 p-5 shadow-xs space-y-4 text-xs">
               <div className="flex items-center gap-2 font-extrabold text-sm text-slate-900">
                 <Container className="w-4 h-4 text-[#c28b00]" />
-                <span>Containers ({(job.containers || []).length})</span>
+                <span>Containers &amp; Return Date ({(job.containers || []).length})</span>
               </div>
               <div className="divide-y divide-slate-100 border border-slate-200 rounded-xl overflow-hidden">
                 {(job.containers || []).map((c) => (
