@@ -7174,13 +7174,6 @@ function validateRequiredField(el, message) {
     clearFieldInvalid(el);
   }
 }
-  const val = (el.value || '').trim();
-  if (!val) {
-    markFieldInvalid(el, message || 'This field is required *');
-  } else {
-    clearFieldInvalid(el);
-  }
-}
 
 function clearFieldInvalid(el) {
   if (!el) return;
