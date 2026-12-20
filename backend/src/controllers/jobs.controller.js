@@ -142,22 +142,14 @@ function listJobs(req, res) {
       : (job.containerNumber && job.containerNumber !== 'PENDING' ? 1 : 0);
 
     const resolvedDivision = job.division || (job.fileRefNumber?.toUpperCase().startsWith('HALAL') ? 'HALAL' : 'ABM');
-    const resolvedReturnDate = job.returnDate || job.tillDate || null;
-    const daysToTillDate = computeDaysToTillDate(resolvedReturnDate, job.freeDaysRemaining);
+    const daysToTillDate = computeDaysToTillDate(job.tillDate, job.freeDaysRemaining);
     const djCostTotalUsd = Number(job.djCosts?.totalUsd || 0);
     const djCostTotalEtb = Number(job.djCosts?.totalEtb || 0);
-
-    const estDemurrageUsd = Number(job.djCosts?.demurrage || 0);
-    const actDemurrageUsd = Number(job.actualDemurragePaidUsd || job.djCosts?.actualDemurrageUsd || estDemurrageUsd);
-    const demurrageVariance = calculateDemurrageVariance(estDemurrageUsd, actDemurrageUsd);
 
     return {
       ...job,
       division: resolvedDivision,
-      returnDate: resolvedReturnDate,
-      tillDate: resolvedReturnDate,
       daysToTillDate,
-      daysToReturnDate: daysToTillDate,
       djCostTotalUsd,
       djCostTotalEtb,
       totalDeposits,
@@ -165,7 +157,6 @@ function listJobs(req, res) {
       totalExpenses,
       netBalance,
       containersCount,
-      demurrageVariance,
       cpoStatus: heldCpo ? 'HELD' : 'RETURNED'
     };
   });
@@ -579,22 +570,16 @@ function saveDjCosts(req, res) {
   const rate = Number(c.exchangeRate) || Number(job.exchangeRate) || 161.8102;
   const transportEtb = Number(c.transportEtb) || 0;
   const totalEtb = Number(((totalUsd * rate) + transportEtb).toFixed(2));
-  const agentTariff = c.agentTariff || c.agent || job.djAgent || 'Alpha';
 
   job.djCosts = {
     ...cleaned,
-    agentTariff,
     exchangeRate: rate,
     transportEtb,
     totalUsd: Number(totalUsd.toFixed(2)),
     totalEtb,
     updatedAt: new Date().toISOString().split('T')[0]
   };
-  const resolvedRetDate = c.returnDate !== undefined ? c.returnDate : c.tillDate;
-  if (resolvedRetDate !== undefined) {
-    job.returnDate = resolvedRetDate;
-    job.tillDate = resolvedRetDate;
-  }
+  if (c.tillDate !== undefined) job.tillDate = c.tillDate;
   if (c.djInvDate !== undefined) job.djInvDate = c.djInvDate;
 
   if (!job.expenses) job.expenses = [];
@@ -603,12 +588,12 @@ function saveDjCosts(req, res) {
     id: existingDjExpIdx !== -1 ? job.expenses[existingDjExpIdx].id : `exp-dj-${Date.now()}`,
     date: job.djCosts.updatedAt || new Date().toISOString().split('T')[0],
     category: 'Djibouti Port & Loading',
-    description: `[ONLY DJ Sheet - ${agentTariff}] Djibouti Port, Demurrage & Transit Costs ($${totalUsd.toFixed(2)} USD @ ${rate.toFixed(2)})`,
+    description: `[ONLY DJ Sheet] Djibouti Port, Demurrage & Transit Costs ($${totalUsd.toFixed(2)} USD @ ${rate.toFixed(2)})`,
     currency: 'ETB',
     originalAmount: totalUsd,
     exchangeRate: rate,
     amount: totalEtb,
-    paidTo: job.djAgent || agentTariff || 'DJIBODDA TRANSIT',
+    paidTo: job.djAgent || 'DJIBODDA TRANSIT',
     receiptNo: `DJ-${job.fileRefNumber.slice(-4)}`
   };
 

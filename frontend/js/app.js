@@ -668,72 +668,9 @@ async function loadJobCockpit(jobId = 'ABM00240-26') {
     // Populate Dynamic Customs Assessment & Tax Breakdown
     renderCockpitTaxAssessment(job);
 
-    // Recalculate 2-Tier Overdue Demurrage
-    recalcTieredDemurrage();
-
     refreshIcons();
   } catch (err) {
     console.error('Error loading cockpit:', err);
-  }
-}
-
-function recalcTieredDemurrage() {
-  if (!activeCockpitJob) return;
-  const returnDateStr = activeCockpitJob.returnDate || activeCockpitJob.tillDate;
-  const ctrCount = activeCockpitJob.containersCount || (activeCockpitJob.containers?.length) || 1;
-  const rate = Number(activeCockpitJob.exchangeRate) || 161.81;
-
-  let overdueDays = 0;
-  if (returnDateStr) {
-    const today = new Date();
-    today.setHours(0,0,0,0);
-    const retDate = new Date(returnDateStr);
-    if (!isNaN(retDate.getTime())) {
-      retDate.setHours(0,0,0,0);
-      const diffMs = today.getTime() - retDate.getTime();
-      overdueDays = Math.max(0, Math.ceil(diffMs / (1000 * 60 * 60 * 24)));
-    }
-  }
-
-  const tier1Rate = Number(document.getElementById('cockpitTier1Rate')?.value) || 25;
-  const tier2Rate = Number(document.getElementById('cockpitTier2Rate')?.value) || 50;
-
-  let tier1Days = 0;
-  let tier2Days = 0;
-
-  if (overdueDays <= 7) {
-    tier1Days = overdueDays;
-    tier2Days = 0;
-  } else {
-    tier1Days = 7;
-    tier2Days = overdueDays - 7;
-  }
-
-  const tier1AmountUsd = tier1Days * tier1Rate * ctrCount;
-  const tier2AmountUsd = tier2Days * tier2Rate * ctrCount;
-  const totalUsd = tier1AmountUsd + tier2AmountUsd;
-  const totalEtb = totalUsd * rate;
-
-  const badgeEl = document.getElementById('cockpitOverdueDaysBadge');
-  const usdEl = document.getElementById('cockpitTieredDemurrageUsd');
-  const etbEl = document.getElementById('cockpitTieredDemurrageEtb');
-  const formulaEl = document.getElementById('cockpitTieredFormulaBreakdown');
-
-  if (badgeEl) {
-    if (overdueDays > 0) {
-      badgeEl.textContent = `Overdue by ${overdueDays} Days!`;
-      badgeEl.className = 'text-[10px] font-bold px-2.5 py-0.5 rounded-full bg-rose-100 text-rose-800';
-    } else {
-      badgeEl.textContent = 'On Time (0 Days Overdue)';
-      badgeEl.className = 'text-[10px] font-bold px-2.5 py-0.5 rounded-full bg-emerald-100 text-emerald-800';
-    }
-  }
-
-  if (usdEl) usdEl.textContent = `$${totalUsd.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} USD`;
-  if (etbEl) etbEl.textContent = `${totalEtb.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} ETB`;
-
-  if (formulaEl) {
-    formulaEl.textContent = `Formula: Tier 1 (${tier1Days} days × $${tier1Rate}) + Tier 2 (${tier2Days} days × $${tier2Rate}) × ${ctrCount} Container(s) = $${totalUsd.toFixed(2)} USD (${Math.round(totalEtb).toLocaleString()} ETB)`;
   }
 }
 
@@ -2336,7 +2273,7 @@ function switchView(viewName) {
     breadcrumb.textContent = 'Job Files Registry (Blue Jackets)';
     loadJobsTable();
   } else if (viewName === 'shipment') {
-    breadcrumb.textContent = 'Shipment & Cargo Details';
+    breadcrumb.textContent = 'Shipment, Cargo & Container Details';
     loadShipmentView();
   } else if (viewName === 'dj') {
     breadcrumb.textContent = 'Djibouti Port & Loading Cost Sheet (ONLY DJ)';
@@ -6333,21 +6270,15 @@ function renderDjSheetTable() {
   if (document.getElementById('djKpiUrgent')) document.getElementById('djKpiUrgent').textContent = urgentCount;
 
   if (list.length === 0) {
-    tbody.innerHTML = `<tr><td colspan="17" class="text-center py-8 text-slate-400 italic">No Djibouti shipments match your filter.</td></tr>`;
+    tbody.innerHTML = `<tr><td colspan="15" class="text-center py-8 text-slate-400 italic">No Djibouti shipments match your filter.</td></tr>`;
     return;
   }
 
   list.forEach(job => {
     const dj = job.djCosts || {};
     const divLabel = job.division || 'ABM';
-    const retDate = job.returnDate || job.tillDate || '';
-    const arrDate = job.arrivalDate || '—';
-    const ctrType = job.containerType || "1*20' GP";
-    const agentTariff = dj.agentTariff || dj.agent || job.djAgent || 'Alpha';
-
     const ectnSeal = (Number(dj.ectn) || 0) + (Number(dj.seal) || 0) + (Number(dj.capitainerie) || 0) + (Number(dj.custom) || 0) + (Number(dj.correction) || 0);
     const transLab = (Number(dj.transferCharge) || 0) + (Number(dj.labour) || 0) + (Number(dj.offloading) || 0);
-
     const isUrgent = job.daysToTillDate !== null && job.daysToTillDate <= 3 && job.status !== 'Cleared';
     const tillClass = isUrgent
       ? 'text-rose-700 font-black bg-rose-50 px-2 py-0.5 rounded border border-rose-200'
@@ -6360,16 +6291,9 @@ function renderDjSheetTable() {
         <div class="font-extrabold text-sky-800 cursor-pointer hover:underline" onclick="loadJobCockpit('${job.id}')">${job.fileRefNumber}</div>
         <span class="text-[9px] font-bold px-1.5 py-0.5 rounded ${divLabel === 'HALAL' ? 'bg-purple-100 text-purple-800' : 'bg-slate-100 text-slate-700'}">${divLabel}</span>
       </td>
-      <td><div class="font-bold text-slate-900">${job.consignee?.name || job.consigneeName || 'N/A'}</div></td>
-      <td>
-        <div class="font-mono text-xs font-bold text-slate-800">${job.containerNumber || '—'}</div>
-        <span class="inline-block text-[10px] font-bold bg-sky-100 text-sky-800 px-1.5 py-0.5 rounded mt-0.5">${ctrType}</span>
-      </td>
-      <td class="font-mono text-slate-600 text-xs">${arrDate}</td>
-      <td><span class="${tillClass}">${retDate || (job.freeDaysRemaining + 'd left')}</span></td>
-      <td>
-        <span class="px-2 py-0.5 rounded text-[10px] font-bold ${agentTariff === 'NIFAN' ? 'bg-indigo-100 text-indigo-800 border border-indigo-200' : 'bg-slate-100 text-slate-700'}">${agentTariff}</span>
-      </td>
+      <td><div class="font-bold text-slate-900">${job.consignee?.name || 'N/A'}</div></td>
+      <td class="font-mono">${job.containerNumber || '—'}${job.containersCount > 1 ? ` <span class="text-[10px] bg-sky-100 text-sky-800 px-1 rounded">${job.containersCount}×</span>` : ''}</td>
+      <td><span class="${tillClass}">${job.tillDate || (job.freeDaysRemaining + 'd left')}</span></td>
       <td class="text-right tabular-nums">${(Number(dj.declaration) || 0).toFixed(0)}</td>
       <td class="text-right tabular-nums text-rose-700 font-semibold">${(Number(dj.demurrage) || 0).toFixed(0)}</td>
       <td class="text-right tabular-nums">${(Number(dj.portCharges) || 0).toFixed(0)}</td>
@@ -6391,21 +6315,6 @@ function renderDjSheetTable() {
   });
 }
 
-function applyAgentTariffPreset(agentName) {
-  if (agentName === 'NIFAN') {
-    if (document.getElementById('djAgentInput')) document.getElementById('djAgentInput').value = 150;
-    if (document.getElementById('djDeclInput')) document.getElementById('djDeclInput').value = 50;
-    if (document.getElementById('djPortInput')) document.getElementById('djPortInput').value = 120;
-    if (document.getElementById('djEctnInput')) document.getElementById('djEctnInput').value = 60;
-    if (document.getElementById('djServiceInput')) document.getElementById('djServiceInput').value = 100;
-  } else if (agentName === 'Alpha') {
-    if (document.getElementById('djAgentInput')) document.getElementById('djAgentInput').value = 120;
-    if (document.getElementById('djDeclInput')) document.getElementById('djDeclInput').value = 40;
-    if (document.getElementById('djPortInput')) document.getElementById('djPortInput').value = 100;
-  }
-  recalcDjModalTotals();
-}
-
 function openDjCostsModal(jobId) {
   const job = cachedDjJobs.find(j => j.id === jobId) || currentJobs.find(j => j.id === jobId) || activeCockpitJob;
   if (!job) return;
@@ -6413,11 +6322,10 @@ function openDjCostsModal(jobId) {
 
   const dj = job.djCosts || {};
   document.getElementById('djModalJobLabel').textContent = `File: ${job.fileRefNumber} • ${job.consignee?.name || ''} • ${job.containerNumber || ''}`;
-  document.getElementById('djTillDateInput').value = job.returnDate || job.tillDate || '';
+  document.getElementById('djTillDateInput').value = job.tillDate || '';
   document.getElementById('djInvDateInput').value = job.djInvDate || '';
   document.getElementById('djRateInput').value = dj.exchangeRate || job.exchangeRate || 161.8102;
   document.getElementById('djTransportEtbInput').value = dj.transportEtb || 0;
-  if (document.getElementById('djAgentTariffInput')) document.getElementById('djAgentTariffInput').value = dj.agentTariff || job.djAgent || 'Alpha';
 
   const map = {
     djDeclInput: dj.declaration,
@@ -6441,9 +6349,6 @@ function openDjCostsModal(jobId) {
     if (el) el.value = val || 0;
   });
 
-  const actualDem = document.getElementById('djActualDemurrageInput');
-  if (actualDem) actualDem.value = dj.actualDemurrageUsd !== undefined ? dj.actualDemurrageUsd : (dj.demurrage || 0);
-
   recalcDjModalTotals();
   document.getElementById('modalDjCosts').classList.remove('hidden');
   refreshIcons();
@@ -6458,35 +6363,6 @@ function recalcDjModalTotals() {
   const trans = Number(document.getElementById('djTransportEtbInput')?.value) || 0;
   const totalEtb = (totalUsd * rate) + trans;
 
-  const estDem = Number(document.getElementById('djDemurrageInput')?.value) || 0;
-  const actDem = Number(document.getElementById('djActualDemurrageInput')?.value) || 0;
-  const diffUsd = estDem - actDem;
-  const diffEtb = diffUsd * rate;
-
-  const statusBadge = document.getElementById('djModalDemurrageStatusBadge');
-  const diffText = document.getElementById('djModalDemurrageDiffText');
-
-  if (diffText && statusBadge) {
-    if (diffUsd > 0) {
-      diffText.textContent = `💚 Refund Due to Client: $${diffUsd.toFixed(2)} (${Math.round(diffEtb).toLocaleString()} ETB ተመላሽ)`;
-      diffText.className = 'font-extrabold text-xs block pt-2 text-emerald-700';
-      statusBadge.textContent = 'Refund Due (ተመላሽ)';
-      statusBadge.className = 'text-[10px] font-bold px-2 py-0.5 rounded bg-emerald-100 text-emerald-800';
-    } else if (diffUsd < 0) {
-      const shortfallUsd = Math.abs(diffUsd);
-      const shortfallEtb = Math.abs(diffEtb);
-      diffText.textContent = `🔴 Additional Payment Due: $${shortfallUsd.toFixed(2)} (${Math.round(shortfallEtb).toLocaleString()} ETB የሚከፈል)`;
-      diffText.className = 'font-extrabold text-xs block pt-2 text-rose-700';
-      statusBadge.textContent = 'Shortfall Due (ሚከፈል)';
-      statusBadge.className = 'text-[10px] font-bold px-2 py-0.5 rounded bg-rose-100 text-rose-800';
-    } else {
-      diffText.textContent = 'Fully Settled ($0.00 Difference)';
-      diffText.className = 'font-extrabold text-xs block pt-2 text-slate-700';
-      statusBadge.textContent = 'Settled';
-      statusBadge.className = 'text-[10px] font-bold px-2 py-0.5 rounded bg-slate-100 text-slate-700';
-    }
-  }
-
   document.getElementById('djModalTotalUsd').textContent = `$${totalUsd.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
   document.getElementById('djModalTotalEtb').textContent = `${totalEtb.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} ETB`;
 }
@@ -6494,15 +6370,12 @@ function recalcDjModalTotals() {
 async function submitDjCostsModal() {
   if (!activeDjModalJobId) return;
   const payload = {
-    agentTariff: document.getElementById('djAgentTariffInput')?.value || 'Alpha',
-    returnDate: document.getElementById('djTillDateInput')?.value || null,
     tillDate: document.getElementById('djTillDateInput')?.value || null,
     djInvDate: document.getElementById('djInvDateInput')?.value || null,
     exchangeRate: Number(document.getElementById('djRateInput')?.value) || 161.8102,
     transportEtb: Number(document.getElementById('djTransportEtbInput')?.value) || 0,
     declaration: Number(document.getElementById('djDeclInput')?.value) || 0,
     demurrage: Number(document.getElementById('djDemurrageInput')?.value) || 0,
-    actualDemurrageUsd: Number(document.getElementById('djActualDemurrageInput')?.value) || 0,
     service: Number(document.getElementById('djServiceInput')?.value) || 0,
     portCharges: Number(document.getElementById('djPortInput')?.value) || 0,
     agentFee: Number(document.getElementById('djAgentInput')?.value) || 0,

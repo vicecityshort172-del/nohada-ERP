@@ -1940,41 +1940,6 @@
                 <div>Carrier Line: <strong id="cockpitCarrierLineDisplay" class="text-sky-700">Maersk Line</strong></div>
               </div>
             </div>
-
-            <!-- TWO-TIER OVERDUE DEMURRAGE CALCULATOR (STEPPED DAILY RATE) -->
-            <div id="cockpitTieredDemurrageCard" class="bg-slate-50 border border-slate-200 rounded-xl p-4 space-y-3">
-              <div class="flex items-center justify-between border-b border-slate-200 pb-2">
-                <div class="flex items-center gap-2">
-                  <i data-lucide="calculator" class="w-4 h-4 text-amber-700"></i>
-                  <h4 class="font-extrabold text-xs text-slate-800 uppercase tracking-wider">Two-Tier Overdue Demurrage Calculator (ከ Return Date በሁዋላ ያለ ከላስቲክ ስሌት)</h4>
-                </div>
-                <span id="cockpitOverdueDaysBadge" class="text-[10px] font-bold px-2.5 py-0.5 rounded-full bg-slate-200 text-slate-700">On Time (0 Days Overdue)</span>
-              </div>
-
-              <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 text-xs">
-                <div>
-                  <label class="block font-bold text-slate-600 mb-1">Tier 1 Daily Rate ($ / Day / Ctr)</label>
-                  <input type="number" id="cockpitTier1Rate" value="25" oninput="recalcTieredDemurrage()" class="w-full border border-slate-300 rounded px-2.5 py-1 font-mono font-bold bg-white">
-                  <span class="text-[10px] text-slate-400 block mt-0.5">First 7 overdue days (Days 1 to 7)</span>
-                </div>
-                <div>
-                  <label class="block font-bold text-slate-600 mb-1">Tier 2 Daily Rate ($ / Day / Ctr)</label>
-                  <input type="number" id="cockpitTier2Rate" value="50" oninput="recalcTieredDemurrage()" class="w-full border border-slate-300 rounded px-2.5 py-1 font-mono font-bold bg-white">
-                  <span class="text-[10px] text-slate-400 block mt-0.5">After 7 overdue days (Day 8+)</span>
-                </div>
-                <div>
-                  <label class="block font-bold text-slate-600 mb-1">Total Overdue Demurrage ($)</label>
-                  <span id="cockpitTieredDemurrageUsd" class="font-extrabold text-amber-900 text-sm block pt-1">$0.00 USD</span>
-                </div>
-                <div>
-                  <label class="block font-bold text-slate-600 mb-1">Total Overdue Demurrage (ETB)</label>
-                  <span id="cockpitTieredDemurrageEtb" class="font-extrabold text-emerald-800 text-sm block pt-1">0.00 ETB</span>
-                </div>
-              </div>
-              <div id="cockpitTieredFormulaBreakdown" class="text-[11px] text-slate-600 bg-white p-2.5 rounded border border-slate-200 font-mono">
-                Formula: Tier 1 (0 days × $25) + Tier 2 (0 days × $50) × 1 Container(s) = $0.00 USD
-              </div>
-            </div>
           </div>
         </div>
 
@@ -2133,12 +2098,12 @@
       </div>
 
       <!-- ===================================================================== -->
-      <!-- VIEW 5b: SHIPMENT & CARGO DETAILS (LINKED BY FILE REF NO.) -->
+      <!-- VIEW 5b: SHIPMENT, CARGO & CONTAINER DETAILS (LINKED BY FILE REF NO.) -->
       <!-- ===================================================================== -->
       <div id="view-shipment" class="space-y-5 hidden">
         <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-200 pb-4">
           <div>
-            <h1 class="text-2xl font-extrabold text-slate-900 tracking-tight">Shipment &amp; Cargo Details</h1>
+            <h1 class="text-2xl font-extrabold text-slate-900 tracking-tight">Shipment, Cargo &amp; Container Details</h1>
             <p class="text-xs text-slate-500 mt-1">Select a File Ref No. opened in New Job File, then enter Bill of Lading, Cargo &amp; Container details</p>
           </div>
           <div class="flex flex-wrap items-center gap-2">
@@ -2274,16 +2239,13 @@
             </div>
             <div>
               <label class="block text-xs font-semibold text-slate-600 mb-1">Container Type</label>
-              <select id="njContainerType" onchange="toggleOtherInput(this, 'njContainerTypeOther')" class="w-full border border-slate-300 rounded-md px-3 py-2 text-xs bg-white">
+              <select id="njContainerType" class="w-full border border-slate-300 rounded-md px-3 py-2 text-xs bg-white">
                 <option value="1*20' GP">1×20' GP (20 Foot)</option>
                 <option value="1*40' HQ">1×40' HQ (40 Foot High Cube)</option>
-                <option value="45' HC">45' HC (45 Foot High Cube)</option>
                 <option value="1*40' GP">1×40' GP (40 Foot)</option>
                 <option value="42GP">42GP (40' High Cube)</option>
                 <option value="20GP">20GP</option>
-                <option value="Other">Other Container Type...</option>
               </select>
-              <input type="text" id="njContainerTypeOther" placeholder="Enter custom container type (e.g. 20' Flat Rack)..." class="hidden w-full mt-2 border border-sky-300 rounded-md px-3 py-1.5 text-xs bg-sky-50/50">
             </div>
             <div>
               <label class="block text-xs font-semibold text-slate-600 mb-1">Seal Number</label>
@@ -2298,7 +2260,7 @@
               <input type="number" id="njFreeDays" value="14" oninput="autoCalcNewJobTillDate()" class="w-full border border-slate-300 rounded-md px-3 py-2 text-xs">
             </div>
             <div>
-              <label class="block text-xs font-semibold text-slate-600 mb-1">Return Date (Container Return Expiry)</label>
+              <label class="block text-xs font-semibold text-slate-600 mb-1">Till Date (Demurrage Expiry)</label>
               <input type="date" id="njTillDate" class="w-full border border-amber-300 bg-amber-50/40 rounded-md px-3 py-2 text-xs font-semibold">
             </div>
             <div>
@@ -2432,10 +2394,8 @@
                 <tr>
                   <th>REF / DIV</th>
                   <th>CONSIGNEE</th>
-                  <th>CONTAINER &amp; TYPE</th>
-                  <th>ARRIVAL DATE</th>
-                  <th>RETURN DATE</th>
-                  <th>AGENT / TARIFF</th>
+                  <th>CONTAINER(S)</th>
+                  <th>TILL DATE</th>
                   <th class="text-right">DECL ($)</th>
                   <th class="text-right">DEMURRAGE ($)</th>
                   <th class="text-right">PORT ($)</th>
@@ -5072,18 +5032,9 @@
         </button>
       </div>
 
-      <div class="grid grid-cols-2 sm:grid-cols-5 gap-3 text-xs">
+      <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs">
         <div>
-          <label class="font-bold text-slate-600 block mb-1">Agent / Tariff Structure</label>
-          <select id="djAgentTariffInput" onchange="applyAgentTariffPreset(this.value)" class="w-full border border-slate-300 rounded px-2.5 py-1.5 font-bold bg-white text-xs">
-            <option value="Alpha">Alpha Djibouti Agent</option>
-            <option value="NIFAN">NIFAN Djibouti Agent</option>
-            <option value="DJIBODDA TRANSIT">DJIBODDA TRANSIT</option>
-            <option value="MULTI MODAL">MULTI MODAL</option>
-          </select>
-        </div>
-        <div>
-          <label class="font-bold text-slate-600 block mb-1">Return Date (Demurrage)</label>
+          <label class="font-bold text-slate-600 block mb-1">Till Date (Demurrage)</label>
           <input type="date" id="djTillDateInput" class="w-full border border-amber-300 bg-amber-50/40 rounded px-2.5 py-1.5 font-semibold">
         </div>
         <div>
@@ -5118,24 +5069,6 @@
           <div><label class="text-[11px] font-semibold text-slate-600">Transfer ($)</label><input type="number" step="0.01" id="djTransferInput" oninput="recalcDjModalTotals()" class="dj-usd-input w-full border border-slate-300 rounded px-2 py-1.5"></div>
           <div><label class="text-[11px] font-semibold text-slate-600">Office Chg ($)</label><input type="number" step="0.01" id="djOfficeInput" oninput="recalcDjModalTotals()" class="dj-usd-input w-full border border-slate-300 rounded px-2 py-1.5"></div>
           <div><label class="text-[11px] font-semibold text-slate-600">Doc't ($)</label><input type="number" step="0.01" id="djDoctInput" oninput="recalcDjModalTotals()" class="dj-usd-input w-full border border-slate-300 rounded px-2 py-1.5"></div>
-        </div>
-      </div>
-
-      <!-- DEMURRAGE PREDICTION VS ACTUAL SETTLEMENT (REFUND / SHORTFALL) -->
-      <div class="bg-amber-50/80 border border-amber-200 rounded-lg p-3 space-y-2">
-        <div class="flex items-center justify-between">
-          <span class="text-xs font-bold text-amber-900 uppercase tracking-wider">Demurrage Variance &amp; Settlement (ተመላሽ / የሚከፈል)</span>
-          <span id="djModalDemurrageStatusBadge" class="text-[10px] font-bold px-2 py-0.5 rounded bg-emerald-100 text-emerald-800">Settled</span>
-        </div>
-        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
-          <div>
-            <label class="block font-bold text-slate-600 mb-0.5">Actual Demurrage Paid ($)</label>
-            <input type="number" step="0.01" id="djActualDemurrageInput" oninput="recalcDjModalTotals()" placeholder="0.00" class="w-full border border-slate-300 rounded px-2.5 py-1.5 font-mono font-bold bg-white">
-          </div>
-          <div>
-            <label class="block font-bold text-slate-600 mb-0.5">Variance Status (ተመላሽ Refund / የሚከፈል)</label>
-            <span id="djModalDemurrageDiffText" class="font-extrabold text-xs block pt-2 text-emerald-700">Fully Settled ($0.00 Difference)</span>
-          </div>
         </div>
       </div>
 

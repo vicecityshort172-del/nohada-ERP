@@ -29,22 +29,19 @@ export default function DjiboutiCostSheetPage() {
   const { showToast } = useToast();
   const [jobs, setJobs] = useState([]);
   const [selectedId, setSelectedId] = useState('');
-  const [costs, setCosts] = useState({ ...EMPTY_COSTS, agentTariff: 'Alpha', exchangeRate: 161.81, transportEtb: 0, returnDate: '', tillDate: '', djInvDate: '' });
+  const [costs, setCosts] = useState({ ...EMPTY_COSTS, exchangeRate: 161.81, transportEtb: 0, tillDate: '', djInvDate: '' });
   const [saving, setSaving] = useState(false);
 
   const loadJob = (job) => {
     if (!job) return;
     setSelectedId(job.id);
     const d = job.djCosts || {};
-    const retDate = job.returnDate || job.tillDate || '';
     setCosts({
       ...EMPTY_COSTS,
       ...Object.fromEntries(USD_FIELDS.map(([k]) => [k, Number(d[k] || 0)])),
-      agentTariff: d.agentTariff || job.djAgent || 'Alpha',
       exchangeRate: Number(d.exchangeRate || job.exchangeRate || 161.81),
       transportEtb: Number(d.transportEtb || 0),
-      returnDate: retDate,
-      tillDate: retDate,
+      tillDate: job.tillDate || '',
       djInvDate: job.djInvDate || ''
     });
   };
@@ -58,22 +55,6 @@ export default function DjiboutiCostSheetPage() {
     }).catch(() => {});
   }, []);
 
-  const handleAgentChange = (agent) => {
-    const updated = { ...costs, agentTariff: agent };
-    if (agent === 'NIFAN') {
-      updated.agentFee = 150;
-      updated.declaration = 50;
-      updated.portCharges = 120;
-      updated.ectn = 60;
-      updated.service = 100;
-    } else if (agent === 'Alpha') {
-      updated.agentFee = 120;
-      updated.declaration = 40;
-      updated.portCharges = 100;
-    }
-    setCosts(updated);
-  };
-
   const totalUsd = USD_FIELDS.reduce((s, [k]) => s + (Number(costs[k]) || 0), 0);
   const totalEtb = totalUsd * (Number(costs.exchangeRate) || 0) + (Number(costs.transportEtb) || 0);
 
@@ -82,10 +63,7 @@ export default function DjiboutiCostSheetPage() {
     if (!selectedId) return showToast('Select a File Ref No.', 'error');
     setSaving(true);
     try {
-      await api.put(`/api/jobs/${encodeURIComponent(selectedId)}/dj-costs`, {
-        ...costs,
-        tillDate: costs.returnDate
-      });
+      await api.put(`/api/jobs/${encodeURIComponent(selectedId)}/dj-costs`, costs);
       showToast('Djibouti Cost Sheet saved & synced to Job Expenses', 'success');
       const updated = await api.get('/api/jobs');
       if (Array.isArray(updated)) setJobs(updated);
@@ -131,7 +109,7 @@ export default function DjiboutiCostSheetPage() {
       <form onSubmit={handleSave} className="bg-white rounded-2xl border border-slate-200 p-6 shadow-xs space-y-5 text-xs">
         <div className="flex items-center gap-2 border-b border-slate-100 pb-3 font-extrabold text-sm text-slate-800">
           <FileSpreadsheet className="w-4 h-4 text-[#c28b00]" />
-          <span>USD Cost Breakdown ({costs.agentTariff || 'Alpha'})</span>
+          <span>USD Cost Breakdown</span>
         </div>
 
         <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3.5">
@@ -149,16 +127,7 @@ export default function DjiboutiCostSheetPage() {
           ))}
         </div>
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4 pt-4 border-t border-slate-100">
-          <div>
-            <label className="block font-bold text-slate-700 mb-1">Agent / Tariff Structure</label>
-            <select value={costs.agentTariff} onChange={(e) => handleAgentChange(e.target.value)} className="w-full h-10 px-3 rounded-lg border border-slate-300 font-bold bg-white outline-none">
-              <option value="Alpha">Alpha Djibouti Agent</option>
-              <option value="NIFAN">NIFAN Djibouti Agent</option>
-              <option value="DJIBODDA TRANSIT">DJIBODDA TRANSIT</option>
-              <option value="MULTI MODAL">MULTI MODAL</option>
-            </select>
-          </div>
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 pt-4 border-t border-slate-100">
           <div>
             <label className="block font-bold text-slate-700 mb-1">Exchange Rate (USD → ETB)</label>
             <input type="number" step="0.0001" value={costs.exchangeRate} onChange={(e) => setCosts({ ...costs, exchangeRate: e.target.value })} className="w-full h-10 px-3 rounded-lg border border-slate-300 font-mono font-bold outline-none" />
@@ -172,8 +141,8 @@ export default function DjiboutiCostSheetPage() {
             <input type="date" value={costs.djInvDate} onChange={(e) => setCosts({ ...costs, djInvDate: e.target.value })} className="w-full h-10 px-3 rounded-lg border border-slate-300 outline-none" />
           </div>
           <div>
-            <label className="block font-bold text-slate-700 mb-1">Return Date</label>
-            <input type="date" value={costs.returnDate} onChange={(e) => setCosts({ ...costs, returnDate: e.target.value, tillDate: e.target.value })} className="w-full h-10 px-3 rounded-lg border border-slate-300 outline-none font-semibold" />
+            <label className="block font-bold text-slate-700 mb-1">Till Date</label>
+            <input type="date" value={costs.tillDate} onChange={(e) => setCosts({ ...costs, tillDate: e.target.value })} className="w-full h-10 px-3 rounded-lg border border-slate-300 outline-none" />
           </div>
         </div>
 
