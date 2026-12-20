@@ -1866,37 +1866,57 @@ async function importFromTaxEstimatorToCockpit() {
 // 4. CPO RETURN ACTION (HELD -> RETURNED)
 // -----------------------------------------------------------------------------
 let selectedDepositId = null;
+let selectedReturnCpoJob = null;
 
-function openReturnCpoModalByCpoId(cpoId) {
+async function openReturnCpoModalByCpoId(cpoId) {
   const cpo = (currentCpos || []).find(c => c.id === cpoId) || (activeCockpitJob?.deposits || []).find(d => d.id === cpoId);
-  if (!cpo) return;
-  openReturnCpoModal(cpo.id, cpo.amount, cpo.bank || 'Bank of Abyssinia (BOA)');
+  if (!cpo) {
+    showToast('CPO record not found.', 'error');
+    return;
+  }
+
+  const targetJobId = cpo.jobId || activeCockpitJob?.id || selectedFinDeskJobId;
+  let job = null;
+  if (targetJobId) {
+    try {
+      const res = await fetch(`/api/jobs/${targetJobId}`);
+      if (res.ok) job = await res.json();
+    } catch (err) {
+      console.warn('Could not fetch live job for CPO return modal:', err);
+    }
+  }
+  if (!job && activeCockpitJob && activeCockpitJob.id === targetJobId) {
+    job = activeCockpitJob;
+  }
+  selectedReturnCpoJob = job;
+  openReturnCpoModal(cpo, job);
 }
 
-function openReturnCpoModal(depositId, amount, bank) {
-  selectedDepositId = depositId;
-  document.getElementById('returnModalAmount').textContent = `${Number(amount).toLocaleString()}.00 ETB`;
-  document.getElementById('returnModalBank').textContent = bank;
-  document.getElementById('returnDateInput').value = new Date().toISOString().split('T')[0];
-  document.getElementById('returnPersonInput').value = 'Yeshak (Customer Representative)';
-  document.getElementById('returnRemarksInput').value = 'Interchange empty return document verified from Djibouti; guarantee released.';
+function openReturnCpoModal(cpo, job) {
+  selectedDepositId = cpo.id;
+  const metaEl = document.getElementById('returnModalFileMeta');
+  if (metaEl) {
+    const fileRef = job?.fileRefNumber || cpo.fileRefNumber || '—';
+    const consignee = job?.consignee?.name || cpo.consigneeName || job?.customerName || '—';
+    const depBy = cpo.depositedBy || 'By Nohada';
+    metaEl.innerHTML = `File Ref: <strong class="text-[#0284c7]">${escapeHtml(fileRef)}</strong> · Consignee: <strong class="text-slate-900">${escapeHtml(consignee)}</strong> · Deposited By: <strong class="text-slate-800">${escapeHtml(depBy)}</strong>`;
+  }
 
-  // Check client net debt balance
-  const depositsList = activeCockpitJob?.deposits || [];
-  const expensesList = activeCockpitJob?.expenses || [];
-  const opCash = depositsList
-    .filter(d => d.category === 'OPERATIONAL_CASH' || (d.type && d.type !== 'CPO Guarantee'))
-    .reduce((s, d) => s + (Number(d.amount) || 0), 0);
-  const expSum = expensesList.reduce((s, e) => s + (Number(e.amount) || 0), 0);
-  const svc = Number(activeCockpitJob?.billing?.serviceChargeEtb || 0) + Number(activeCockpitJob?.billing?.officeChargeEtb || 0);
-  const netBal = opCash - (expSum + svc);
+  document.getElementById('returnModalAmount').textContent = `${Number(cpo.amount || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} ETB`;
+  document.getElementById('returnModalBank').textContent = cpo.bank || '—';
+  document.getElementById('returnDateInput').value = new Date().toISOString().split('T')[0];
+  document.getElementById('returnPersonInput').value = job?.consignee?.rep || '';
+  document.getElementById('returnRemarksInput').value = '';
+
+  // Real net balance strictly for THIS CPO's Job File
+  const netBal = job ? computeJobFinancials(job).netBalance : Number(cpo.netBalance || 0);
 
   const warningBox = document.getElementById('returnModalDebtWarning');
   const debtAmtEl = document.getElementById('returnModalDebtAmount');
 
   if (netBal < 0) {
     if (warningBox) warningBox.classList.remove('hidden');
-    if (debtAmtEl) debtAmtEl.textContent = `${Math.abs(netBal).toLocaleString('en-US', { minimumFractionDigits: 2 })} ETB`;
+    if (debtAmtEl) debtAmtEl.textContent = `${Math.abs(netBal).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} ETB`;
   } else {
     if (warningBox) warningBox.classList.add('hidden');
   }
@@ -1905,26 +1925,21 @@ function openReturnCpoModal(depositId, amount, bank) {
 }
 
 async function confirmReturnCpo() {
-  const returnedTo = document.getElementById('returnPersonInput').value;
+  const returnedTo = (document.getElementById('returnPersonInput').value || '').trim();
   const returnDate = document.getElementById('returnDateInput').value;
-  const remarks = document.getElementById('returnRemarksInput').value;
+  const remarks = (document.getElementById('returnRemarksInput').value || '').trim();
 
   if (!returnedTo) {
     showToast('Please enter who the CPO was returned to.', 'warning');
+    document.getElementById('returnPersonInput')?.focus();
     return;
   }
 
-  const depositsList = activeCockpitJob?.deposits || [];
-  const expensesList = activeCockpitJob?.expenses || [];
-  const opCash = depositsList
-    .filter(d => d.category === 'OPERATIONAL_CASH' || (d.type && d.type !== 'CPO Guarantee'))
-    .reduce((s, d) => s + (Number(d.amount) || 0), 0);
-  const expSum = expensesList.reduce((s, e) => s + (Number(e.amount) || 0), 0);
-  const svc = Number(activeCockpitJob?.billing?.serviceChargeEtb || 0) + Number(activeCockpitJob?.billing?.officeChargeEtb || 0);
-  const netBal = opCash - (expSum + svc);
+  const jobForCheck = selectedReturnCpoJob || activeCockpitJob;
+  const netBal = jobForCheck ? computeJobFinancials(jobForCheck).netBalance : 0;
 
   if (netBal < 0) {
-    if (!confirm(`⚠️ CLIENT OUTSTANDING DEBT WARNING!\n\nThis client owes Nohada ${Math.abs(netBal).toLocaleString()} ETB.\n\nAre you sure you want to release the CPO Guarantee before settling this debt?`)) {
+    if (!confirm(`⚠️ CLIENT OUTSTANDING DEBT WARNING!\n\nThis client owes Nohada ${Math.abs(netBal).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} ETB.\n\nAre you sure you want to release the CPO Guarantee before settling this debt?`)) {
       return;
     }
   }
@@ -1939,7 +1954,8 @@ async function confirmReturnCpo() {
     if (res.ok) {
       closeModal('modalReturnCpo');
       showToast(`✅ CPO Guarantee successfully recorded as RETURNED to ${returnedTo}!`, 'success');
-      const targetJobId = activeCockpitJob?.id || selectedFinDeskJobId;
+      const targetJobId = selectedReturnCpoJob?.id || activeCockpitJob?.id || selectedFinDeskJobId;
+      selectedReturnCpoJob = null;
       await refreshActiveFinanceViews(targetJobId);
       await loadCpoTable();
     } else {
@@ -5262,8 +5278,50 @@ document.addEventListener('DOMContentLoaded', () => {
   initStaffSession();
 });
 
+let activeReportPeriod = 'monthly';
+let cachedReportData = null;
+
+function initReportDateDefaults() {
+  const today = new Date().toISOString().split('T')[0];
+  const month = today.slice(0, 7);
+  const year = today.slice(0, 4);
+  const weekAgo = new Date(Date.now() - 6 * 86400000).toISOString().split('T')[0];
+
+  const singleEl = document.getElementById('repSingleDate');
+  if (singleEl && !singleEl.value) singleEl.value = today;
+  const monthEl = document.getElementById('repMonthInput');
+  if (monthEl && !monthEl.value) monthEl.value = month;
+  const yearEl = document.getElementById('repYearSelect');
+  if (yearEl && !yearEl.value) yearEl.value = year;
+  const fromEl = document.getElementById('repFromDate');
+  if (fromEl && !fromEl.value) fromEl.value = weekAgo;
+  const toEl = document.getElementById('repToDate');
+  if (toEl && !toEl.value) toEl.value = today;
+}
+
+function setReportPeriod(period) {
+  activeReportPeriod = period;
+  initReportDateDefaults();
+
+  ['daily', 'weekly', 'monthly', 'yearly', 'custom', 'all'].forEach(p => {
+    const btn = document.getElementById(`repPeriodBtn-${p}`);
+    if (btn) {
+      btn.className = p === period
+        ? 'px-3 py-1.5 rounded-md bg-[#0284c7] text-white font-bold shadow-2xs cursor-pointer'
+        : 'px-3 py-1.5 rounded-md text-slate-600 hover:bg-slate-200 font-bold cursor-pointer';
+    }
+  });
+
+  document.getElementById('repDailyWrap')?.classList.toggle('hidden', period !== 'daily' && period !== 'weekly');
+  document.getElementById('repMonthlyWrap')?.classList.toggle('hidden', period !== 'monthly');
+  document.getElementById('repYearlyWrap')?.classList.toggle('hidden', period !== 'yearly');
+  document.getElementById('repCustomWrap')?.classList.toggle('hidden', period !== 'custom');
+
+  loadReportsView();
+}
+
 function switchAnalyticsTab(tab) {
-  ['charts', 'payments', 'clients', 'data'].forEach(t => {
+  ['overview', 'financial', 'operations', 'exports'].forEach(t => {
     document.getElementById(`anPane-${t}`)?.classList.toggle('hidden', t !== tab);
     const btn = document.getElementById(`anTabBtn-${t}`);
     if (btn) {
@@ -5275,109 +5333,352 @@ function switchAnalyticsTab(tab) {
 }
 
 async function loadReportsView() {
+  initReportDateDefaults();
+  const params = new URLSearchParams();
+  params.set('period', activeReportPeriod);
+
+  if (activeReportPeriod === 'daily' || activeReportPeriod === 'weekly') {
+    const d = document.getElementById('repSingleDate')?.value;
+    if (d) params.set('date', d);
+  } else if (activeReportPeriod === 'monthly') {
+    const m = document.getElementById('repMonthInput')?.value;
+    if (m) params.set('month', m);
+  } else if (activeReportPeriod === 'yearly') {
+    const y = document.getElementById('repYearSelect')?.value;
+    if (y) params.set('year', y);
+  } else if (activeReportPeriod === 'custom') {
+    const from = document.getElementById('repFromDate')?.value;
+    const to = document.getElementById('repToDate')?.value;
+    if (from) params.set('from', from);
+    if (to) params.set('to', to);
+  }
+
   try {
-    const [repRes, finRes, cliRes] = await Promise.all([
-      fetch('/api/admin/reports'),
-      fetch('/api/finance/overview'),
-      fetch('/api/clients/summary')
-    ]);
-    const r = repRes.ok ? await repRes.json() : {};
-    const fin = finRes.ok ? await finRes.json() : {};
-    const clients = cliRes.ok ? await cliRes.json() : [];
+    const res = await fetch(`/api/admin/reports?${params.toString()}`);
+    if (!res.ok) throw new Error('Failed to load reports');
+    const data = await res.json();
+    cachedReportData = data;
+    const k = data.kpis || {};
     const fmt = (v) => `${Number(v || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} ETB`;
 
-    if (document.getElementById('repServiceRevenue')) document.getElementById('repServiceRevenue').textContent = fmt(r.totalServiceRevenue);
-    if (document.getElementById('repPettyWochi')) document.getElementById('repPettyWochi').textContent = fmt(r.pettyWochi);
-    if (document.getElementById('repNetProfit')) document.getElementById('repNetProfit').textContent = fmt(r.estimatedNetProfit);
-    if (document.getElementById('repClientOutstanding')) document.getElementById('repClientOutstanding').textContent = fmt(r.totalClientOutstanding);
+    // Header badge & timestamp
+    const badgeEl = document.getElementById('repActivePeriodBadge');
+    if (badgeEl) badgeEl.textContent = data.periodLabel || activeReportPeriod.toUpperCase();
+    const updEl = document.getElementById('repLastUpdatedLabel');
+    if (updEl) updEl.textContent = `Live snapshot: ${data.periodLabel || ''} · Updated ${new Date(data.generatedAt || Date.now()).toLocaleTimeString()}`;
 
-    // 1. Donut Chart: Revenue & Cashflow Breakdown
-    const donutWrap = document.getElementById('anDonutChartWrap');
-    if (donutWrap) {
-      const cashIn = Math.max(0, Number(fin.totalClientDeposits ?? fin.totalOperatingCash ?? 0));
-      const svcRev = Math.max(0, Number(r.totalServiceRevenue || 0));
-      const expOut = Math.max(0, Number(fin.totalJobExpenses || 0));
-      const totalAll = cashIn + svcRev + expOut || 1;
-      const p1 = (cashIn / totalAll) * 100;
-      const p2 = (svcRev / totalAll) * 100;
-      const p3 = 100 - p1 - p2;
-      const c1 = '#c68a00', c2 = '#16a34a', c3 = '#0f172a';
-      donutWrap.innerHTML = `
-        <svg viewBox="0 0 42 42" class="w-44 h-44 shrink-0">
-          <circle cx="21" cy="21" r="15.915" fill="transparent" stroke="${c1}" stroke-width="6.5" stroke-dasharray="${p1} ${100 - p1}" stroke-dashoffset="25"></circle>
-          <circle cx="21" cy="21" r="15.915" fill="transparent" stroke="${c2}" stroke-width="6.5" stroke-dasharray="${p2} ${100 - p2}" stroke-dashoffset="${25 - p1}"></circle>
-          <circle cx="21" cy="21" r="15.915" fill="transparent" stroke="${c3}" stroke-width="6.5" stroke-dasharray="${p3} ${100 - p3}" stroke-dashoffset="${25 - p1 - p2}"></circle>
-        </svg>
-        <div class="space-y-2.5 text-xs">
-          <div class="flex items-center gap-2"><span class="w-3 h-3 rounded-sm inline-block" style="background:${c1}"></span><span class="text-slate-600">Client Advances:</span><strong class="text-slate-900">${fmt(cashIn)}</strong></div>
-          <div class="flex items-center gap-2"><span class="w-3 h-3 rounded-sm inline-block" style="background:${c2}"></span><span class="text-slate-600">Agency Service Rev:</span><strong class="text-slate-900">${fmt(svcRev)}</strong></div>
-          <div class="flex items-center gap-2"><span class="w-3 h-3 rounded-sm inline-block" style="background:${c3}"></span><span class="text-slate-600">Disbursed Expenses:</span><strong class="text-slate-900">${fmt(expOut)}</strong></div>
-        </div>
-      `;
+    // 6 KPI Cards
+    if (document.getElementById('repKpiJobs')) document.getElementById('repKpiJobs').textContent = k.totalJobs || 0;
+    if (document.getElementById('repKpiJobsSub')) document.getElementById('repKpiJobsSub').textContent = `${k.clearedJobsCount || 0} Cleared · ${k.inTransitJobsCount || 0} Transit · ${k.totalContainers || 0} Ctr`;
+    if (document.getElementById('repKpiDeposits')) document.getElementById('repKpiDeposits').textContent = fmt(k.totalDeposits);
+    if (document.getElementById('repKpiDepositsSub')) document.getElementById('repKpiDepositsSub').textContent = `Cash: ${(k.operatingCash || 0).toLocaleString('en-US')} · CPO: ${(k.cpoDeposits || 0).toLocaleString('en-US')}`;
+    if (document.getElementById('repKpiExpenses')) document.getElementById('repKpiExpenses').textContent = fmt(k.totalJobExpenses);
+    if (document.getElementById('repKpiExpensesSub')) document.getElementById('repKpiExpensesSub').textContent = `${k.expensesCount || 0} expense entries`;
+    if (document.getElementById('repKpiRevenue')) document.getElementById('repKpiRevenue').textContent = fmt(k.totalServiceRevenue);
+    if (document.getElementById('repKpiRevenueSub')) document.getElementById('repKpiRevenueSub').textContent = `S. Charge + Office Fee`;
+    if (document.getElementById('repKpiFreight')) document.getElementById('repKpiFreight').textContent = fmt(k.totalFreight);
+    if (document.getElementById('repKpiFreightSub')) document.getElementById('repKpiFreightSub').textContent = `${k.paidTrucksCount || 0} Paid · ${k.unpaidTrucksCount || 0} Unpaid (${k.overdueCount || 0} Red)`;
+    if (document.getElementById('repKpiNetProfit')) {
+      const pEl = document.getElementById('repKpiNetProfit');
+      pEl.textContent = fmt(k.estimatedNetProfit);
+      pEl.className = `text-lg font-bold tabular-nums ${Number(k.estimatedNetProfit || 0) < 0 ? 'text-rose-700' : 'text-emerald-700'}`;
     }
+    if (document.getElementById('repKpiProfitSub')) document.getElementById('repKpiProfitSub').textContent = `GEBI: ${(k.pettyGebi || 0).toLocaleString('en-US')} · WOCHI: ${(k.pettyWochi || 0).toLocaleString('en-US')}`;
 
-    // 2. Gold Bar Chart: Top Clients
-    const barWrap = document.getElementById('anBarChartWrap');
-    if (barWrap) {
-      const top5 = [...(clients || [])].sort((a, b) => Number(b.totalOperatingCash || 0) - Number(a.totalOperatingCash || 0)).slice(0, 5);
-      const maxVal = Math.max(...top5.map(c => Number(c.totalOperatingCash || 0)), 1);
-      barWrap.innerHTML = top5.length === 0
-        ? `<div class="py-12 text-center text-xs text-slate-400">No client volume data recorded yet.</div>`
-        : `<div class="h-52 flex items-end justify-around gap-3 pt-4 pb-2 border-b border-slate-200">
-            ${top5.map(c => {
-              const val = Number(c.totalOperatingCash || 0);
-              const pct = Math.max(8, Math.round((val / maxVal) * 100));
+    // Tab 1: Trend Chart (Deposits vs Expenses)
+    const trendWrap = document.getElementById('repTrendChartWrap');
+    if (trendWrap) {
+      const trend = data.trend || [];
+      if (trend.length === 0) {
+        trendWrap.innerHTML = `<div class="py-12 text-center text-xs text-slate-400">No cashflow activity recorded in ${escapeHtml(data.periodLabel || 'this period')}.</div>`;
+      } else {
+        const maxVal = Math.max(...trend.map(t => Math.max(Number(t.deposits || 0), Number(t.expenses || 0))), 1);
+        trendWrap.innerHTML = `
+          <div class="h-48 flex items-end justify-around gap-2 pt-4 pb-2 border-b border-slate-200 overflow-x-auto">
+            ${trend.map(t => {
+              const dPct = t.deposits > 0 ? Math.max(6, Math.round((t.deposits / maxVal) * 100)) : 2;
+              const ePct = t.expenses > 0 ? Math.max(6, Math.round((t.expenses / maxVal) * 100)) : 2;
               return `
-                <div class="flex-1 flex flex-col items-center gap-1.5 h-full justify-end max-w-[90px]">
-                  <span class="text-[10px] font-bold text-slate-700 tabular-nums">${(val / 1000).toFixed(1)}k</span>
-                  <div class="w-full rounded-t-md bg-[#c68a00] hover:bg-[#a87400] transition-all" style="height:${pct}%"></div>
-                </div>
-              `;
+                <div class="flex flex-col items-center gap-1 h-full justify-end min-w-[44px] flex-1">
+                  <div class="flex items-end gap-1 h-full w-full justify-center">
+                    <div class="w-3 sm:w-4 bg-[#0284c7] rounded-t" style="height:${dPct}%" title="Deposits: ${fmt(t.deposits)}"></div>
+                    <div class="w-3 sm:w-4 bg-rose-500 rounded-t" style="height:${ePct}%" title="Expenses: ${fmt(t.expenses)}"></div>
+                  </div>
+                </div>`;
             }).join('')}
           </div>
-          <div class="flex justify-around gap-3 pt-2 text-[10px] font-semibold text-slate-600 text-center">
-            ${top5.map(c => `<div class="flex-1 truncate max-w-[90px]" title="${escapeHtml(c.clientName)}">${escapeHtml(c.clientName || 'Client')}</div>`).join('')}
+          <div class="flex justify-around gap-2 pt-2 text-[10px] font-semibold text-slate-500 overflow-x-auto">
+            ${trend.map(t => `<div class="min-w-[44px] flex-1 text-center truncate">${escapeHtml(String(t.label).slice(5) || t.label)}</div>`).join('')}
           </div>`;
+      }
     }
 
-    // 3. Payment Breakdown Table
-    const payBody = document.getElementById('anPaymentsBody');
-    if (payBody) {
-      const rows = [
-        { name: 'Client Operational Cash Advances', val: fin.totalClientDeposits ?? fin.totalOperatingCash, cat: 'Cash In' },
-        { name: 'Agency Service Revenue (Invoices)', val: r.totalServiceRevenue, cat: 'Revenue' },
-        { name: 'Office Petty Cash GEBI', val: fin.totalGebi, cat: 'Petty Cash' },
-        { name: 'Office Petty Cash WOCHI', val: fin.totalWochi, cat: 'Overhead' },
-        { name: 'Held CPO Guarantees', val: fin.totalCpoHeld, cat: 'Guarantee' },
-        { name: 'HR Monthly Payroll & Commissions', val: fin.payrollGrossCost ?? fin.totalHrPayrollPaid, cat: 'Payroll' }
-      ];
-      payBody.innerHTML = rows.map(row => `
-        <tr class="hover:bg-slate-50">
-          <td class="py-3 px-4 font-bold text-slate-900">${row.name}</td>
-          <td class="py-3 px-4 text-right font-bold tabular-nums">${fmt(row.val)}</td>
-          <td class="py-3 px-4 text-center"><span class="px-2 py-0.5 rounded bg-[#fef9ec] text-[#c68a00] border border-amber-200 font-bold text-[10px]">${row.cat}</span></td>
-        </tr>
-      `).join('');
-    }
-
-    // 4. Top Clients Table
-    const cliBody = document.getElementById('anClientsBody');
-    if (cliBody) {
-      cliBody.innerHTML = (clients || []).length === 0
-        ? `<tr><td colspan="5" class="py-8 text-center text-slate-400">No client accounts found.</td></tr>`
-        : clients.slice(0, 15).map(c => `
+    // Tab 1: Expense by Category
+    const expCatBody = document.getElementById('repExpCatBody');
+    if (expCatBody) {
+      const cats = data.expensesByCategory || [];
+      expCatBody.innerHTML = cats.length === 0
+        ? `<tr><td colspan="3" class="py-6 text-center text-slate-400">No expenses in this period.</td></tr>`
+        : cats.map(c => `
           <tr class="hover:bg-slate-50">
-            <td class="py-3 px-4 font-bold text-slate-900">${escapeHtml(c.clientName || 'N/A')}</td>
-            <td class="py-3 px-4 text-center font-bold">${c.jobCount || 0}</td>
-            <td class="py-3 px-4 text-right tabular-nums">${fmt(c.totalOperatingCash)}</td>
-            <td class="py-3 px-4 text-right tabular-nums text-rose-600">${fmt(c.totalExpenses)}</td>
-            <td class="py-3 px-4 text-right font-bold tabular-nums ${Number(c.netBalance) < 0 ? 'text-rose-600' : 'text-emerald-700'}">${fmt(c.netBalance)}</td>
-          </tr>
-        `).join('');
+            <td class="font-bold text-slate-800">${escapeHtml(c.category)}</td>
+            <td class="text-center text-slate-500 font-semibold">${c.count}</td>
+            <td class="text-right font-bold text-rose-700 tabular-nums">${fmt(c.amount)}</td>
+          </tr>`).join('');
     }
+
+    // Tab 1: Port, Agent & Deposited By Breakdown
+    const paWrap = document.getElementById('repPortAgentWrap');
+    if (paWrap) {
+      const ports = data.byPort || [];
+      const agents = data.byAgent || [];
+      const depBys = data.byDepositedBy || [];
+      paWrap.innerHTML = `
+        <div>
+          <div class="text-[11px] font-bold uppercase text-slate-500 mb-2">By Dry Port</div>
+          <div class="flex flex-wrap gap-2">
+            ${ports.length ? ports.map(p => `<span class="px-2.5 py-1 rounded-lg bg-slate-50 border border-slate-200 font-bold text-slate-700">${escapeHtml(p.port)}: <span class="text-[#0284c7]">${p.count}</span></span>`).join('') : '<span class="text-slate-400">—</span>'}
+          </div>
+        </div>
+        <div>
+          <div class="text-[11px] font-bold uppercase text-slate-500 mb-2">By Djibouti Transit Agent</div>
+          <div class="space-y-1.5">
+            ${agents.length ? agents.map(a => `
+              <div class="flex items-center justify-between bg-slate-50 border border-slate-200 rounded-lg px-3 py-1.5">
+                <span class="font-bold text-slate-800">${escapeHtml(a.agent)} <span class="text-slate-400 font-normal">(${a.count} files)</span></span>
+                <span class="font-mono font-bold text-slate-700">$${Number(a.totalUsd || 0).toLocaleString('en-US', { minimumFractionDigits: 2 })} · ${Number(a.totalEtb || 0).toLocaleString('en-US', { maximumFractionDigits: 0 })} ETB</span>
+              </div>`).join('') : '<span class="text-slate-400">—</span>'}
+          </div>
+        </div>
+        <div>
+          <div class="text-[11px] font-bold uppercase text-slate-500 mb-2">Deposits by Source (Deposited By)</div>
+          <div class="space-y-1.5">
+            ${depBys.length ? depBys.map(b => `
+              <div class="flex items-center justify-between bg-sky-50/60 border border-sky-200/80 rounded-lg px-3 py-1.5">
+                <span class="font-bold text-slate-800">${escapeHtml(b.label)}</span>
+                <span class="font-bold text-[#0284c7] tabular-nums">${fmt(b.amount)}</span>
+              </div>`).join('') : '<span class="text-slate-400">No deposits in this period.</span>'}
+          </div>
+        </div>`;
+    }
+
+    // Tab 2: P&L Table
+    const pnlBody = document.getElementById('repPnlBody');
+    if (pnlBody) {
+      const p = data.pnl || {};
+      const rows = [
+        { label: 'Agency Service Charge Revenue', cat: 'Income', val: p.serviceRevenue, cls: 'text-emerald-700' },
+        { label: 'Office Documentation Fees', cat: 'Income', val: p.officeRevenue, cls: 'text-emerald-700' },
+        { label: 'Office Petty Cash (GEBI — Cash In)', cat: 'Income', val: p.pettyGebi, cls: 'text-emerald-700' },
+        { label: 'Office Petty Cash (WOCHI — Expenses)', cat: 'Expense', val: -(Number(p.pettyWochi || 0)), cls: 'text-rose-700' },
+        { label: 'HR Payroll & Commissions Paid (Total)', cat: 'Info', val: p.totalHrPayrollPaid, cls: 'text-slate-700' },
+        { label: 'Unsynced HR Payroll Deducted', cat: 'Expense', val: -(Number(p.unsyncedPayroll || 0)), cls: 'text-rose-700' },
+        { label: 'Estimated Net Operating Profit', cat: 'Net Profit', val: p.estimatedNetProfit, cls: Number(p.estimatedNetProfit || 0) < 0 ? 'text-rose-700 font-black' : 'text-emerald-700 font-black' },
+        { label: 'Client Deposits Received (Pass-through)', cat: 'Treasury', val: k.totalDeposits, cls: 'text-[#0284c7]' },
+        { label: 'Held CPO Guarantees (Period)', cat: 'Liability', val: k.heldCpoTotal, cls: 'text-amber-700' },
+        { label: 'Client Disbursed Expenses (Pass-through)', cat: 'Treasury', val: k.totalJobExpenses, cls: 'text-rose-700' },
+        { label: 'Client Outstanding Receivables', cat: 'Receivable', val: k.totalClientOutstanding, cls: 'text-rose-700' }
+      ];
+      pnlBody.innerHTML = rows.map(r => `
+        <tr class="hover:bg-slate-50">
+          <td class="font-bold text-slate-800">${r.label}</td>
+          <td><span class="px-2 py-0.5 rounded bg-slate-100 text-slate-600 text-[10px] font-bold">${r.cat}</span></td>
+          <td class="text-right font-bold tabular-nums ${r.cls}">${fmt(r.val)}</td>
+        </tr>`).join('');
+    }
+
+    // Tab 2: Deposits Log
+    const depLogBody = document.getElementById('repDepositsLogBody');
+    if (depLogBody) {
+      const deps = data.depositsList || [];
+      depLogBody.innerHTML = deps.length === 0
+        ? `<tr><td colspan="7" class="py-6 text-center text-slate-400">No deposits recorded in this period.</td></tr>`
+        : deps.map(d => `
+          <tr class="hover:bg-slate-50">
+            <td class="whitespace-nowrap font-semibold text-slate-700">${escapeHtml(d.date)}</td>
+            <td class="font-bold text-[#0284c7]">${escapeHtml(d.fileRefNumber)}</td>
+            <td>${escapeHtml(d.consigneeName)}</td>
+            <td><div class="font-semibold">${escapeHtml(d.bank)}</div><div class="text-[10px] text-sky-700 font-semibold">${escapeHtml(d.depositedBy)}</div></td>
+            <td><span class="px-1.5 py-0.5 rounded text-[10px] font-bold ${d.category === 'GUARANTEE_CPO' ? 'bg-amber-50 text-amber-700' : 'bg-sky-50 text-[#0284c7]'}">${d.category === 'GUARANTEE_CPO' ? 'CPO' : 'CASH'}</span></td>
+            <td><span class="text-[10px] font-bold text-slate-600">${escapeHtml(d.status)}</span></td>
+            <td class="text-right font-bold tabular-nums">${fmt(d.amount)}</td>
+          </tr>`).join('');
+    }
+
+    // Tab 2: Expenses Log
+    const expLogBody = document.getElementById('repExpensesLogBody');
+    if (expLogBody) {
+      const exps = data.expensesList || [];
+      expLogBody.innerHTML = exps.length === 0
+        ? `<tr><td colspan="6" class="py-6 text-center text-slate-400">No expenses recorded in this period.</td></tr>`
+        : exps.map(e => `
+          <tr class="hover:bg-slate-50">
+            <td class="whitespace-nowrap font-semibold text-slate-700">${escapeHtml(e.date)}</td>
+            <td class="font-bold text-[#0284c7]">${escapeHtml(e.fileRefNumber)}</td>
+            <td><span class="px-2 py-0.5 rounded bg-slate-100 text-slate-700 text-[10px] font-bold">${escapeHtml(e.category)}</span></td>
+            <td>${escapeHtml(e.description)}</td>
+            <td>${escapeHtml(e.paidTo || '—')}</td>
+            <td class="text-right font-bold text-rose-700 tabular-nums">${fmt(e.amount)}</td>
+          </tr>`).join('');
+    }
+
+    // Tab 3: Jobs Table
+    const jobsBody = document.getElementById('repJobsTableBody');
+    if (jobsBody) {
+      const jobs = data.jobsList || [];
+      jobsBody.innerHTML = jobs.length === 0
+        ? `<tr><td colspan="8" class="py-6 text-center text-slate-400">No job files active in this period.</td></tr>`
+        : jobs.map(j => `
+          <tr class="hover:bg-slate-50">
+            <td class="font-bold text-[#0284c7] cursor-pointer hover:underline" onclick="loadJobCockpit('${j.id}')">${escapeHtml(j.fileRefNumber)}</td>
+            <td class="font-semibold text-slate-900">${escapeHtml(j.consigneeName)}</td>
+            <td>${escapeHtml(j.operationPort)} · <span class="font-semibold text-slate-600">${escapeHtml(j.djAgent)}</span></td>
+            <td><span class="px-2 py-0.5 rounded text-[10px] font-bold ${j.status === 'Cleared' ? 'bg-emerald-50 text-emerald-700' : 'bg-sky-50 text-[#0284c7]'}">${escapeHtml(j.status)}</span></td>
+            <td class="whitespace-nowrap">${escapeHtml(j.returnDate || '—')}</td>
+            <td class="text-right tabular-nums">${fmt(j.totalDeposits)}</td>
+            <td class="text-right tabular-nums text-rose-700">${fmt(j.totalExpenses + j.serviceCharge)}</td>
+            <td class="text-right font-bold tabular-nums ${j.netBalance < 0 ? 'text-rose-700' : 'text-emerald-700'}">${fmt(j.netBalance)}</td>
+          </tr>`).join('');
+    }
+
+    // Tab 3: Inland Transport Table
+    const trBody = document.getElementById('repTransportTableBody');
+    if (trBody) {
+      const trs = data.transportList || [];
+      trBody.innerHTML = trs.length === 0
+        ? `<tr><td colspan="7" class="py-6 text-center text-slate-400">No inland truck dispatches in this period.</td></tr>`
+        : trs.map(t => `
+          <tr class="hover:bg-slate-50">
+            <td><div class="font-bold text-[#0284c7]">${escapeHtml(t.fileRef || 'Unlinked')}</div><div class="font-mono text-[10px] text-slate-600">${escapeHtml(t.truckPlate)}</div></td>
+            <td>${escapeHtml(t.ownerName || '—')}</td>
+            <td>${escapeHtml(t.placeOfDelivery || '—')}</td>
+            <td class="whitespace-nowrap">${escapeHtml(t.docReceivingDate)}</td>
+            <td class="whitespace-nowrap font-semibold">${escapeHtml(t.paymentDueDate)}</td>
+            <td class="text-right font-bold tabular-nums">${fmt(t.totalFreightEtb)}</td>
+            <td class="text-center">${renderCountdownBadge(t)}</td>
+          </tr>`).join('');
+    }
+
+    // Tab 3: Top Clients Table
+    const cliBody = document.getElementById('repClientsTableBody');
+    if (cliBody) {
+      const clients = data.clientsList || [];
+      cliBody.innerHTML = clients.length === 0
+        ? `<tr><td colspan="6" class="py-6 text-center text-slate-400">No client balances in this period.</td></tr>`
+        : clients.slice(0, 25).map(c => `
+          <tr class="hover:bg-slate-50">
+            <td class="font-bold text-slate-900">${escapeHtml(c.clientName)}</td>
+            <td class="text-center font-bold">${c.jobCount}</td>
+            <td class="text-right tabular-nums">${fmt(c.totalDeposits)}</td>
+            <td class="text-right tabular-nums text-rose-700">${fmt(c.totalExpenses)}</td>
+            <td class="text-right tabular-nums text-amber-700">${fmt(c.heldCpo)}</td>
+            <td class="text-right font-bold tabular-nums ${c.netBalance < 0 ? 'text-rose-700' : 'text-emerald-700'}">${fmt(c.netBalance)}</td>
+          </tr>`).join('');
+    }
+
+    refreshIcons();
   } catch (err) {
-    console.error(err);
+    console.error('Error loading reports:', err);
+    showToast('Failed to load report data.', 'error');
   }
+}
+
+function printExecutiveReportPdf() {
+  const d = cachedReportData;
+  if (!d) {
+    alert('Please wait for the report data to finish loading.');
+    return;
+  }
+  const k = d.kpis || {};
+  const p = d.pnl || {};
+  const fmt = (v) => `${Number(v || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} ETB`;
+  const win = window.open('', '_blank', 'width=950,height=900');
+  if (!win) return alert('Please allow pop-ups to print the Executive Report PDF.');
+
+  win.document.write(`
+    <!DOCTYPE html>
+    <html>
+      <head>
+        <title>Nohada Trading PLC — Executive Report (${escapeHtml(d.periodLabel || '')})</title>
+        <style>
+          body { font-family: Arial, sans-serif; color: #0f172a; padding: 28px; max-width: 900px; margin: 0 auto; font-size: 12px; }
+          .hdr { border-bottom: 3px solid #0284c7; padding-bottom: 12px; margin-bottom: 18px; display: flex; justify-content: space-between; align-items: flex-end; }
+          .kpis { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-bottom: 18px; }
+          .kpi { border: 1px solid #cbd5e1; border-radius: 8px; padding: 10px 12px; background: #f8fafc; }
+          .kpi span { display: block; font-size: 10px; color: #64748b; text-transform: uppercase; font-weight: 700; }
+          .kpi strong { display: block; font-size: 15px; margin-top: 3px; }
+          h3 { font-size: 12px; text-transform: uppercase; color: #0284c7; border-bottom: 1px solid #e2e8f0; padding-bottom: 4px; margin: 18px 0 8px; }
+          table { width: 100%; border-collapse: collapse; font-size: 11px; }
+          th, td { border: 1px solid #cbd5e1; padding: 5px 8px; text-align: left; }
+          th { background: #f1f5f9; font-weight: 700; }
+          .r { text-align: right; font-variant-numeric: tabular-nums; }
+          .sig { display: flex; justify-content: space-between; margin-top: 36px; font-size: 11px; }
+          .sig div { width: 42%; border-top: 1px solid #334155; padding-top: 6px; text-align: center; }
+        </style>
+      </head>
+      <body>
+        <div class="hdr">
+          <div>
+            <h1 style="margin:0;font-size:20px;color:#0284c7;">NOHADA TRADING PLC</h1>
+            <div style="color:#475569;margin-top:2px;">Executive Financial &amp; Operations Report</div>
+          </div>
+          <div style="text-align:right;">
+            <div><strong>${escapeHtml(d.periodLabel || '')}</strong></div>
+            <div style="color:#64748b;font-size:10px;">Generated: ${new Date(d.generatedAt || Date.now()).toLocaleString()}</div>
+          </div>
+        </div>
+
+        <div class="kpis">
+          <div class="kpi"><span>Job Files</span><strong>${k.totalJobs || 0} (${k.clearedJobsCount || 0} Cleared)</strong></div>
+          <div class="kpi"><span>Deposits Received</span><strong>${fmt(k.totalDeposits)}</strong></div>
+          <div class="kpi"><span>Disbursed Expenses</span><strong>${fmt(k.totalJobExpenses)}</strong></div>
+          <div class="kpi"><span>Agency Revenue</span><strong>${fmt(k.totalServiceRevenue)}</strong></div>
+          <div class="kpi"><span>Inland Freight (Paid / Unpaid)</span><strong>${fmt(k.totalFreight)}</strong></div>
+          <div class="kpi"><span>Est. Net Profit</span><strong>${fmt(k.estimatedNetProfit)}</strong></div>
+        </div>
+
+        <h3>Profit &amp; Loss / Treasury Summary</h3>
+        <table>
+          <tr><th>Line Item</th><th class="r">Amount (ETB)</th></tr>
+          <tr><td>Agency Service Charge Revenue</td><td class="r">${fmt(p.serviceRevenue)}</td></tr>
+          <tr><td>Office Documentation Fees</td><td class="r">${fmt(p.officeRevenue)}</td></tr>
+          <tr><td>Petty Cash GEBI (Cash In)</td><td class="r">${fmt(p.pettyGebi)}</td></tr>
+          <tr><td>Petty Cash WOCHI (Expenses)</td><td class="r">-${fmt(p.pettyWochi)}</td></tr>
+          <tr><td>Unsynced HR Payroll</td><td class="r">-${fmt(p.unsyncedPayroll)}</td></tr>
+          <tr><td><strong>Estimated Net Operating Profit</strong></td><td class="r"><strong>${fmt(p.estimatedNetProfit)}</strong></td></tr>
+          <tr><td>Held CPO Guarantees (Period)</td><td class="r">${fmt(k.heldCpoTotal)}</td></tr>
+          <tr><td>Client Outstanding Balance</td><td class="r">${fmt(k.totalClientOutstanding)}</td></tr>
+        </table>
+
+        <h3>Expenses by Category</h3>
+        <table>
+          <tr><th>Category</th><th class="r">Entries</th><th class="r">Amount (ETB)</th></tr>
+          ${(d.expensesByCategory || []).map(c => `<tr><td>${escapeHtml(c.category)}</td><td class="r">${c.count}</td><td class="r">${fmt(c.amount)}</td></tr>`).join('') || '<tr><td colspan="3">No expenses recorded in this period.</td></tr>'}
+        </table>
+
+        <h3>Inland Transport &amp; 30-Day Credit Summary</h3>
+        <table>
+          <tr><th>Metric</th><th class="r">Value</th></tr>
+          <tr><td>Paid Trucks / Freight</td><td class="r">${k.paidTrucksCount || 0} trucks · ${fmt(k.paidFreight)}</td></tr>
+          <tr><td>Unpaid Credit Trucks / Freight</td><td class="r">${k.unpaidTrucksCount || 0} trucks · ${fmt(k.unpaidFreight)}</td></tr>
+          <tr><td>30-Day Alerts (Due Soon / Overdue)</td><td class="r">${k.dueSoonCount || 0} Due Soon · ${k.overdueCount || 0} Overdue</td></tr>
+        </table>
+
+        <h3>Top Clients (Period)</h3>
+        <table>
+          <tr><th>Client / Consignee</th><th class="r">Files</th><th class="r">Deposits</th><th class="r">Expenses</th><th class="r">Net Balance</th></tr>
+          ${(d.clientsList || []).slice(0, 12).map(c => `<tr><td>${escapeHtml(c.clientName)}</td><td class="r">${c.jobCount}</td><td class="r">${fmt(c.totalDeposits)}</td><td class="r">${fmt(c.totalExpenses)}</td><td class="r">${fmt(c.netBalance)}</td></tr>`).join('') || '<tr><td colspan="5">No client activity in this period.</td></tr>'}
+        </table>
+
+        <div class="sig">
+          <div>Prepared By (${escapeHtml(currentStaffUser?.displayName || 'Finance / Admin')})</div>
+          <div>Approved By / Authorized Stamp</div>
+        </div>
+        <script>setTimeout(() => { window.print(); }, 300);</script>
+      </body>
+    </html>
+  `);
+  win.document.close();
 }
 
 function downloadCsv(filename, headers, rows) {
@@ -5391,129 +5692,87 @@ function downloadCsv(filename, headers, rows) {
   link.click();
 }
 
-async function exportDatasetCsv(kind) {
-  const dateTag = new Date().toISOString().split('T')[0];
+async function exportPeriodReportCsv(kind) {
+  if (!cachedReportData) await loadReportsView();
+  const d = cachedReportData;
+  if (!d) return showToast('Could not load report data to export.', 'error');
+  const k = d.kpis || {};
+  const tag = (d.startDate && d.endDate) ? `${d.startDate}_to_${d.endDate}` : 'all_time';
+
   try {
-    if (kind === 'jobs') {
-      const data = await (await fetch('/api/jobs')).json();
-      downloadCsv(`nohada_jobs_${dateTag}.csv`,
-        ['Consignee (Client) Name', 'Assigned Staff', 'Division / Prefix', 'Company File Ref No.', 'Customs Declaration No.', 'TIN Number', 'Phone Number', 'Customer Representative', 'Customer Name (If Different)', 'Djibouti Transit Agent', 'File Opening Date', 'Client Address', 'Operation Dry Port / Customs Office'],
-        (data || []).map(j => [
-          j.consignee?.name || '',
-          j.assignedStaff || '',
-          j.division || 'ABM',
-          j.fileRefNumber || '',
-          j.declaration?.decNumber || j.decNumber || '',
-          j.consignee?.tin || j.consigneeTin || '',
-          j.consignee?.phone || j.consigneePhone || '',
-          j.consignee?.customerRep || '',
-          j.customerName || '',
-          j.djAgent || '',
-          j.openingDate || '',
-          j.consignee?.address || j.consigneeAddress || '',
-          j.operationPort || 'MOJ'
-        ])
+    if (kind === 'summary') {
+      downloadCsv(`nohada_executive_summary_${tag}.csv`,
+        ['METRIC', 'VALUE'],
+        [
+          ['Period', d.periodLabel || 'All Time'],
+          ['Total Job Files', k.totalJobs || 0],
+          ['Opened in Period', k.openedJobsCount || 0],
+          ['Cleared Jobs', k.clearedJobsCount || 0],
+          ['In Transit Jobs', k.inTransitJobsCount || 0],
+          ['Total Containers', k.totalContainers || 0],
+          ['Total Deposits (ETB)', k.totalDeposits || 0],
+          ['Operational Cash Deposits (ETB)', k.operatingCash || 0],
+          ['CPO Guarantee Deposits (ETB)', k.cpoDeposits || 0],
+          ['Held CPO Guarantees (ETB)', k.heldCpoTotal || 0],
+          ['Total Disbursed Expenses (ETB)', k.totalJobExpenses || 0],
+          ['Agency Service Revenue (ETB)', k.totalServiceRevenue || 0],
+          ['Djibouti Costs Total (USD)', k.totalDjUsd || 0],
+          ['Djibouti Costs Total (ETB)', k.totalDjEtb || 0],
+          ['Inland Freight Total (ETB)', k.totalFreight || 0],
+          ['Inland Freight Paid (ETB)', k.paidFreight || 0],
+          ['Inland Freight Unpaid 30d (ETB)', k.unpaidFreight || 0],
+          ['Petty Cash GEBI (ETB)', k.pettyGebi || 0],
+          ['Petty Cash WOCHI (ETB)', k.pettyWochi || 0],
+          ['HR Payroll Paid (ETB)', k.totalHrPayrollPaid || 0],
+          ['Client Outstanding (ETB)', k.totalClientOutstanding || 0],
+          ['Estimated Net Profit (ETB)', k.estimatedNetProfit || 0]
+        ]
+      );
+    } else if (kind === 'jobs') {
+      downloadCsv(`nohada_jobs_${tag}.csv`,
+        ['FILE REF', 'CONSIGNEE', 'DRY PORT', 'DJ AGENT', 'STATUS', 'OPENING DATE', 'RETURN DATE', 'CONTAINERS', 'DEPOSITS (ETB)', 'EXPENSES (ETB)', 'SERVICE CHARGE (ETB)', 'NET BALANCE (ETB)'],
+        (d.jobsList || []).map(j => [j.fileRefNumber, j.consigneeName, j.operationPort, j.djAgent, j.status, j.openingDate, j.returnDate, j.containersCount, j.totalDeposits, j.totalExpenses, j.serviceCharge, j.netBalance])
+      );
+    } else if (kind === 'deposits') {
+      downloadCsv(`nohada_deposits_cpo_${tag}.csv`,
+        ['DATE', 'FILE REF', 'CONSIGNEE', 'BANK', 'DEPOSITED BY', 'TYPE', 'CATEGORY', 'AMOUNT (ETB)', 'STATUS', 'PURPOSE', 'RETURNED TO', 'RETURN DATE'],
+        (d.depositsList || []).map(x => [x.date, x.fileRefNumber, x.consigneeName, x.bank, x.depositedBy, x.type, x.category, x.amount, x.status, x.purpose, x.returnedTo, x.returnDate])
+      );
+    } else if (kind === 'expenses') {
+      downloadCsv(`nohada_expenses_${tag}.csv`,
+        ['DATE', 'FILE REF', 'CONSIGNEE', 'CATEGORY', 'DESCRIPTION', 'CONTAINER REF', 'PAID TO', 'RECEIPT NO', 'CURRENCY', 'ORIGINAL AMOUNT', 'FX RATE', 'AMOUNT (ETB)'],
+        (d.expensesList || []).map(e => [e.date, e.fileRefNumber, e.consigneeName, e.category, e.description, e.containerRef, e.paidTo, e.receiptNo, e.currency, e.originalAmount, e.exchangeRate, e.amount])
       );
     } else if (kind === 'dj') {
-      const data = await (await fetch('/api/jobs')).json();
-      downloadCsv(`nohada_only_dj_${dateTag}.csv`,
-        ['REF / DIV', 'CONSIGNEE', 'CONTAINER(S)', 'TILL DATE', 'DECL ($)', 'DEMURRAGE ($)', 'PORT ($)', 'SERVICE ($)', 'AGENT ($)', 'ECTN/SEAL ($)', 'TRANSFER/LAB ($)', 'TOTAL USD', 'RATE', 'TOTAL ETB'],
-        (data || []).map(j => {
-          const d = j.djCosts || {};
-          const rate = Number(j.exchangeRate || d.rate || 161.8102);
-          const totUsd = ['declaration','demurrage','service','portCharges','agent','correction','capitainerie','seal','custom','ectn','offloading','labour','transferCharge','officeCharge','doct'].reduce((s,k)=>s+(Number(d[k])||0),0);
-          const totEtb = Math.round((totUsd * rate) + Number(d.transportEtb || 0));
-          return [
-            j.fileRefNumber || '',
-            j.consignee?.name || '',
-            j.containerNumber || '',
-            j.tillDate || '',
-            d.declaration || 0,
-            d.demurrage || 0,
-            d.portCharges || 0,
-            d.service || 0,
-            d.agent || 0,
-            (Number(d.ectn || 0) + Number(d.seal || 0)),
-            (Number(d.transferCharge || 0) + Number(d.labour || 0)),
-            totUsd.toFixed(2),
-            rate.toFixed(4),
-            totEtb
-          ];
-        })
-      );
-    } else if (kind === 'petty') {
-      const data = await (await fetch('/api/finance/petty-cash')).json();
-      downloadCsv(`nohada_petty_cash_${dateTag}.csv`,
-        ['DATE', 'ACCOUNT SOURCE', 'ENTRY TYPE (GEBI/WOCHI)', 'CATEGORY', 'DESCRIPTION', 'AMOUNT (ETB)', 'LINKED JOB REF', 'PAID TO / VENDOR'],
-        (data.entries || []).map(e => [
-          e.date,
-          e.accountSource,
-          e.entryType,
-          e.entryType === 'GEBI' ? (e.fromPerson || 'Cash In') : e.category,
-          e.description,
-          e.amount,
-          e.linkedJobRef || '',
-          e.paidTo || e.fromPerson || ''
-        ])
+      downloadCsv(`nohada_djibouti_costs_${tag}.csv`,
+        ['FILE REF', 'CONSIGNEE', 'DJ AGENT', 'DRY PORT', 'CONTAINERS', 'RETURN DATE', 'TOTAL DJ (USD)', 'TOTAL DJ (ETB)'],
+        (d.jobsList || []).map(j => [j.fileRefNumber, j.consigneeName, j.djAgent, j.operationPort, j.containersCount, j.returnDate, j.djTotalUsd, j.djTotalEtb])
       );
     } else if (kind === 'transport') {
-      const data = await (await fetch('/api/transport')).json();
-      downloadCsv(`nohada_inland_fleet_${dateTag}.csv`,
-        ['DISPATCH REF', 'WAYBILL NO', 'TRUCK PLATE NO', 'DRIVER NAME', 'DRIVER PHONE', 'DISPATCH DATE', 'ORIGIN', 'DESTINATION', 'CARGO TYPE', 'FREIGHT AMOUNT (ETB)', 'ADVANCE PAID (ETB)', 'BALANCE DUE (ETB)', 'STATUS'],
-        (data.dispatches || []).map(t => [
-          t.id || t.dispatchRef || '',
-          t.waybillNo || '',
-          t.truckPlate || '',
-          t.driverName || '',
-          t.driverPhone || '',
-          t.dispatchDate || '',
-          t.origin || 'Djibouti Port',
-          t.destination || 'Mojo Dry Port',
-          t.cargoType || 'Container Freight',
-          t.totalFreightEtb || 0,
-          t.advancePaidEtb || 0,
-          (Number(t.totalFreightEtb || 0) - Number(t.advancePaidEtb || 0)),
-          t.status || 'IN_TRANSIT'
-        ])
+      downloadCsv(`nohada_inland_transport_${tag}.csv`,
+        ['FILE REF', 'PLATE NO', 'WAYBILL NO', 'OWNER', 'PLACE OF DELIVERY', 'DOC RECEIVING DATE', 'DUE DATE (30D)', 'DAYS REMAINING', 'ALERT LEVEL', 'PAYMENT STATUS', 'QUINTALS', 'RATE/QNT', 'RETENTION (ETB)', 'TOTAL FREIGHT (ETB)', 'TRIP STATUS'],
+        (d.transportList || []).map(t => [t.fileRef, t.truckPlate, t.waybillNo, t.ownerName, t.placeOfDelivery, t.docReceivingDate, t.paymentDueDate, t.daysRemaining, t.alertLevel, t.paymentStatus, t.quintals, t.ratePerQuintal, t.retentionEtb, t.totalFreightEtb, t.status])
       );
-    } else if (kind === 'invoices') {
-      const data = await (await fetch('/api/finance/invoices')).json();
-      downloadCsv(`nohada_invoices_${dateTag}.csv`,
-        ['INVOICE NO', 'FILE REF NO', 'CLIENT NAME', 'TOTAL EXPENSES (ETB)', 'SERVICE CHARGE (ETB)', 'OFFICE CHARGE (ETB)', 'VAT (15%)', 'TOTAL BILLED (ETB)', 'CLIENT DEPOSITS (ETB)', 'NET BALANCE DUE (ETB)', 'STATUS'],
-        (data.invoices || []).map(i => [
-          i.invoiceNo,
-          i.fileRefNumber,
-          i.consigneeName,
-          i.totalExpenses,
-          i.serviceChargeEtb,
-          i.officeChargeEtb,
-          i.vatAmount || Math.round((i.serviceChargeEtb || 0) * 0.15),
-          i.totalBilled,
-          i.totalOperatingCash,
-          i.netBalance,
-          i.paymentStatus
-        ])
+    } else if (kind === 'petty') {
+      downloadCsv(`nohada_petty_cash_${tag}.csv`,
+        ['DATE', 'ACCOUNT SOURCE', 'ENTRY TYPE', 'CATEGORY', 'DESCRIPTION', 'LINKED JOB REF', 'FROM / PAID TO', 'AMOUNT (ETB)'],
+        (d.pettyCashList || []).map(p => [p.date, p.accountSource, p.entryType, p.category, p.description, p.linkedJobRef, p.fromPerson, p.amount])
       );
     } else if (kind === 'clients') {
-      const data = await (await fetch('/api/clients/summary')).json();
-      downloadCsv(`nohada_client_ledger_${dateTag}.csv`,
-        ['CLIENT NAME', 'TIN NUMBER', 'PHONE NUMBER', 'TOTAL JOB FILES', 'OPERATIONAL CASH DEPOSITS (ETB)', 'TOTAL EXPENSES & CHARGES (ETB)', 'HELD CPO GUARANTEES (ETB)', 'NET RUNNING BALANCE (ETB)'],
-        (data || []).map(c => [
-          c.clientName,
-          c.tin,
-          c.phone,
-          c.jobCount,
-          c.totalOperatingCash,
-          c.totalExpenses,
-          c.totalGuaranteeCpo,
-          c.netBalance
-        ])
+      downloadCsv(`nohada_client_balances_${tag}.csv`,
+        ['CLIENT NAME', 'TIN', 'PHONE', 'JOB FILES', 'DEPOSITS (ETB)', 'EXPENSES & FEES (ETB)', 'HELD CPO (ETB)', 'NET BALANCE (ETB)'],
+        (d.clientsList || []).map(c => [c.clientName, c.tin, c.phone, c.jobCount, c.totalDeposits, c.totalExpenses, c.heldCpo, c.netBalance])
       );
     }
+    showToast(`✅ Exported ${kind.toUpperCase()} report (${d.periodLabel || tag})`, 'success');
   } catch (err) {
     console.error(err);
     showToast('Failed to export CSV: ' + err.message, 'error');
   }
+}
+
+async function exportDatasetCsv(kind) {
+  return exportPeriodReportCsv(kind);
 }
 
 function handleImportFileSelect(event) {
