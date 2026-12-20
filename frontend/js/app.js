@@ -6321,8 +6321,15 @@ function openDjCostsModal(jobId) {
   activeDjModalJobId = job.id;
 
   const dj = job.djCosts || {};
+  const agentVal = dj.agentType || job.djAgent || 'Alpha';
+
   document.getElementById('djModalJobLabel').textContent = `File: ${job.fileRefNumber} • ${job.consignee?.name || ''} • ${job.containerNumber || ''}`;
-  document.getElementById('djTillDateInput').value = job.tillDate || '';
+  if (document.getElementById('djModalAgentSelect')) {
+    document.getElementById('djModalAgentSelect').value = agentVal;
+  }
+
+  // Populate Case A fields
+  document.getElementById('djTillDateInput').value = job.returnDate || job.tillDate || '';
   document.getElementById('djInvDateInput').value = job.djInvDate || '';
   document.getElementById('djRateInput').value = dj.exchangeRate || job.exchangeRate || 161.8102;
   document.getElementById('djTransportEtbInput').value = dj.transportEtb || 0;
@@ -6349,7 +6356,41 @@ function openDjCostsModal(jobId) {
     if (el) el.value = val || 0;
   });
 
-  recalcDjModalTotals();
+  customRowsCaseA = Array.isArray(dj.customItems) ? dj.customItems.map(r => ({ ...r })) : [];
+  renderCustomRowsCaseA();
+
+  // Populate Case B (NIFAN Invoice fields matching Image #1)
+  const ni = dj.nifanInvoice || {};
+  if (document.getElementById('nifanConsigneeName')) document.getElementById('nifanConsigneeName').textContent = job.consignee?.name || job.consigneeName || '—';
+  if (document.getElementById('nifanRefNo')) document.getElementById('nifanRefNo').textContent = job.fileRefNumber || '—';
+  if (document.getElementById('nifanBlNo')) document.getElementById('nifanBlNo').textContent = job.blNumber || '—';
+  if (document.getElementById('nifanContainerNo')) document.getElementById('nifanContainerNo').textContent = job.containerNumber || '—';
+
+  if (document.getElementById('nifanInvoiceNo')) document.getElementById('nifanInvoiceNo').value = ni.invoiceNo || `00${Math.floor(Math.random() * 800 + 100)}/26/IMP`;
+  if (document.getElementById('nifanInvoiceDate')) document.getElementById('nifanInvoiceDate').value = ni.invoiceDate || new Date().toISOString().split('T')[0];
+  if (document.getElementById('nifanForwarder')) document.getElementById('nifanForwarder').value = ni.freightForwarder || 'ABEMHUT CUSTOMS';
+  if (document.getElementById('nifanDecNoEth')) document.getElementById('nifanDecNoEth').value = ni.declarationNoEth || (job.declaration?.decNumber || '');
+  if (document.getElementById('nifanDjfRate')) document.getElementById('nifanDjfRate').value = ni.djfRate || 175;
+  if (document.getElementById('nifanRemarks')) document.getElementById('nifanRemarks').value = ni.remarks || `Demurrage for ${job.containerNumber || 'container'} is estimation based on shipping line scale.`;
+  if (document.getElementById('nifanAccountNo')) document.getElementById('nifanAccountNo').value = ni.accountNo || '1003552120 • CAC Bank';
+
+  // Populate Default NIFAN Line Items (Items 1–8 matching Image #1)
+  nifanLineItems = Array.isArray(ni.items) && ni.items.length > 0
+    ? ni.items.map(it => ({ ...it }))
+    : [
+        { num: 1, description: 'Delivery order', reference: job.blNumber || '', amountUsd: dj.service || 100, group: 1 },
+        { num: 2, description: 'Container demurrage charge', reference: 'Estimated Scale', amountUsd: dj.demurrage || 0, group: 1 },
+        { num: 3, description: 'Correction Fee', reference: '', amountUsd: dj.correction || 0, group: 1 },
+        { num: 4, description: 'Port Dues Charges', reference: 'Port Invoice', amountUsd: dj.portCharges || 120, group: 1 },
+        { num: 5, description: 'Documentation charge', reference: '', amountUsd: dj.doct || 30, group: 1 },
+        { num: 6, description: 'Gate pass Djibouti custom', reference: '', amountUsd: dj.custom || 25, group: 1 },
+        { num: 7, description: 'Transfer charge', reference: '', amountUsd: dj.transferCharge || 40, group: 1 },
+        { num: 8, description: 'Transit service charge & Commission', reference: 'Agency Fee', amountUsd: dj.agentFee || 150, group: 2 }
+      ];
+
+  renderNifanInvoiceItems();
+  onDjModalAgentChange(agentVal);
+
   document.getElementById('modalDjCosts').classList.remove('hidden');
   refreshIcons();
 }
@@ -6359,6 +6400,9 @@ function recalcDjModalTotals() {
   document.querySelectorAll('#modalDjCosts .dj-usd-input').forEach(el => {
     totalUsd += Number(el.value) || 0;
   });
+  const customSum = customRowsCaseA.reduce((s, r) => s + (Number(r.amountUsd) || 0), 0);
+  totalUsd += customSum;
+
   const rate = Number(document.getElementById('djRateInput')?.value) || 161.8102;
   const trans = Number(document.getElementById('djTransportEtbInput')?.value) || 0;
   const totalEtb = (totalUsd * rate) + trans;
@@ -6369,7 +6413,12 @@ function recalcDjModalTotals() {
 
 async function submitDjCostsModal() {
   if (!activeDjModalJobId) return;
+  const agentVal = document.getElementById('djModalAgentSelect')?.value || 'Alpha';
+  const isNifan = (agentVal || '').toLowerCase() === 'nifan';
+
   const payload = {
+    agentType: agentVal,
+    returnDate: document.getElementById('djTillDateInput')?.value || null,
     tillDate: document.getElementById('djTillDateInput')?.value || null,
     djInvDate: document.getElementById('djInvDateInput')?.value || null,
     exchangeRate: Number(document.getElementById('djRateInput')?.value) || 161.8102,
@@ -6388,7 +6437,18 @@ async function submitDjCostsModal() {
     labour: Number(document.getElementById('djLabourInput')?.value) || 0,
     transferCharge: Number(document.getElementById('djTransferInput')?.value) || 0,
     officeCharge: Number(document.getElementById('djOfficeInput')?.value) || 0,
-    doct: Number(document.getElementById('djDoctInput')?.value) || 0
+    doct: Number(document.getElementById('djDoctInput')?.value) || 0,
+    customItems: customRowsCaseA,
+    nifanInvoice: isNifan ? {
+      invoiceNo: document.getElementById('nifanInvoiceNo')?.value || '',
+      invoiceDate: document.getElementById('nifanInvoiceDate')?.value || '',
+      freightForwarder: document.getElementById('nifanForwarder')?.value || 'ABEMHUT CUSTOMS',
+      declarationNoEth: document.getElementById('nifanDecNoEth')?.value || '',
+      djfRate: Number(document.getElementById('nifanDjfRate')?.value) || 175,
+      remarks: document.getElementById('nifanRemarks')?.value || '',
+      accountNo: document.getElementById('nifanAccountNo')?.value || '',
+      items: nifanLineItems
+    } : null
   };
 
   try {
@@ -6399,6 +6459,15 @@ async function submitDjCostsModal() {
     });
     if (res.ok) {
       closeModal('modalDjCosts');
+      alert('✅ Djibouti Cost Sheet & Invoice saved!');
+      await loadDjSheet();
+      if (activeCockpitJob && activeCockpitJob.id === activeDjModalJobId) {
+        await loadJobCockpit(activeDjModalJobId);
+      }
+      await loadDashboardData();
+    }
+  } catch (err) {
+    console.error('Error saving DJ costs:', err);
       alert('✅ Djibouti Cost Sheet & Till Date saved!');
       await loadDjSheet();
       if (activeCockpitJob && activeCockpitJob.id === activeDjModalJobId) {

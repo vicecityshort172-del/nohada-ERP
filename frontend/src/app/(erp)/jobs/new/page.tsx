@@ -473,17 +473,22 @@ export default function NewJobPage() {
               </select>
             </div>
 
-            {/* Djibouti Transit Agent */}
+            {/* Djibouti Transit Agent (4 Options Only) */}
             <div>
-              <label className="block font-semibold text-slate-600 mb-1.5">Djibouti Transit Agent</label>
-              <select value={djAgent} onChange={(e) => setDjAgent(e.target.value)} className="w-full border border-slate-300 rounded-lg px-3 py-2.5 text-sm bg-white">
-                <option value="DJIBODDA TRANSIT">DJIBODDA TRANSIT</option>
-                <option value="NIFAN">NIFAN</option>
-                <option value="MULTI MODAL">MULTI MODAL</option>
-                <option value="Other">Other Agent...</option>
+              <label className="block font-semibold text-slate-600 mb-1.5">Djibouti Transit Agent *</label>
+              <select value={djAgent} onChange={(e) => setDjAgent(e.target.value)} className="w-full border border-slate-300 rounded-lg px-3 py-2.5 text-sm font-bold bg-white">
+                <option value="Alpha">Alpha</option>
+                <option value="Nifan">Nifan</option>
+                <option value="Multimodal">Multimodal</option>
+                <option value="Other">Other (Specify)...</option>
               </select>
               {djAgent === 'Other' && (
-                <input value={djAgentOther} onChange={(e) => setDjAgentOther(e.target.value)} placeholder="Custom agent..." className="w-full mt-2 border border-sky-300 rounded-lg px-3 py-2 text-xs bg-sky-50/40" />
+                <input
+                  value={djAgentOther}
+                  onChange={(e) => setDjAgentOther(e.target.value)}
+                  placeholder="Specify Agent Name *..."
+                  className="w-full mt-2 border border-sky-300 rounded-lg px-3 py-2 text-xs font-semibold bg-sky-50/40"
+                />
               )}
             </div>
 
