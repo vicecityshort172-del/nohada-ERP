@@ -584,41 +584,69 @@ function toggleWebcamAttendanceScanner() {
   }
 }
 
+function getEthTodayClient() {
+  const now = new Date();
+  const eth = new Date(now.getTime() + 3 * 3600000);
+  const pad = (n) => String(n).padStart(2, '0');
+  return {
+    dateStr: `${eth.getUTCFullYear()}-${pad(eth.getUTCMonth() + 1)}-${pad(eth.getUTCDate())}`,
+    time24: `${pad(eth.getUTCHours())}:${pad(eth.getUTCMinutes())}`,
+    hours: eth.getUTCHours(),
+    minutes: eth.getUTCMinutes()
+  };
+}
+
+function calcLateMinutesClient(checkIn) {
+  if (!checkIn) return 0;
+  const m = String(checkIn).trim().match(/^(\d{1,2}):(\d{2})/);
+  if (!m) return 0;
+  const totalIn = Number(m[1]) * 60 + Number(m[2]);
+  return totalIn > 540 ? totalIn - 540 : 0; // 09:00 AM = 540 min
+}
+
+function calcWorkedHoursClient(checkIn, checkOut) {
+  if (!checkIn || !checkOut) return 0;
+  const m1 = String(checkIn).trim().match(/^(\d{1,2}):(\d{2})/);
+  const m2 = String(checkOut).trim().match(/^(\d{1,2}):(\d{2})/);
+  if (!m1 || !m2) return 0;
+  const min1 = Number(m1[1]) * 60 + Number(m1[2]);
+  const min2 = Number(m2[1]) * 60 + Number(m2[2]);
+  if (min2 <= min1) return 0;
+  return Math.round(((min2 - min1) / 60) * 100) / 100;
+}
+
+function switchAttendanceTab(tab) {
+  activeAttendanceTab = tab;
+  const tabs = [
+    { key: 'scanner', pane: 'attPaneScanner', btn: 'attTabScanner' },
+    { key: 'rollcall', pane: 'attPaneRollcall', btn: 'attTabRollcall' },
+    { key: 'summary', pane: 'attPaneSummary', btn: 'attTabSummary' }
+  ];
+  tabs.forEach(t => {
+    document.getElementById(t.pane)?.classList.toggle('hidden', t.key !== tab);
+    const btn = document.getElementById(t.btn);
+    if (btn) {
+      btn.className = t.key === tab
+        ? 'px-3.5 py-1.5 font-bold rounded-md bg-white text-[#0284c7] shadow-2xs cursor-pointer'
+        : 'px-3.5 py-1.5 font-semibold rounded-md text-slate-600 hover:text-slate-900 cursor-pointer';
+    }
+  });
+  renderAttendanceViews();
+}
+
 async function scanDehabAttendance() {
   const input = document.getElementById('attScanCodeInput');
   const code = input?.value?.trim();
-  if (!code) return showToast('Please scan or enter Employee Code (e.g. EMP-1001)', 'warning');
+  if (!code) return showToast('Please scan or enter Employee Code (e.g. EMP-001)', 'warning');
 
-  // Compute exact GMT+3 / Africa/Addis_Ababa Time
-  const now = new Date();
-  const utcMs = now.getTime() + (now.getTimezoneOffset() * 60000);
-  const ethiopiaTime = new Date(utcMs + (3600000 * 3)); // GMT+3
-
-  const hours = ethiopiaTime.getHours();
-  const minutes = ethiopiaTime.getMinutes();
-  const formattedTime = ethiopiaTime.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hour12: true });
-
-  let status = 'PRESENT';
-  let lateMinutes = 0;
-
-  if (hours < 12) {
-    if (hours > 9 || (hours === 9 && minutes > 0)) {
-      status = 'LATE';
-      lateMinutes = ((hours - 9) * 60) + minutes;
-    }
-  } else if (hours >= 16 && minutes >= 30) {
-    status = 'CHECK_OUT';
-  }
-
+  const eth = getEthTodayClient();
   const res = await fetch('/api/hr/attendance/scan', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({
       code,
-      timeStr: formattedTime,
-      status,
-      lateMinutes,
-      ethiopiaDate: ethiopiaTime.toISOString().split('T')[0]
+      time24: eth.time24,
+      ethiopiaDate: eth.dateStr
     })
   });
 
@@ -626,128 +654,318 @@ async function scanDehabAttendance() {
   if (!res.ok) return showToast(data.error || 'Scan failed', 'error');
 
   input.value = '';
-  showToast(`✅ Attendance logged for ${data.log?.employeeName || code}: ${status} (${formattedTime} GMT+3)`, 'success');
+  const actionLabel = data.action === 'CHECK_OUT' ? 'CHECK-OUT' : 'CHECK-IN';
+  const empName = data.employee?.fullName || data.log?.employeeName || code;
+  const st = data.log?.status || 'PRESENT';
+  showToast(`✅ ${empName}: ${actionLabel} at ${data.time} GMT+3 (${st})`, 'success');
   await loadHrData();
 }
 
+function onRollcallTimeChange(el) {
+  const tr = el?.closest('tr');
+  if (!tr) return;
+  const stSel = tr.querySelector('.rc-status');
+  const inInp = tr.querySelector('.rc-in');
+  const outInp = tr.querySelector('.rc-out');
+  const lateInp = tr.querySelector('.rc-late');
+  const hrsEl = tr.querySelector('.rc-hrs');
+  const st = (stSel?.value || 'PRESENT').toUpperCase();
+  const isOff = ['ABSENT', 'ON_LEAVE', 'HOLIDAY'].includes(st);
+  if (inInp) inInp.disabled = isOff;
+  if (outInp) outInp.disabled = isOff;
+  if (lateInp) lateInp.disabled = isOff;
+  if (isOff) {
+    if (lateInp) lateInp.value = 0;
+    if (hrsEl) hrsEl.textContent = '0.00 h';
+    return;
+  }
+  const lateMin = calcLateMinutesClient(inInp?.value || '');
+  if (el.classList.contains('rc-in') || el.classList.contains('rc-status')) {
+    if (lateInp) lateInp.value = lateMin;
+    if (st === 'PRESENT' && lateMin > 0 && stSel && el.classList.contains('rc-in')) {
+      stSel.value = 'LATE';
+    }
+  }
+  const hrs = calcWorkedHoursClient(inInp?.value || '', outInp?.value || '');
+  if (hrsEl) hrsEl.textContent = `${hrs.toFixed(2)} h`;
+}
+
+function markAllAttendancePresent() {
+  if (activeAttendanceTab !== 'rollcall') switchAttendanceTab('rollcall');
+  const rows = document.querySelectorAll('#hrAttRollBody tr[data-emp-id]');
+  if (!rows.length) return showToast('No active employees to mark.', 'warning');
+  rows.forEach(tr => {
+    const stSel = tr.querySelector('.rc-status');
+    const inInp = tr.querySelector('.rc-in');
+    const outInp = tr.querySelector('.rc-out');
+    const lateInp = tr.querySelector('.rc-late');
+    const hrsEl = tr.querySelector('.rc-hrs');
+    if (stSel) stSel.value = 'PRESENT';
+    if (inInp) { inInp.disabled = false; inInp.value = '08:30'; }
+    if (outInp) { outInp.disabled = false; outInp.value = '17:30'; }
+    if (lateInp) { lateInp.disabled = false; lateInp.value = 0; }
+    if (hrsEl) hrsEl.textContent = '9.00 h';
+  });
+  showToast('All visible employees marked PRESENT (08:30–17:30). Click "Save Attendance" to persist.', 'info');
+}
+
+function copyYesterdayAttendance() {
+  const dateInp = document.getElementById('hrAttDateInput');
+  const curDateStr = dateInp?.value || getEthTodayClient().dateStr;
+  const parts = curDateStr.split('-').map(Number);
+  if (parts.length !== 3) return;
+  const prev = new Date(Date.UTC(parts[0], parts[1] - 1, parts[2]));
+  prev.setUTCDate(prev.getUTCDate() - 1);
+  const pad = (n) => String(n).padStart(2, '0');
+  const yestStr = `${prev.getUTCFullYear()}-${pad(prev.getUTCMonth() + 1)}-${pad(prev.getUTCDate())}`;
+  const yestLogs = (cachedHrData.attendance || []).filter(a => a.date === yestStr);
+  if (!yestLogs.length) return showToast(`No attendance records found for ${yestStr}.`, 'warning');
+
+  if (activeAttendanceTab !== 'rollcall') switchAttendanceTab('rollcall');
+  let applied = 0;
+  document.querySelectorAll('#hrAttRollBody tr[data-emp-id]').forEach(tr => {
+    const empId = tr.dataset.empId;
+    const empName = (tr.dataset.empName || '').toLowerCase();
+    const match = yestLogs.find(a => (empId && a.employeeId === empId) || (a.employeeName || '').toLowerCase() === empName);
+    if (!match) return;
+    const stSel = tr.querySelector('.rc-status');
+    const inInp = tr.querySelector('.rc-in');
+    const outInp = tr.querySelector('.rc-out');
+    const lateInp = tr.querySelector('.rc-late');
+    const noteInp = tr.querySelector('.rc-notes');
+    if (stSel) stSel.value = match.status === 'PRESENT_OFFICE' ? 'PRESENT' : (match.status || 'PRESENT');
+    if (inInp) inInp.value = match.checkIn || '';
+    if (outInp) outInp.value = match.checkOut || '';
+    if (lateInp) lateInp.value = Number(match.lateMinutes || 0);
+    if (noteInp) noteInp.value = match.notes || '';
+    onRollcallTimeChange(stSel);
+    applied++;
+  });
+  showToast(`Copied ${applied} employee log(s) from ${yestStr}. Click "Save Attendance" to save.`, 'success');
+}
+
+async function saveDailyRollcallAttendance() {
+  const dateInp = document.getElementById('hrAttDateInput');
+  const attDate = dateInp?.value || getEthTodayClient().dateStr;
+  const rows = Array.from(document.querySelectorAll('#hrAttRollBody tr[data-emp-id]'));
+  if (!rows.length) {
+    if (activeAttendanceTab !== 'rollcall') switchAttendanceTab('rollcall');
+    return showToast('Open Daily Roll-Call tab and review rows before saving.', 'info');
+  }
+  const records = rows.map(tr => ({
+    employeeId: tr.dataset.empId || '',
+    employeeName: tr.dataset.empName || '',
+    status: tr.querySelector('.rc-status')?.value || 'PRESENT',
+    checkIn: tr.querySelector('.rc-in')?.value || '',
+    checkOut: tr.querySelector('.rc-out')?.value || '',
+    lateMinutes: Number(tr.querySelector('.rc-late')?.value || 0),
+    notes: tr.querySelector('.rc-notes')?.value?.trim() || ''
+  }));
+  const syncAbsents = Boolean(document.getElementById('attSyncAbsentsChk')?.checked);
+
+  try {
+    const res = await fetch('/api/hr/attendance/bulk', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ date: attDate, records, syncAbsents })
+    });
+    const data = await res.json();
+    if (!res.ok) return showToast(data.error || 'Failed to save attendance', 'error');
+    const syncMsg = data.syncedAbsences > 0 ? ` (${data.syncedAbsences} absent synced to Absence Tracking)` : '';
+    showToast(`✅ Saved attendance for ${data.count} employee(s) on ${attDate}${syncMsg}`, 'success');
+    await loadHrData();
+  } catch (err) {
+    showToast('Error saving attendance: ' + err.message, 'error');
+  }
+}
+
+function exportHrAttendanceCsv() {
+  if (typeof downloadCsv !== 'function') return;
+  const eth = getEthTodayClient();
+  if (activeAttendanceTab === 'summary') {
+    const month = document.getElementById('hrAttSumMonth')?.value || eth.dateStr.slice(0, 7);
+    const deptF = (document.getElementById('hrAttSumDept')?.value || '').toLowerCase();
+    const emps = (cachedHrData.employees || []).filter(e => !deptF || (e.department || '').toLowerCase() === deptF);
+    const headers = ['CODE', 'EMPLOYEE', 'DEPARTMENT', 'PRESENT', 'LATE', 'ABSENT', 'HALF DAY', 'ON LEAVE', 'TOTAL LATE (MIN)', 'TOTAL WORKED HRS'];
+    const rows = emps.map(e => {
+      const logs = (cachedHrData.attendance || []).filter(a => ((a.employeeId && a.employeeId === e.id) || (a.employeeName || '').toLowerCase() === (e.fullName || '').toLowerCase()) && String(a.date || '').startsWith(month));
+      return [
+        e.employeeCode || '', e.fullName || '', e.department || '',
+        logs.filter(a => ['PRESENT', 'PRESENT_OFFICE', 'FIELD_PORT'].includes((a.status || '').toUpperCase())).length,
+        logs.filter(a => (a.status || '').toUpperCase() === 'LATE').length,
+        logs.filter(a => (a.status || '').toUpperCase() === 'ABSENT').length,
+        logs.filter(a => (a.status || '').toUpperCase() === 'HALF_DAY').length,
+        logs.filter(a => (a.status || '').toUpperCase() === 'ON_LEAVE').length,
+        logs.reduce((s, a) => s + Number(a.lateMinutes || 0), 0),
+        logs.reduce((s, a) => s + Number(a.workedHours || 0), 0).toFixed(2)
+      ];
+    });
+    return downloadCsv(`nohada_hr_attendance_summary_${month}.csv`, headers, rows);
+  }
+  const attDate = document.getElementById('hrAttDateInput')?.value || eth.dateStr;
+  const list = (cachedHrData.attendance || []).filter(a => a.date === attDate);
+  const headers = ['DATE', 'CODE', 'EMPLOYEE', 'STATUS', 'CHECK IN', 'CHECK OUT', 'LATE (MIN)', 'WORKED HRS', 'LOCATION', 'NOTES'];
+  const rows = list.map(a => [a.date, a.employeeCode || '', a.employeeName || '', a.status || '', a.checkIn || '', a.checkOut || '', a.lateMinutes || 0, a.workedHours || 0, a.location || a.portLocation || '', a.notes || '']);
+  downloadCsv(`nohada_hr_attendance_${attDate}.csv`, headers, rows);
+}
+
 function renderAttendanceViews() {
-  const today = document.getElementById('hrAttDateInput')?.value || new Date().toISOString().split('T')[0];
+  const eth = getEthTodayClient();
+  const dateInp = document.getElementById('hrAttDateInput');
+  if (dateInp && !dateInp.value) dateInp.value = eth.dateStr;
+  const today = dateInp?.value || eth.dateStr;
+
+  const monthInp = document.getElementById('hrAttSumMonth');
+  if (monthInp && !monthInp.value) monthInp.value = eth.dateStr.slice(0, 7);
+
+  const deptSel = document.getElementById('hrAttSumDept');
+  if (deptSel) {
+    const curD = deptSel.value;
+    deptSel.innerHTML = `<option value="">All Departments</option>` + (cachedHrData.departments || []).map(d => `<option value="${escapeHtml(d.name)}">${escapeHtml(d.name)}</option>`).join('');
+    deptSel.value = curD;
+  }
+
   const q = (document.getElementById('hrAttSearch')?.value || '').toLowerCase().trim();
-  const allLogs = (cachedHrData.attendance || []).filter(a =>
-    !q || (a.employeeName || '').toLowerCase().includes(q) || (a.employeeCode || '').toLowerCase().includes(q)
+  const allDateLogs = (cachedHrData.attendance || []).filter(a => a.date === today);
+
+  // KPI Cards for selected date
+  const presentCnt = allDateLogs.filter(a => ['PRESENT', 'PRESENT_OFFICE', 'FIELD_PORT'].includes((a.status || '').toUpperCase())).length;
+  const lateLogs = allDateLogs.filter(a => (a.status || '').toUpperCase() === 'LATE');
+  const totalLateDay = allDateLogs.reduce((s, a) => s + Number(a.lateMinutes || 0), 0);
+  const absentCnt = allDateLogs.filter(a => (a.status || '').toUpperCase() === 'ABSENT').length;
+  const leaveCnt = allDateLogs.filter(a => (a.status || '').toUpperCase() === 'ON_LEAVE').length;
+  if (document.getElementById('attKpiPresent')) document.getElementById('attKpiPresent').textContent = presentCnt;
+  if (document.getElementById('attKpiLate')) document.getElementById('attKpiLate').textContent = lateLogs.length;
+  if (document.getElementById('attKpiLateSub')) document.getElementById('attKpiLateSub').textContent = `${totalLateDay} min total late`;
+  if (document.getElementById('attKpiAbsent')) document.getElementById('attKpiAbsent').textContent = absentCnt;
+  if (document.getElementById('attKpiLeave')) document.getElementById('attKpiLeave').textContent = leaveCnt;
+
+  const todayLogs = allDateLogs.filter(a =>
+    !q || (a.employeeName || '').toLowerCase().includes(q) || (a.employeeCode || '').toLowerCase().includes(q) || (a.location || a.portLocation || '').toLowerCase().includes(q)
   );
-  const todayLogs = allLogs.filter(a => a.date === today);
 
   if (document.getElementById('attTodayLogsTitle')) {
-    document.getElementById('attTodayLogsTitle').textContent = `Today Kiosk Scan Logs (${todayLogs.length})`;
+    document.getElementById('attTodayLogsTitle').textContent = `Attendance Logs — ${today} (${todayLogs.length})`;
   }
 
   const attHead = document.getElementById('hrAttHead');
   const attBody = document.getElementById('hrAttBody');
   if (attHead && attBody) {
-    attHead.innerHTML = `<tr class="bg-slate-50 border-b border-slate-200 text-[11px] font-bold text-slate-700">
-      <th class="py-2.5 px-4">Time</th><th class="py-2.5 px-4">Employee</th><th class="py-2.5 px-4">Action</th><th class="py-2.5 px-4">Status / Detail</th>
+    attHead.innerHTML = `<tr>
+      <th>Employee</th><th>Check In / Out</th><th class="text-center">Late (m)</th><th class="text-center">Worked Hrs</th><th>Status</th><th>Location</th><th class="text-right">Actions</th>
     </tr>`;
     attBody.innerHTML = todayLogs.length === 0
-      ? `<tr><td colspan="4" class="py-8 text-center text-slate-400 font-medium">No barcode scans recorded in today's session yet.</td></tr>`
-      : todayLogs.map(a => `<tr class="hover:bg-slate-50">
-        <td class="py-2.5 px-4 font-mono font-bold">${a.checkIn || '—'}${a.checkOut ? ` / ${a.checkOut}` : ''}</td>
-        <td class="py-2.5 px-4 font-bold text-slate-900">${escapeHtml(a.employeeName)}</td>
-        <td class="py-2.5 px-4"><span class="px-2 py-0.5 rounded font-black text-[10px] ${a.checkOut ? 'bg-indigo-100 text-indigo-800' : 'bg-emerald-100 text-emerald-800'}">${a.checkOut ? 'CHECK-OUT' : 'CHECK-IN'}</span></td>
-        <td class="py-2.5 px-4"><span class="px-2 py-0.5 rounded bg-sky-100 text-sky-800 font-bold text-[10px]">${a.status}</span> · ${a.portLocation || a.location || 'Office Kiosk'}</td>
-      </tr>`).join('');
+      ? `<tr><td colspan="7" class="py-8 text-center text-slate-400">No attendance logs recorded for ${today}.</td></tr>`
+      : todayLogs.map(a => {
+        const st = (a.status || 'PRESENT').toUpperCase();
+        const stCls = ['PRESENT', 'PRESENT_OFFICE', 'FIELD_PORT'].includes(st) ? 'bg-emerald-50 border-emerald-200 text-emerald-700'
+          : st === 'LATE' ? 'bg-amber-50 border-amber-200 text-amber-800'
+          : st === 'ABSENT' ? 'bg-rose-50 border-rose-200 text-rose-700'
+          : st === 'ON_LEAVE' ? 'bg-sky-50 border-sky-200 text-[#0284c7]'
+          : 'bg-slate-100 border-slate-200 text-slate-700';
+        const hrs = a.workedHours !== undefined ? Number(a.workedHours) : calcWorkedHoursClient(a.checkIn, a.checkOut);
+        return `<tr class="hover:bg-slate-50">
+          <td><div class="font-bold text-slate-900">${escapeHtml(a.employeeName)}</div><div class="text-[10px] font-mono text-slate-400">${escapeHtml(a.employeeCode || '')}</div></td>
+          <td class="font-mono font-semibold whitespace-nowrap">${escapeHtml(a.checkIn || '—')} ${a.checkOut ? `→ ${escapeHtml(a.checkOut)}` : ''}</td>
+          <td class="text-center font-bold ${Number(a.lateMinutes || 0) > 0 ? 'text-amber-700' : 'text-slate-400'}">${Number(a.lateMinutes || 0)}</td>
+          <td class="text-center font-mono text-slate-700">${hrs > 0 ? `${hrs.toFixed(2)}h` : '—'}</td>
+          <td><span class="px-2 py-0.5 rounded border text-[10px] font-bold ${stCls}">${st}</span></td>
+          <td class="text-slate-600">${escapeHtml(a.location || a.portLocation || 'Office')}</td>
+          <td class="text-right whitespace-nowrap space-x-2">
+            <button type="button" onclick="openHrModal('attendance','${a.id}')" class="text-[#0284c7] hover:underline font-bold cursor-pointer">Edit</button>
+            <button type="button" onclick="deleteHrItem('attendance','${a.id}')" class="text-rose-500 hover:underline font-bold cursor-pointer">Delete</button>
+          </td>
+        </tr>`;
+      }).join('');
   }
 
-  // Daily Roll-Call Tab (Exact Match to Image 2)
+  // Tab 2: Daily Roll-Call (Active employees, searchable)
   const rollHead = document.getElementById('hrAttRollHead');
   const rollBody = document.getElementById('hrAttRollBody');
   if (rollHead && rollBody) {
-    rollHead.innerHTML = `<tr class="bg-slate-50 border-b border-slate-200 text-[11px] font-bold text-slate-700">
-      <th class="py-2.5 px-4">Employee</th>
-      <th class="py-2.5 px-4 text-center">Status</th>
-      <th class="py-2.5 px-4 text-center">Check In</th>
-      <th class="py-2.5 px-4 text-center">Check Out</th>
-      <th class="py-2.5 px-4 text-center">Late (m)</th>
-      <th class="py-2.5 px-4">Notes</th>
+    rollHead.innerHTML = `<tr>
+      <th>Employee</th><th class="text-center">Status</th><th class="text-center">Check In</th><th class="text-center">Check Out</th><th class="text-center">Late (m)</th><th class="text-center">Worked</th><th>Notes</th>
     </tr>`;
-
-    const emps = cachedHrData.employees || [];
-    rollBody.innerHTML = emps.map(e => {
-      const log = todayLogs.find(a => a.employeeId === e.id || a.employeeName === e.fullName) || {};
-      const status = log.status || 'PRESENT';
-
-      return `<tr class="hover:bg-slate-50 border-b border-slate-100">
-        <td class="py-2.5 px-4">
-          <div class="font-bold text-slate-900 text-xs">${escapeHtml(e.fullName)}</div>
-          <div class="text-[10px] text-slate-400 font-mono">${escapeHtml(e.employeeCode || 'EMP-1001')} · ${escapeHtml(e.roleTitle || e.department || 'Staff')}</div>
-        </td>
-        <td class="py-2.5 px-4 text-center">
-          <select onchange="updateDailyRollcallStatus('${e.id}', this.value)" class="border border-slate-300 rounded-lg px-2.5 py-1 text-xs font-bold bg-white text-slate-900">
-            <option value="PRESENT" ${status === 'PRESENT' ? 'selected' : ''}>Present</option>
-            <option value="LATE" ${status === 'LATE' ? 'selected' : ''}>Late</option>
-            <option value="HALF_DAY" ${status === 'HALF_DAY' ? 'selected' : ''}>Half Day</option>
-            <option value="ABSENT" ${status === 'ABSENT' ? 'selected' : ''}>Absent</option>
-            <option value="ON_LEAVE" ${status === 'ON_LEAVE' ? 'selected' : ''}>On Leave</option>
-            <option value="HOLIDAY" ${status === 'HOLIDAY' ? 'selected' : ''}>Holiday</option>
-          </select>
-        </td>
-        <td class="py-2.5 px-4 text-center">
-          <input type="time" value="${log.checkIn || '08:00'}" class="border border-slate-300 rounded px-2 py-1 text-xs font-mono font-bold text-slate-800">
-        </td>
-        <td class="py-2.5 px-4 text-center">
-          <input type="time" value="${log.checkOut || '17:00'}" class="border border-slate-300 rounded px-2 py-1 text-xs font-mono font-bold text-slate-800">
-        </td>
-        <td class="py-2.5 px-4 text-center">
-          <input type="number" value="${log.lateMinutes || 0}" class="border border-slate-300 rounded px-2 py-1 text-xs w-16 text-center font-bold text-amber-700">
-        </td>
-        <td class="py-2.5 px-4">
-          <input type="text" placeholder="Remarks..." value="${escapeHtml(log.notes || '')}" class="border border-slate-300 rounded px-2.5 py-1 text-xs w-full">
-        </td>
-      </tr>`;
-    }).join('');
+    const emps = (cachedHrData.employees || []).filter(e => {
+      if ((e.status || 'ACTIVE').toUpperCase() === 'INACTIVE') return false;
+      if (!q) return true;
+      return (e.fullName || '').toLowerCase().includes(q) || (e.employeeCode || '').toLowerCase().includes(q) || (e.department || '').toLowerCase().includes(q);
+    });
+    rollBody.innerHTML = emps.length === 0
+      ? `<tr><td colspan="7" class="py-8 text-center text-slate-400">No active employees found.</td></tr>`
+      : emps.map(e => {
+        const log = allDateLogs.find(a => (a.employeeId && a.employeeId === e.id) || (a.employeeName || '').toLowerCase() === (e.fullName || '').toLowerCase()) || {};
+        const rawSt = (log.status || 'PRESENT').toUpperCase();
+        const status = rawSt === 'PRESENT_OFFICE' ? 'PRESENT' : rawSt;
+        const isOff = ['ABSENT', 'ON_LEAVE', 'HOLIDAY'].includes(status);
+        const hrs = isOff ? 0 : (log.workedHours !== undefined ? Number(log.workedHours) : calcWorkedHoursClient(log.checkIn || '08:30', log.checkOut || '17:30'));
+        return `<tr class="hover:bg-slate-50" data-emp-id="${escapeHtml(e.id)}" data-emp-name="${escapeHtml(e.fullName)}">
+          <td>
+            <div class="font-bold text-slate-900">${escapeHtml(e.fullName)}</div>
+            <div class="text-[10px] text-slate-400 font-mono">${escapeHtml(e.employeeCode || 'EMP')} · ${escapeHtml(e.department || 'Staff')}</div>
+          </td>
+          <td class="text-center">
+            <select onchange="onRollcallTimeChange(this)" class="rc-status border border-slate-300 rounded-lg px-2 py-1 text-xs font-bold bg-white text-slate-900">
+              <option value="PRESENT" ${status === 'PRESENT' ? 'selected' : ''}>Present</option>
+              <option value="FIELD_PORT" ${status === 'FIELD_PORT' ? 'selected' : ''}>Field / Port</option>
+              <option value="LATE" ${status === 'LATE' ? 'selected' : ''}>Late</option>
+              <option value="HALF_DAY" ${status === 'HALF_DAY' ? 'selected' : ''}>Half Day</option>
+              <option value="ABSENT" ${status === 'ABSENT' ? 'selected' : ''}>Absent</option>
+              <option value="ON_LEAVE" ${status === 'ON_LEAVE' ? 'selected' : ''}>On Leave</option>
+              <option value="HOLIDAY" ${status === 'HOLIDAY' ? 'selected' : ''}>Holiday</option>
+            </select>
+          </td>
+          <td class="text-center"><input type="time" onchange="onRollcallTimeChange(this)" value="${isOff ? '' : (log.checkIn || '08:30')}" ${isOff ? 'disabled' : ''} class="rc-in border border-slate-300 rounded px-2 py-1 text-xs font-mono font-semibold text-slate-800"></td>
+          <td class="text-center"><input type="time" onchange="onRollcallTimeChange(this)" value="${isOff ? '' : (log.checkOut || '17:30')}" ${isOff ? 'disabled' : ''} class="rc-out border border-slate-300 rounded px-2 py-1 text-xs font-mono font-semibold text-slate-800"></td>
+          <td class="text-center"><input type="number" min="0" value="${Number(log.lateMinutes || 0)}" ${isOff ? 'disabled' : ''} class="rc-late border border-slate-300 rounded px-2 py-1 text-xs w-16 text-center font-bold text-amber-700"></td>
+          <td class="text-center font-mono text-[11px] font-semibold text-slate-600 rc-hrs">${hrs.toFixed(2)} h</td>
+          <td><input type="text" placeholder="Notes..." value="${escapeHtml(log.notes || '')}" class="rc-notes border border-slate-300 rounded px-2.5 py-1 text-xs w-full"></td>
+        </tr>`;
+      }).join('');
   }
 
-  // Monthly Summary Tab (Exact Match to Image 3)
+  // Tab 3: Monthly Summary (Real counts — NO || 1 bug, NO 'Mechanic' fallback)
   const sumHead = document.getElementById('hrAttSumHead');
   const sumBody = document.getElementById('hrAttSumBody');
   if (sumHead && sumBody) {
-    sumHead.innerHTML = `<tr class="bg-slate-50 border-b border-slate-200 text-[11px] font-bold text-slate-700">
-      <th class="py-2.5 px-4">Code</th>
-      <th class="py-2.5 px-4">Employee</th>
-      <th class="py-2.5 px-4">Department</th>
-      <th class="py-2.5 px-4 text-center">Present</th>
-      <th class="py-2.5 px-4 text-center">Late</th>
-      <th class="py-2.5 px-4 text-center">Absent</th>
-      <th class="py-2.5 px-4 text-center">Half</th>
-      <th class="py-2.5 px-4 text-center">Leave</th>
-      <th class="py-2.5 px-4 text-right">Total Late (m)</th>
+    sumHead.innerHTML = `<tr>
+      <th>Code</th><th>Employee</th><th>Department</th><th class="text-center">Present</th><th class="text-center">Late</th><th class="text-center">Absent</th><th class="text-center">Half-Day</th><th class="text-center">On Leave</th><th class="text-right">Late (m)</th><th class="text-right">Worked Hrs</th>
     </tr>`;
+    const curMonth = monthInp?.value || eth.dateStr.slice(0, 7);
+    const deptF = (deptSel?.value || '').toLowerCase();
+    const emps = (cachedHrData.employees || []).filter(e => {
+      if (deptF && (e.department || '').toLowerCase() !== deptF) return false;
+      if (!q) return true;
+      return (e.fullName || '').toLowerCase().includes(q) || (e.employeeCode || '').toLowerCase().includes(q) || (e.department || '').toLowerCase().includes(q);
+    });
 
-    const curMonth = new Date().toISOString().slice(0, 7);
-    const emps = cachedHrData.employees || [];
+    sumBody.innerHTML = emps.length === 0
+      ? `<tr><td colspan="10" class="py-8 text-center text-slate-400">No employees match your filter.</td></tr>`
+      : emps.map(e => {
+        const logs = (cachedHrData.attendance || []).filter(a => ((a.employeeId && a.employeeId === e.id) || (a.employeeName || '').toLowerCase() === (e.fullName || '').toLowerCase()) && String(a.date || '').startsWith(curMonth));
+        const p = logs.filter(a => ['PRESENT', 'PRESENT_OFFICE', 'FIELD_PORT'].includes((a.status || '').toUpperCase())).length;
+        const l = logs.filter(a => (a.status || '').toUpperCase() === 'LATE').length;
+        const ab = logs.filter(a => (a.status || '').toUpperCase() === 'ABSENT').length;
+        const half = logs.filter(a => (a.status || '').toUpperCase() === 'HALF_DAY').length;
+        const lv = logs.filter(a => (a.status || '').toUpperCase() === 'ON_LEAVE').length;
+        const totalLateMin = logs.reduce((s, a) => s + Number(a.lateMinutes || 0), 0);
+        const totalHrs = logs.reduce((s, a) => s + Number(a.workedHours || 0), 0);
 
-    sumBody.innerHTML = emps.map(e => {
-      const logs = (cachedHrData.attendance || []).filter(a => (a.employeeId === e.id || a.employeeName === e.fullName) && String(a.date || '').startsWith(curMonth));
-      const p = logs.filter(a => ['PRESENT', 'PRESENT_OFFICE', 'FIELD_PORT'].includes(a.status)).length || 1;
-      const l = logs.filter(a => a.status === 'LATE').length;
-      const ab = logs.filter(a => a.status === 'ABSENT').length;
-      const half = logs.filter(a => a.status === 'HALF_DAY').length;
-      const lv = logs.filter(a => a.status === 'ON_LEAVE').length;
-      const totalLateMin = logs.reduce((s, a) => s + (Number(a.lateMinutes) || 0), 0);
-
-      return `<tr class="hover:bg-slate-50 border-b border-slate-100">
-        <td class="py-2.5 px-4 font-mono font-black text-slate-900">${escapeHtml(e.employeeCode || 'EMP-1001')}</td>
-        <td class="py-2.5 px-4 font-bold text-slate-900">${escapeHtml(e.fullName)}</td>
-        <td class="py-2.5 px-4 text-slate-700 font-semibold">${escapeHtml(e.roleTitle || e.department || 'Mechanic')}</td>
-        <td class="py-2.5 px-4 text-center text-emerald-700 font-bold">${p}</td>
-        <td class="py-2.5 px-4 text-center text-amber-600 font-bold">${l}</td>
-        <td class="py-2.5 px-4 text-center text-rose-600 font-bold">${ab}</td>
-        <td class="py-2.5 px-4 text-center text-sky-600 font-bold">${half}</td>
-        <td class="py-2.5 px-4 text-center text-purple-600 font-bold">${lv}</td>
-        <td class="py-2.5 px-4 text-right font-mono font-black ${totalLateMin > 0 ? 'text-rose-600' : 'text-slate-400'}">${totalLateMin}</td>
-      </tr>`;
-    }).join('');
+        return `<tr class="hover:bg-slate-50">
+          <td class="font-mono font-bold text-[#0284c7]">${escapeHtml(e.employeeCode || 'EMP')}</td>
+          <td class="font-bold text-slate-900">${escapeHtml(e.fullName)}</td>
+          <td class="text-slate-600">${escapeHtml(e.department || '—')}</td>
+          <td class="text-center text-emerald-700 font-bold">${p}</td>
+          <td class="text-center text-amber-600 font-bold">${l}</td>
+          <td class="text-center text-rose-600 font-bold">${ab}</td>
+          <td class="text-center text-sky-600 font-bold">${half}</td>
+          <td class="text-center text-indigo-600 font-bold">${lv}</td>
+          <td class="text-right font-mono font-bold ${totalLateMin > 0 ? 'text-rose-600' : 'text-slate-400'}">${totalLateMin}</td>
+          <td class="text-right font-mono font-semibold text-slate-700">${totalHrs.toFixed(1)}h</td>
+        </tr>`;
+      }).join('');
   }
+  if (typeof refreshIcons === 'function') refreshIcons();
 }
 
 function renderDehabExtendedHrPages() {

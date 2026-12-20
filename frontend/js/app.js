@@ -3280,30 +3280,8 @@ function renderAllHrPages() {
   // 7. Attendance Terminal
   if (typeof renderAttendanceViews === 'function') renderAttendanceViews();
 
-  // 8. Leave Management
-  const lvHead = document.getElementById('hrLeaveHead');
-  const lvBody = document.getElementById('hrLeaveBody');
-  if (lvHead && lvBody) {
-    lvHead.innerHTML = `<tr class="bg-slate-50 border-b border-slate-200 text-[11px] font-bold text-slate-700">
-      <th class="py-3 px-4">Employee</th><th class="py-3 px-4">Type</th><th class="py-3 px-4">Dates (Days)</th><th class="py-3 px-4">Reason</th><th class="py-3 px-4 text-center">Status</th><th class="py-3 px-4 text-right">Actions</th>
-    </tr>`;
-    const list = cachedHrData.leaveRequests || [];
-    lvBody.innerHTML = list.length === 0
-      ? `<tr><td colspan="6" class="py-8 text-center text-slate-400">No leave requests submitted yet.</td></tr>`
-      : list.map(l => {
-        const badge = l.status === 'APPROVED' ? 'badge-paid' : (l.status === 'REJECTED' ? 'bg-rose-100 text-rose-700 px-2 py-0.5 rounded-full text-[10px] font-bold' : 'badge-held');
-        return `<tr class="hover:bg-slate-50">
-          <td class="py-3 px-4 font-bold text-slate-900">${l.employeeName}</td><td class="py-3 px-4">${l.leaveType}</td>
-          <td class="py-3 px-4">${l.startDate} ➔ ${l.endDate} <span class="font-bold">(${l.days}d)</span></td>
-          <td class="py-3 px-4 text-slate-600">${l.reason || '—'}</td>
-          <td class="py-3 px-4 text-center"><span class="badge-pill ${badge}">${l.status}</span></td>
-          <td class="py-3 px-4 text-right space-x-2">
-            ${l.status === 'PENDING' ? `<button onclick="updateLeaveStatus('${l.id}','APPROVED')" class="text-emerald-600 hover:underline font-bold cursor-pointer">Approve</button><button onclick="updateLeaveStatus('${l.id}','REJECTED')" class="text-amber-600 hover:underline font-bold cursor-pointer">Reject</button>` : ''}
-            <button onclick="deleteHrItem('leave','${l.id}')" class="text-rose-500 hover:underline font-bold cursor-pointer">Delete</button>
-          </td>
-        </tr>`;
-      }).join('');
-  }
+  // 8. Leave Management (Requests + Balances + KPIs)
+  renderHrLeaveView();
 
   // 9. Payroll (Batch) — Exact Image 2 Columns
   const pbHead = document.getElementById('hrPayBatchHead');
@@ -3353,49 +3331,11 @@ function renderAllHrPages() {
       </tr>`).join('');
   }
 
-  // 11. Overtime (OT) (Exact Dehab columns)
-  const otHead = document.getElementById('hrOtHead');
-  const otBody = document.getElementById('hrOtBody');
-  if (otHead && otBody) {
-    otHead.innerHTML = `<tr class="bg-slate-50 border-b border-slate-200 text-[11px] font-bold text-slate-700">
-      <th class="py-3 px-4">Date</th><th class="py-3 px-4">Employee</th><th class="py-3 px-4">Hours</th><th class="py-3 px-4">Rate</th><th class="py-3 px-4">OT Pay (ETB)</th><th class="py-3 px-4">Reason</th><th class="py-3 px-4">Status</th><th class="py-3 px-4 text-right">Actions</th>
-    </tr>`;
-    const list = cachedHrData.overtime || [];
-    const rateLabel = (m) => Number(m) === 1.75 ? 'Night (1.75x)' : (Number(m) === 2 ? 'Weekend (2.0x)' : (Number(m) === 2.5 ? 'Holiday (2.5x)' : 'Normal Day (1.5x)'));
-    otBody.innerHTML = list.length === 0
-      ? `<tr><td colspan="8" class="py-8 text-center text-slate-400">No overtime hours logged yet.</td></tr>`
-      : list.map(ot => `<tr class="hover:bg-slate-50">
-        <td class="py-3 px-4 text-slate-700">${ot.date}</td>
-        <td class="py-3 px-4 font-semibold text-slate-900">${ot.employeeName}</td>
-        <td class="py-3 px-4">${ot.hours} hrs</td>
-        <td class="py-3 px-4">${rateLabel(ot.multiplier)}</td>
-        <td class="py-3 px-4 font-bold text-[#0d6efd] tabular-nums">ETB ${Number(ot.otPayEtb || 0).toLocaleString()}</td>
-        <td class="py-3 px-4 text-slate-600">${ot.reason || '-'}</td>
-        <td class="py-3 px-4"><span class="px-2 py-0.5 rounded bg-emerald-600 text-white font-bold text-[10px]">${ot.status || 'APPROVED'}</span></td>
-        <td class="py-3 px-4 text-right"><button onclick="deleteHrItem('overtime','${ot.id}')" class="text-rose-500 hover:underline font-bold cursor-pointer">Delete</button></td>
-      </tr>`).join('');
-  }
+  // 11. Overtime (OT) — KPIs + Filters + Approval Workflow
+  renderHrOvertimeTable();
 
-  // 12. Absence Tracking (Exact Dehab columns)
-  const absHead = document.getElementById('hrAbsHead');
-  const absBody = document.getElementById('hrAbsBody');
-  if (absHead && absBody) {
-    absHead.innerHTML = `<tr class="bg-slate-50 border-b border-slate-200 text-[11px] font-bold text-slate-700">
-      <th class="py-3 px-4">Date</th><th class="py-3 px-4">Employee</th><th class="py-3 px-4">Type</th><th class="py-3 px-4">Days</th><th class="py-3 px-4">Deduct from Salary?</th><th class="py-3 px-4">Notes</th><th class="py-3 px-4 text-right">Actions</th>
-    </tr>`;
-    const list = cachedHrData.absences || [];
-    absBody.innerHTML = list.length === 0
-      ? `<tr><td colspan="7" class="py-8 text-center text-slate-400">No absence records found.</td></tr>`
-      : list.map(ab => `<tr class="hover:bg-slate-50">
-        <td class="py-3 px-4 text-slate-600">${ab.date}</td>
-        <td class="py-3 px-4 font-bold text-slate-900">${ab.employeeName}</td>
-        <td class="py-3 px-4">${ab.absenceType || 'UNEXCUSED'}</td>
-        <td class="py-3 px-4 font-bold">${ab.days}</td>
-        <td class="py-3 px-4">${ab.deductible ? '<span class="px-2 py-0.5 rounded bg-rose-100 text-rose-700 font-bold text-[10px]">YES</span>' : 'No'}</td>
-        <td class="py-3 px-4 text-slate-600">${ab.reason || '—'}</td>
-        <td class="py-3 px-4 text-right"><button onclick="deleteHrItem('absences','${ab.id}')" class="text-rose-500 hover:underline font-bold cursor-pointer">Delete</button></td>
-      </tr>`).join('');
-  }
+  // 12. Absence Tracking — KPIs + Filters + Deduction Preview
+  renderHrAbsencesTable();
 
   // 13. Salary Advances
   const advHead = document.getElementById('hrAdvHead');
@@ -3776,7 +3716,7 @@ function openHrModal(kind, editId = null) {
   document.getElementById('hrModalKind').value = kind;
   const titleEl = document.getElementById('hrModalTitle');
   const fieldsEl = document.getElementById('hrModalFields');
-  const empOptions = (cachedHrData.employees || []).map(e => `<option value="${e.id}" data-name="${e.fullName}" data-rate="${e.commissionPerContainer || 0}">${e.fullName} (${e.payType || 'SALARIED'})</option>`).join('');
+  const empOptions = (cachedHrData.employees || []).map(e => `<option value="${e.id}" data-name="${escapeHtml(e.fullName)}" data-rate="${e.commissionPerContainer || 0}" data-salary="${Number(e.basicSalary || 0)}">${escapeHtml(e.employeeCode || 'EMP')} — ${escapeHtml(e.fullName)} (${escapeHtml(e.payType || 'SALARIED')})</option>`).join('');
 
   if (kind === 'employee') {
     titleEl.textContent = 'Add New Employee (Office or Commission)';
@@ -3880,35 +3820,53 @@ function openHrModal(kind, editId = null) {
       <div><label class="block font-bold mb-1">Description</label><input id="hrAlwDesc" value="${escapeHtml(existing?.description || '')}" class="w-full border border-slate-300 rounded-lg px-3 py-2"></div>
     `;
   } else if (kind === 'attendance') {
-    titleEl.textContent = 'Log Daily Attendance';
-    const today = new Date().toISOString().slice(0, 10);
+    const existing = hrModalEditId ? (cachedHrData.attendance || []).find(x => x.id === hrModalEditId) : null;
+    titleEl.textContent = existing ? `Edit Attendance — ${existing.employeeName}` : 'Log Daily Attendance';
+    const today = (typeof getEthTodayClient === 'function' ? getEthTodayClient().dateStr : new Date().toISOString().slice(0, 10));
+    const selOpts = (cachedHrData.employees || []).map(e => `<option value="${e.id}" data-name="${escapeHtml(e.fullName)}" ${existing && (existing.employeeId === e.id || existing.employeeName === e.fullName) ? 'selected' : ''}>${escapeHtml(e.employeeCode || 'EMP')} — ${escapeHtml(e.fullName)}</option>`).join('');
+    const curSt = ((existing?.status || 'PRESENT') === 'PRESENT_OFFICE' ? 'PRESENT' : (existing?.status || 'PRESENT')).toUpperCase();
     fieldsEl.innerHTML = `
-      <div><label class="block font-bold mb-1">Employee *</label><select id="hrAttEmp" class="w-full border border-slate-300 rounded-lg px-3 py-2 bg-white">${empOptions || '<option value="">Add employees first</option>'}</select></div>
-      <div class="grid grid-cols-2 gap-2">
-        <div><label class="block font-bold mb-1">Date</label><input type="date" id="hrAttDate" value="${today}" class="w-full border border-slate-300 rounded-lg px-3 py-2"></div>
-        <div><label class="block font-bold mb-1">Status</label><select id="hrAttStatus" class="w-full border border-slate-300 rounded-lg px-3 py-2 bg-white"><option value="PRESENT_OFFICE">Present (Office)</option><option value="FIELD_PORT">Field / Port Duty</option><option value="LATE">Late</option><option value="ABSENT">Absent</option><option value="ON_LEAVE">On Leave</option></select></div>
+      <div><label class="block font-bold mb-1">Employee *</label><select id="hrAttEmp" ${existing ? 'disabled' : ''} class="w-full border border-slate-300 rounded-lg px-3 py-2 bg-white">${selOpts || '<option value="">Add employees first</option>'}</select></div>
+      <div class="grid grid-cols-2 gap-3">
+        <div><label class="block font-bold mb-1">Date</label><input type="date" id="hrAttDate" value="${existing?.date || today}" class="w-full border border-slate-300 rounded-lg px-3 py-2"></div>
+        <div><label class="block font-bold mb-1">Status</label><select id="hrAttStatus" class="w-full border border-slate-300 rounded-lg px-3 py-2 bg-white">
+          <option value="PRESENT" ${curSt === 'PRESENT' ? 'selected' : ''}>Present (Office)</option>
+          <option value="FIELD_PORT" ${curSt === 'FIELD_PORT' ? 'selected' : ''}>Field / Port Duty</option>
+          <option value="LATE" ${curSt === 'LATE' ? 'selected' : ''}>Late</option>
+          <option value="HALF_DAY" ${curSt === 'HALF_DAY' ? 'selected' : ''}>Half Day</option>
+          <option value="ABSENT" ${curSt === 'ABSENT' ? 'selected' : ''}>Absent</option>
+          <option value="ON_LEAVE" ${curSt === 'ON_LEAVE' ? 'selected' : ''}>On Leave</option>
+          <option value="HOLIDAY" ${curSt === 'HOLIDAY' ? 'selected' : ''}>Holiday</option>
+        </select></div>
       </div>
-      <div class="grid grid-cols-3 gap-2">
-        <div><label class="block font-bold mb-1">Location</label><input id="hrAttLoc" value="Addis Office" class="w-full border border-slate-300 rounded-lg px-3 py-2"></div>
-        <div><label class="block font-bold mb-1">Check In</label><input type="time" id="hrAttIn" value="08:30" class="w-full border border-slate-300 rounded-lg px-3 py-2"></div>
-        <div><label class="block font-bold mb-1">Check Out</label><input type="time" id="hrAttOut" value="17:30" class="w-full border border-slate-300 rounded-lg px-3 py-2"></div>
+      <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
+        <div><label class="block font-bold mb-1">Location</label><input id="hrAttLoc" value="${escapeHtml(existing?.location || existing?.portLocation || 'Addis Office')}" class="w-full border border-slate-300 rounded-lg px-3 py-2"></div>
+        <div><label class="block font-bold mb-1">Check In</label><input type="time" id="hrAttIn" value="${existing?.checkIn ?? '08:30'}" class="w-full border border-slate-300 rounded-lg px-3 py-2"></div>
+        <div><label class="block font-bold mb-1">Check Out</label><input type="time" id="hrAttOut" value="${existing?.checkOut ?? '17:30'}" class="w-full border border-slate-300 rounded-lg px-3 py-2"></div>
+        <div><label class="block font-bold mb-1">Late (min)</label><input type="number" id="hrAttLate" min="0" value="${existing?.lateMinutes ?? 0}" class="w-full border border-slate-300 rounded-lg px-3 py-2"></div>
       </div>
+      <div><label class="block font-bold mb-1">Notes</label><input id="hrAttNotes" value="${escapeHtml(existing?.notes || '')}" class="w-full border border-slate-300 rounded-lg px-3 py-2" placeholder="Optional remarks"></div>
     `;
   } else if (kind === 'leave') {
-    titleEl.textContent = 'New Leave Request';
-    const today = new Date().toISOString().slice(0, 10);
+    const existing = hrModalEditId ? (cachedHrData.leaveRequests || []).find(x => x.id === hrModalEditId) : null;
+    titleEl.textContent = existing ? `Edit Leave Request — ${existing.employeeName}` : 'New Leave Request';
+    const today = (typeof getEthTodayClient === 'function' ? getEthTodayClient().dateStr : new Date().toISOString().slice(0, 10));
+    const lvEmpOpts = (cachedHrData.employees || []).map(e => `<option value="${e.id}" data-name="${escapeHtml(e.fullName)}" ${existing && (existing.employeeId === e.id || existing.employeeName === e.fullName) ? 'selected' : ''}>${escapeHtml(e.employeeCode || 'EMP')} — ${escapeHtml(e.fullName)}</option>`).join('');
+    const lvTypes = ['Annual Leave', 'Sick Leave', 'Maternity Leave', 'Paternity Leave', 'Marriage / Bereavement', 'Emergency Leave', 'Unpaid Leave'];
     fieldsEl.innerHTML = `
-      <div><label class="block font-bold mb-1">Employee *</label><select id="hrLvEmp" class="w-full border border-slate-300 rounded-lg px-3 py-2 bg-white">${empOptions || '<option value="">Add employees first</option>'}</select></div>
-      <div class="grid grid-cols-2 gap-2">
-        <div><label class="block font-bold mb-1">Leave Type</label><select id="hrLvType" class="w-full border border-slate-300 rounded-lg px-3 py-2 bg-white"><option>Annual</option><option>Sick</option><option>Emergency</option><option>Unpaid</option></select></div>
-        <div><label class="block font-bold mb-1">Days</label><input type="number" id="hrLvDays" value="1" min="1" class="w-full border border-slate-300 rounded-lg px-3 py-2"></div>
+      <div><label class="block font-bold mb-1">Employee *</label><select id="hrLvEmp" onchange="onHrLeaveModalChange()" ${existing ? 'disabled' : ''} class="w-full border border-slate-300 rounded-lg px-3 py-2 bg-white">${lvEmpOpts || '<option value="">Add employees first</option>'}</select></div>
+      <div class="grid grid-cols-2 gap-3">
+        <div><label class="block font-bold mb-1">Leave Type</label><select id="hrLvType" onchange="onHrLeaveModalChange()" class="w-full border border-slate-300 rounded-lg px-3 py-2 bg-white">${lvTypes.map(t => `<option value="${t}" ${(existing?.leaveType || 'Annual Leave') === t ? 'selected' : ''}>${t}</option>`).join('')}</select></div>
+        <div><label class="block font-bold mb-1">Total Days</label><input type="number" id="hrLvDays" value="${existing?.days ?? 1}" min="0.5" step="0.5" oninput="onHrLeaveModalChange(true)" class="w-full border border-slate-300 rounded-lg px-3 py-2 font-bold"></div>
       </div>
-      <div class="grid grid-cols-2 gap-2">
-        <div><label class="block font-bold mb-1">Start Date</label><input type="date" id="hrLvStart" value="${today}" class="w-full border border-slate-300 rounded-lg px-3 py-2"></div>
-        <div><label class="block font-bold mb-1">End Date</label><input type="date" id="hrLvEnd" value="${today}" class="w-full border border-slate-300 rounded-lg px-3 py-2"></div>
+      <div class="grid grid-cols-2 gap-3">
+        <div><label class="block font-bold mb-1">Start Date *</label><input type="date" id="hrLvStart" value="${existing?.startDate || today}" onchange="onHrLeaveModalChange()" class="w-full border border-slate-300 rounded-lg px-3 py-2"></div>
+        <div><label class="block font-bold mb-1">End Date *</label><input type="date" id="hrLvEnd" value="${existing?.endDate || today}" onchange="onHrLeaveModalChange()" class="w-full border border-slate-300 rounded-lg px-3 py-2"></div>
       </div>
-      <div><label class="block font-bold mb-1">Reason</label><input id="hrLvReason" class="w-full border border-slate-300 rounded-lg px-3 py-2" placeholder="Optional reason"></div>
+      <div id="hrLvBalanceBox" class="px-3 py-2 rounded-lg bg-sky-50 border border-sky-200 text-xs text-slate-700"></div>
+      <div><label class="block font-bold mb-1">Reason</label><textarea id="hrLvReason" rows="2" class="w-full border border-slate-300 rounded-lg px-3 py-2" placeholder="Reason for leave request...">${escapeHtml(existing?.reason || '')}</textarea></div>
     `;
+    setTimeout(() => onHrLeaveModalChange(Boolean(existing)), 15);
   } else if (kind === 'payroll') {
     titleEl.textContent = 'Generate Payroll';
     const curMonth = new Date().toISOString().slice(0, 7);
@@ -4036,33 +3994,58 @@ function openHrModal(kind, editId = null) {
       <div><label class="block font-bold mb-1">Description</label><textarea id="hrDepDesc" rows="2" class="w-full border border-slate-300 rounded-lg px-3 py-2">${escapeHtml(existing?.description || '')}</textarea></div>
     `;
   } else if (kind === 'overtime') {
-    titleEl.textContent = 'Log Overtime (OT)';
-    const today = new Date().toISOString().slice(0, 10);
+    const existing = hrModalEditId ? (cachedHrData.overtime || []).find(x => x.id === hrModalEditId) : null;
+    titleEl.textContent = existing ? `Edit Overtime — ${existing.employeeName}` : 'Log Overtime (OT)';
+    const today = (typeof getEthTodayClient === 'function' ? getEthTodayClient().dateStr : new Date().toISOString().slice(0, 10));
+    const otEmpOpts = (cachedHrData.employees || []).map(e => `<option value="${e.id}" data-name="${escapeHtml(e.fullName)}" data-salary="${Number(e.basicSalary || 0)}" ${existing && (existing.employeeId === e.id || existing.employeeName === e.fullName) ? 'selected' : ''}>${escapeHtml(e.employeeCode || 'EMP')} — ${escapeHtml(e.fullName)}</option>`).join('');
     fieldsEl.innerHTML = `
-      <div><label class="block font-bold mb-1">Employee *</label><select id="hrOtEmp" class="w-full border border-slate-300 rounded-lg px-3 py-2 bg-white">${empOptions || '<option value="">Add employees first</option>'}</select></div>
-      <div class="grid grid-cols-3 gap-2">
-        <div><label class="block font-bold mb-1">Date</label><input type="date" id="hrOtDate" value="${today}" class="w-full border border-slate-300 rounded-lg px-3 py-2"></div>
-        <div><label class="block font-bold mb-1">Hours *</label><input type="number" id="hrOtHours" value="2" step="0.5" class="w-full border border-slate-300 rounded-lg px-3 py-2"></div>
-        <div><label class="block font-bold mb-1">Rate (Ethiopian Law)</label><select id="hrOtMult" class="w-full border border-slate-300 rounded-lg px-3 py-2 bg-white"><option value="1.5">Normal Day (1.5x)</option><option value="1.75">Night OT (1.75x)</option><option value="2">Weekend (2.0x)</option><option value="2.5">Public Holiday (2.5x)</option></select></div>
+      <div><label class="block font-bold mb-1">Employee *</label><select id="hrOtEmp" onchange="onHrOtCalcChange(true)" ${existing ? 'disabled' : ''} class="w-full border border-slate-300 rounded-lg px-3 py-2 bg-white">${otEmpOpts || '<option value="">Add employees first</option>'}</select></div>
+      <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
+        <div><label class="block font-bold mb-1">Date</label><input type="date" id="hrOtDate" value="${existing?.date || today}" class="w-full border border-slate-300 rounded-lg px-3 py-2"></div>
+        <div><label class="block font-bold mb-1">Hours *</label><input type="number" id="hrOtHours" value="${existing?.hours ?? 2}" min="0.5" step="0.5" oninput="onHrOtCalcChange(false)" class="w-full border border-slate-300 rounded-lg px-3 py-2 font-bold"></div>
+        <div><label class="block font-bold mb-1">Hourly Rate (ETB)</label><input type="number" id="hrOtHourly" value="${existing?.hourlyRate ?? ''}" step="0.01" oninput="onHrOtCalcChange(false)" placeholder="Auto (Basic/176)" class="w-full border border-slate-300 rounded-lg px-3 py-2"></div>
+        <div><label class="block font-bold mb-1">Law Multiplier</label><select id="hrOtMult" onchange="onHrOtCalcChange(false)" class="w-full border border-slate-300 rounded-lg px-3 py-2 bg-white">
+          <option value="1.5" ${Number(existing?.multiplier || 1.5) === 1.5 ? 'selected' : ''}>Normal Day (1.5x)</option>
+          <option value="1.75" ${Number(existing?.multiplier) === 1.75 ? 'selected' : ''}>Night OT (1.75x)</option>
+          <option value="2" ${Number(existing?.multiplier) === 2 ? 'selected' : ''}>Rest Day / Sun (2.0x)</option>
+          <option value="2.5" ${Number(existing?.multiplier) === 2.5 ? 'selected' : ''}>Public Holiday (2.5x)</option>
+        </select></div>
       </div>
-      <div><label class="block font-bold mb-1">Reason / Task</label><input id="hrOtReason" class="w-full border border-slate-300 rounded-lg px-3 py-2" placeholder="e.g. Urgent Customs Declaration"></div>
+      <div id="hrOtPreviewBox" class="px-3 py-2.5 rounded-lg bg-sky-50 border border-sky-200 text-xs text-slate-800 font-semibold"></div>
+      <div class="grid grid-cols-3 gap-3">
+        <div><label class="block font-bold mb-1">Status</label><select id="hrOtStatus" class="w-full border border-slate-300 rounded-lg px-3 py-2 bg-white">
+          <option value="PENDING" ${(existing?.status || 'PENDING') === 'PENDING' ? 'selected' : ''}>Pending Approval</option>
+          <option value="APPROVED" ${existing?.status === 'APPROVED' ? 'selected' : ''}>Approved</option>
+          <option value="REJECTED" ${existing?.status === 'REJECTED' ? 'selected' : ''}>Rejected</option>
+        </select></div>
+        <div class="col-span-2"><label class="block font-bold mb-1">Reason / Task</label><input id="hrOtReason" value="${escapeHtml(existing?.reason || '')}" class="w-full border border-slate-300 rounded-lg px-3 py-2" placeholder="e.g. Urgent Customs Declaration"></div>
+      </div>
     `;
+    setTimeout(() => onHrOtCalcChange(!existing), 15);
   } else if (kind === 'absence') {
-    titleEl.textContent = 'Record Absence';
-    const today = new Date().toISOString().slice(0, 10);
+    const existing = hrModalEditId ? (cachedHrData.absences || []).find(x => x.id === hrModalEditId) : null;
+    titleEl.textContent = existing ? `Edit Absence — ${existing.employeeName}` : 'Record Absence';
+    const today = (typeof getEthTodayClient === 'function' ? getEthTodayClient().dateStr : new Date().toISOString().slice(0, 10));
+    const absEmpOpts = (cachedHrData.employees || []).map(e => `<option value="${e.id}" data-name="${escapeHtml(e.fullName)}" data-salary="${Number(e.basicSalary || 0)}" ${existing && (existing.employeeId === e.id || existing.employeeName === e.fullName) ? 'selected' : ''}>${escapeHtml(e.employeeCode || 'EMP')} — ${escapeHtml(e.fullName)}</option>`).join('');
+    const absTypes = [
+      ['UNEXCUSED', 'Unexcused'], ['SICK_UNPAID', 'Sick (Unpaid)'], ['UNPAID_LEAVE', 'Unpaid Leave'],
+      ['PERSONAL', 'Personal'], ['LATE_PENALTY', 'Late Penalty'], ['EXCUSED', 'Excused']
+    ];
     fieldsEl.innerHTML = `
-      <div><label class="block font-bold mb-1">Employee *</label><select id="hrAbsEmp" class="w-full border border-slate-300 rounded-lg px-3 py-2 bg-white">${empOptions || '<option value="">Add employees first</option>'}</select></div>
-      <div class="grid grid-cols-3 gap-2">
-        <div><label class="block font-bold mb-1">Date</label><input type="date" id="hrAbsDate" value="${today}" class="w-full border border-slate-300 rounded-lg px-3 py-2"></div>
-        <div><label class="block font-bold mb-1">Type</label><select id="hrAbsType" class="w-full border border-slate-300 rounded-lg px-3 py-2 bg-white"><option value="UNEXCUSED">Unexcused</option><option value="SICK_UNPAID">Sick (Unpaid)</option><option value="PERSONAL">Personal</option><option value="OTHER">Other</option></select></div>
-        <div><label class="block font-bold mb-1">Days</label><input type="number" id="hrAbsDays" value="1" min="0.5" step="0.5" class="w-full border border-slate-300 rounded-lg px-3 py-2"></div>
+      <div><label class="block font-bold mb-1">Employee *</label><select id="hrAbsEmp" onchange="onHrAbsCalcChange()" ${existing ? 'disabled' : ''} class="w-full border border-slate-300 rounded-lg px-3 py-2 bg-white">${absEmpOpts || '<option value="">Add employees first</option>'}</select></div>
+      <div class="grid grid-cols-3 gap-3">
+        <div><label class="block font-bold mb-1">Date *</label><input type="date" id="hrAbsDate" value="${existing?.date || today}" class="w-full border border-slate-300 rounded-lg px-3 py-2"></div>
+        <div><label class="block font-bold mb-1">Type</label><select id="hrAbsType" class="w-full border border-slate-300 rounded-lg px-3 py-2 bg-white">${absTypes.map(([v, l]) => `<option value="${v}" ${(existing?.absenceType || 'UNEXCUSED') === v ? 'selected' : ''}>${l}</option>`).join('')}</select></div>
+        <div><label class="block font-bold mb-1">Days</label><input type="number" id="hrAbsDays" value="${existing?.days ?? 1}" min="0.5" step="0.5" oninput="onHrAbsCalcChange()" class="w-full border border-slate-300 rounded-lg px-3 py-2 font-bold"></div>
       </div>
-      <div class="flex items-center gap-2 bg-rose-50 border border-rose-200 rounded-lg p-2.5">
-        <input type="checkbox" id="hrAbsDed" checked class="w-4 h-4 accent-rose-600">
-        <label for="hrAbsDed" class="font-semibold text-rose-900 cursor-pointer">Deduct from Salary (Monthly Batch Payroll)</label>
-      </div>
-      <div><label class="block font-bold mb-1">Notes</label><input id="hrAbsReason" class="w-full border border-slate-300 rounded-lg px-3 py-2" placeholder="Optional"></div>
+      <label class="flex items-center gap-2 bg-rose-50 border border-rose-200 rounded-lg p-2.5 text-xs font-semibold text-rose-900 cursor-pointer">
+        <input type="checkbox" id="hrAbsDed" onchange="onHrAbsCalcChange()" ${existing ? (existing.deductible !== false ? 'checked' : '') : 'checked'} class="w-4 h-4 accent-rose-600">
+        <span>Deduct from Salary (Monthly Batch Payroll)</span>
+      </label>
+      <div id="hrAbsPreviewBox" class="px-3 py-2 rounded-lg bg-slate-50 border border-slate-200 text-xs text-slate-700 font-semibold"></div>
+      <div><label class="block font-bold mb-1">Notes</label><input id="hrAbsReason" value="${escapeHtml(existing?.reason || '')}" class="w-full border border-slate-300 rounded-lg px-3 py-2" placeholder="Optional"></div>
     `;
+    setTimeout(onHrAbsCalcChange, 15);
   } else if (kind === 'advance') {
     titleEl.textContent = 'Issue Staff Salary Advance';
     const today = new Date().toISOString().slice(0, 10);
@@ -4165,7 +4148,7 @@ async function submitHrForm() {
     };
   } else if (kind === 'attendance') {
     const sel = document.getElementById('hrAttEmp');
-    url = '/api/hr/attendance';
+    url = hrModalEditId ? `/api/hr/attendance/${hrModalEditId}` : '/api/hr/attendance';
     payload = {
       employeeId: sel.value,
       employeeName: sel.options[sel.selectedIndex]?.dataset?.name || sel.value,
@@ -4173,11 +4156,13 @@ async function submitHrForm() {
       status: document.getElementById('hrAttStatus').value,
       location: document.getElementById('hrAttLoc').value.trim(),
       checkIn: document.getElementById('hrAttIn').value,
-      checkOut: document.getElementById('hrAttOut').value
+      checkOut: document.getElementById('hrAttOut').value,
+      lateMinutes: Number(document.getElementById('hrAttLate')?.value || 0),
+      notes: (document.getElementById('hrAttNotes')?.value || '').trim()
     };
   } else if (kind === 'leave') {
     const sel = document.getElementById('hrLvEmp');
-    url = '/api/hr/leave';
+    url = hrModalEditId ? `/api/hr/leave/${hrModalEditId}` : '/api/hr/leave';
     payload = {
       employeeId: sel.value,
       employeeName: sel.options[sel.selectedIndex]?.dataset?.name || sel.value,
@@ -4187,6 +4172,9 @@ async function submitHrForm() {
       endDate: document.getElementById('hrLvEnd').value,
       reason: document.getElementById('hrLvReason').value.trim()
     };
+    if (payload.endDate && payload.startDate && payload.endDate < payload.startDate) {
+      return alert('End Date must be on or after Start Date.');
+    }
   } else if (kind === 'payroll') {
     url = '/api/hr/payroll';
     payload = {
@@ -4247,18 +4235,20 @@ async function submitHrForm() {
     };
   } else if (kind === 'overtime') {
     const sel = document.getElementById('hrOtEmp');
-    url = '/api/hr/overtime';
+    url = hrModalEditId ? `/api/hr/overtime/${hrModalEditId}` : '/api/hr/overtime';
     payload = {
       employeeId: sel.value,
       employeeName: sel.options[sel.selectedIndex]?.dataset?.name || sel.value,
       date: document.getElementById('hrOtDate').value,
       hours: Number(document.getElementById('hrOtHours').value || 0),
+      hourlyRate: Number(document.getElementById('hrOtHourly')?.value || 0),
       multiplier: Number(document.getElementById('hrOtMult').value || 1.5),
+      status: document.getElementById('hrOtStatus')?.value || 'PENDING',
       reason: document.getElementById('hrOtReason').value.trim()
     };
   } else if (kind === 'absence') {
     const sel = document.getElementById('hrAbsEmp');
-    url = '/api/hr/absences';
+    url = hrModalEditId ? `/api/hr/absences/${hrModalEditId}` : '/api/hr/absences';
     payload = {
       employeeId: sel.value,
       employeeName: sel.options[sel.selectedIndex]?.dataset?.name || sel.value,
@@ -4296,7 +4286,7 @@ async function submitHrForm() {
   }
 
   try {
-    const method = (hrModalEditId && ['contract', 'grade', 'allowance', 'department'].includes(kind)) ? 'PUT' : 'POST';
+    const method = (hrModalEditId && ['contract', 'grade', 'allowance', 'department', 'attendance', 'overtime', 'absence', 'leave'].includes(kind)) ? 'PUT' : 'POST';
     const res = await fetch(url, {
       method,
       headers: { 'Content-Type': 'application/json' },
@@ -4316,14 +4306,392 @@ async function submitHrForm() {
   }
 }
 
+// =============================================================================
+// HR PHASE 2: OVERTIME, ABSENCES & LEAVE MANAGEMENT CONTROLLERS
+// =============================================================================
+let activeHrLeaveSubTab = 'requests';
+
+function getFilteredHrOvertime() {
+  const q = (document.getElementById('hrOtSearch')?.value || '').toLowerCase().trim();
+  const m = document.getElementById('hrOtMonthFilter')?.value || '';
+  const stF = (document.getElementById('hrOtStatusFilter')?.value || '').toUpperCase();
+  return (cachedHrData.overtime || []).filter(o => {
+    if (m && !String(o.date || '').startsWith(m)) return false;
+    if (stF && (o.status || 'APPROVED').toUpperCase() !== stF) return false;
+    if (!q) return true;
+    return (o.employeeName || '').toLowerCase().includes(q) || (o.reason || '').toLowerCase().includes(q);
+  });
+}
+
+function renderHrOvertimeTable() {
+  const list = getFilteredHrOvertime();
+  const fmt = (v) => Number(v || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  const totalHrs = list.reduce((s, o) => s + Number(o.hours || 0), 0);
+  const approvedPay = list.filter(o => (o.status || 'APPROVED').toUpperCase() === 'APPROVED').reduce((s, o) => s + Number(o.otPayEtb || 0), 0);
+  const pendingList = list.filter(o => (o.status || '').toUpperCase() === 'PENDING');
+  const pendingPay = pendingList.reduce((s, o) => s + Number(o.otPayEtb || 0), 0);
+  const uniqueStaff = new Set(list.map(o => o.employeeId || (o.employeeName || '').toLowerCase())).size;
+
+  if (document.getElementById('otKpiHours')) document.getElementById('otKpiHours').textContent = totalHrs.toFixed(1);
+  if (document.getElementById('otKpiApprovedPay')) document.getElementById('otKpiApprovedPay').textContent = `${fmt(approvedPay)} ETB`;
+  if (document.getElementById('otKpiPending')) document.getElementById('otKpiPending').textContent = pendingList.length;
+  if (document.getElementById('otKpiPendingSub')) document.getElementById('otKpiPendingSub').textContent = `${fmt(pendingPay)} ETB pending`;
+  if (document.getElementById('otKpiStaffCount')) document.getElementById('otKpiStaffCount').textContent = uniqueStaff;
+
+  const otHead = document.getElementById('hrOtHead');
+  const otBody = document.getElementById('hrOtBody');
+  if (!otHead || !otBody) return;
+  otHead.innerHTML = `<tr>
+    <th>Date</th><th>Employee</th><th class="text-center">Hours</th><th>Law Rate</th><th class="text-right">Hourly Rate</th><th class="text-right">OT Pay (ETB)</th><th>Reason</th><th class="text-center">Status</th><th class="text-right">Actions</th>
+  </tr>`;
+  const rateLabel = (m) => Number(m) === 1.75 ? 'Night (1.75x)' : (Number(m) === 2 ? 'Rest Day (2.0x)' : (Number(m) === 2.5 ? 'Holiday (2.5x)' : 'Normal (1.5x)'));
+  otBody.innerHTML = list.length === 0
+    ? `<tr><td colspan="9" class="py-8 text-center text-slate-400">No overtime records match your filter.</td></tr>`
+    : list.map(ot => {
+      const st = (ot.status || 'APPROVED').toUpperCase();
+      const badgeCls = st === 'APPROVED' ? 'bg-emerald-50 border-emerald-200 text-emerald-700'
+        : st === 'REJECTED' ? 'bg-rose-50 border-rose-200 text-rose-700'
+        : 'bg-amber-50 border-amber-300 text-amber-800';
+      return `<tr class="hover:bg-slate-50">
+        <td class="whitespace-nowrap">${escapeHtml(ot.date)}</td>
+        <td class="font-bold text-slate-900">${escapeHtml(ot.employeeName)}</td>
+        <td class="text-center font-bold">${ot.hours}h</td>
+        <td>${rateLabel(ot.multiplier)}</td>
+        <td class="text-right tabular-nums text-slate-600">${fmt(ot.hourlyRate)}</td>
+        <td class="text-right font-bold text-[#0284c7] tabular-nums">${fmt(ot.otPayEtb)}</td>
+        <td class="text-slate-600">${escapeHtml(ot.reason || '—')}</td>
+        <td class="text-center"><span class="px-2 py-0.5 rounded border text-[10px] font-bold ${badgeCls}">${st}</span></td>
+        <td class="text-right whitespace-nowrap space-x-1.5">
+          ${st === 'PENDING' ? `<button type="button" onclick="updateOvertimeStatus('${ot.id}','APPROVED')" class="text-emerald-600 hover:underline font-bold cursor-pointer">Approve</button><button type="button" onclick="updateOvertimeStatus('${ot.id}','REJECTED')" class="text-amber-600 hover:underline font-bold cursor-pointer">Reject</button>` : ''}
+          <button type="button" onclick="openHrModal('overtime','${ot.id}')" class="text-[#0284c7] hover:underline font-bold cursor-pointer">Edit</button>
+          <button type="button" onclick="deleteHrItem('overtime','${ot.id}')" class="text-rose-500 hover:underline font-bold cursor-pointer">Delete</button>
+        </td>
+      </tr>`;
+    }).join('');
+}
+
+function onHrOtCalcChange(resetHourly = false) {
+  const sel = document.getElementById('hrOtEmp');
+  const hourlyInp = document.getElementById('hrOtHourly');
+  const opt = sel?.options[sel.selectedIndex];
+  const basic = Number(opt?.dataset?.salary || 0);
+  if (resetHourly && hourlyInp) {
+    hourlyInp.value = basic > 0 ? (basic / 176).toFixed(2) : '0';
+  }
+  const hrs = Number(document.getElementById('hrOtHours')?.value || 0);
+  const mult = Number(document.getElementById('hrOtMult')?.value || 1.5);
+  const hourly = Number(hourlyInp?.value || (basic > 0 ? basic / 176 : 0));
+  const est = Math.round(hrs * hourly * mult * 100) / 100;
+  const fmt = (v) => Number(v || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  const box = document.getElementById('hrOtPreviewBox');
+  if (box) {
+    box.innerHTML = `Basic Salary: <strong>${fmt(basic)} ETB</strong> · Calc: <strong>${hrs}h × ${fmt(hourly)} ETB/h × ${mult}x</strong> = <span class="text-[#0284c7] font-extrabold">${fmt(est)} ETB</span>`;
+  }
+}
+
+async function updateOvertimeStatus(id, status) {
+  try {
+    let decisionNote = '';
+    if (status === 'REJECTED') {
+      const note = prompt('Optional rejection reason:');
+      if (note === null) return;
+      decisionNote = note;
+    }
+    const res = await fetch(`/api/hr/overtime/${id}`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ status, decisionNote })
+    });
+    if (res.ok) {
+      showToast(`Overtime marked ${status}.`, status === 'APPROVED' ? 'success' : 'info');
+      await loadHrData();
+    }
+  } catch (err) { console.error(err); }
+}
+
+function exportHrOvertimeCsv() {
+  if (typeof downloadCsv !== 'function') return;
+  const list = getFilteredHrOvertime();
+  if (!list.length) return alert('No overtime records to export.');
+  const headers = ['DATE', 'EMPLOYEE', 'HOURS', 'MULTIPLIER', 'HOURLY RATE (ETB)', 'OT PAY (ETB)', 'STATUS', 'REASON'];
+  const rows = list.map(o => [o.date, o.employeeName, o.hours, o.multiplier, o.hourlyRate, o.otPayEtb, o.status || 'APPROVED', o.reason || '']);
+  downloadCsv(`nohada_hr_overtime_${new Date().toISOString().split('T')[0]}.csv`, headers, rows);
+}
+
+function getFilteredHrAbsences() {
+  const q = (document.getElementById('hrAbsSearch')?.value || '').toLowerCase().trim();
+  const m = document.getElementById('hrAbsMonthFilter')?.value || '';
+  const typeF = (document.getElementById('hrAbsTypeFilter')?.value || '').toUpperCase();
+  return (cachedHrData.absences || []).filter(a => {
+    if (m && !String(a.date || '').startsWith(m)) return false;
+    if (typeF && (a.absenceType || 'UNEXCUSED').toUpperCase() !== typeF) return false;
+    if (!q) return true;
+    return (a.employeeName || '').toLowerCase().includes(q) || (a.reason || '').toLowerCase().includes(q);
+  });
+}
+
+function renderHrAbsencesTable() {
+  const list = getFilteredHrAbsences();
+  const fmt = (v) => Number(v || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  const totalDays = list.reduce((s, a) => s + Number(a.days || 0), 0);
+  const unexcDays = list.filter(a => (a.absenceType || 'UNEXCUSED').toUpperCase() === 'UNEXCUSED').reduce((s, a) => s + Number(a.days || 0), 0);
+  const dedDays = list.filter(a => a.deductible !== false).reduce((s, a) => s + Number(a.days || 0), 0);
+  const dedEtb = list.reduce((s, a) => s + Number(a.deductionEtb || 0), 0);
+
+  if (document.getElementById('absKpiTotalDays')) document.getElementById('absKpiTotalDays').textContent = totalDays;
+  if (document.getElementById('absKpiUnexcused')) document.getElementById('absKpiUnexcused').textContent = unexcDays;
+  if (document.getElementById('absKpiDedDays')) document.getElementById('absKpiDedDays').textContent = dedDays;
+  if (document.getElementById('absKpiDedEtb')) document.getElementById('absKpiDedEtb').textContent = `${fmt(dedEtb)} ETB`;
+
+  const absHead = document.getElementById('hrAbsHead');
+  const absBody = document.getElementById('hrAbsBody');
+  if (!absHead || !absBody) return;
+  absHead.innerHTML = `<tr>
+    <th>Date</th><th>Employee</th><th>Type</th><th class="text-center">Days</th><th class="text-center">Deductible</th><th class="text-right">Est. Deduction (ETB)</th><th class="text-center">Source</th><th>Notes</th><th class="text-right">Actions</th>
+  </tr>`;
+  absBody.innerHTML = list.length === 0
+    ? `<tr><td colspan="9" class="py-8 text-center text-slate-400">No absence records match your filter.</td></tr>`
+    : list.map(ab => {
+      const src = (ab.source || 'MANUAL').toUpperCase();
+      const srcCls = src === 'ATTENDANCE' ? 'bg-amber-50 border-amber-200 text-amber-800'
+        : src === 'UNPAID_LEAVE' ? 'bg-sky-50 border-sky-200 text-[#0284c7]'
+        : 'bg-slate-100 border-slate-200 text-slate-600';
+      return `<tr class="hover:bg-slate-50">
+        <td class="whitespace-nowrap">${escapeHtml(ab.date)}</td>
+        <td class="font-bold text-slate-900">${escapeHtml(ab.employeeName)}</td>
+        <td>${escapeHtml(ab.absenceType || 'UNEXCUSED')}</td>
+        <td class="text-center font-bold">${ab.days}</td>
+        <td class="text-center">${ab.deductible !== false ? '<span class="px-2 py-0.5 rounded bg-rose-50 border border-rose-200 text-rose-700 font-bold text-[10px]">YES</span>' : '<span class="text-slate-400 font-semibold text-[10px]">No</span>'}</td>
+        <td class="text-right font-bold tabular-nums ${ab.deductible !== false ? 'text-rose-700' : 'text-slate-400'}">${ab.deductible !== false ? fmt(ab.deductionEtb || 0) : '0.00'}</td>
+        <td class="text-center"><span class="px-2 py-0.5 rounded border text-[10px] font-bold ${srcCls}">${src}</span></td>
+        <td class="text-slate-600">${escapeHtml(ab.reason || '—')}</td>
+        <td class="text-right whitespace-nowrap space-x-2">
+          <button type="button" onclick="openHrModal('absence','${ab.id}')" class="text-[#0284c7] hover:underline font-bold cursor-pointer">Edit</button>
+          <button type="button" onclick="deleteHrItem('absences','${ab.id}')" class="text-rose-500 hover:underline font-bold cursor-pointer">Delete</button>
+        </td>
+      </tr>`;
+    }).join('');
+}
+
+function onHrAbsCalcChange() {
+  const sel = document.getElementById('hrAbsEmp');
+  const opt = sel?.options[sel.selectedIndex];
+  const basic = Number(opt?.dataset?.salary || 0);
+  const days = Number(document.getElementById('hrAbsDays')?.value || 0);
+  const ded = Boolean(document.getElementById('hrAbsDed')?.checked);
+  const amt = ded ? Math.round(((basic / 30) * days) * 100) / 100 : 0;
+  const fmt = (v) => Number(v || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  const box = document.getElementById('hrAbsPreviewBox');
+  if (box) {
+    box.innerHTML = ded
+      ? `Formula: (${fmt(basic)} Basic ÷ 30) × ${days} day(s) = <strong class="text-rose-700">${fmt(amt)} ETB Deduction</strong>`
+      : `Excused / Non-deductible: <strong>0.00 ETB</strong> deducted from payroll.`;
+  }
+}
+
+function exportHrAbsencesCsv() {
+  if (typeof downloadCsv !== 'function') return;
+  const list = getFilteredHrAbsences();
+  if (!list.length) return alert('No absence records to export.');
+  const headers = ['DATE', 'EMPLOYEE', 'TYPE', 'DAYS', 'DEDUCTIBLE', 'EST. DEDUCTION (ETB)', 'SOURCE', 'NOTES'];
+  const rows = list.map(a => [a.date, a.employeeName, a.absenceType || 'UNEXCUSED', a.days, a.deductible !== false ? 'YES' : 'NO', a.deductionEtb || 0, a.source || 'MANUAL', a.reason || '']);
+  downloadCsv(`nohada_hr_absences_${new Date().toISOString().split('T')[0]}.csv`, headers, rows);
+}
+
+function switchHrLeaveSubTab(tab) {
+  activeHrLeaveSubTab = tab;
+  document.getElementById('lvPane-requests')?.classList.toggle('hidden', tab !== 'requests');
+  document.getElementById('lvPane-balances')?.classList.toggle('hidden', tab !== 'balances');
+  const reqBtn = document.getElementById('lvSubTabBtn-requests');
+  const balBtn = document.getElementById('lvSubTabBtn-balances');
+  if (reqBtn) reqBtn.className = tab === 'requests' ? 'px-3.5 py-1.5 rounded-md bg-white text-[#0284c7] font-bold shadow-2xs cursor-pointer' : 'px-3.5 py-1.5 rounded-md text-slate-600 hover:text-slate-900 font-semibold cursor-pointer';
+  if (balBtn) balBtn.className = tab === 'balances' ? 'px-3.5 py-1.5 rounded-md bg-white text-[#0284c7] font-bold shadow-2xs cursor-pointer' : 'px-3.5 py-1.5 rounded-md text-slate-600 hover:text-slate-900 font-semibold cursor-pointer';
+  renderHrLeaveView();
+}
+
+function getFilteredHrLeaves() {
+  const q = (document.getElementById('hrLvSearch')?.value || '').toLowerCase().trim();
+  const stF = (document.getElementById('hrLvStatusFilter')?.value || '').toUpperCase();
+  const typeF = (document.getElementById('hrLvTypeFilter')?.value || '').toLowerCase();
+  return (cachedHrData.leaveRequests || []).filter(l => {
+    if (stF && (l.status || 'PENDING').toUpperCase() !== stF) return false;
+    if (typeF && (l.leaveType || '').toLowerCase() !== typeF) return false;
+    if (!q) return true;
+    return (l.employeeName || '').toLowerCase().includes(q) || (l.reason || '').toLowerCase().includes(q) || (l.leaveType || '').toLowerCase().includes(q);
+  });
+}
+
+function renderHrLeaveView() {
+  const all = cachedHrData.leaveRequests || [];
+  const curMonth = (typeof getEthTodayClient === 'function' ? getEthTodayClient().dateStr : new Date().toISOString().slice(0, 10)).slice(0, 7);
+  const pendingCnt = all.filter(l => (l.status || 'PENDING').toUpperCase() === 'PENDING').length;
+  const approvedMonth = all.filter(l => (l.status || '').toUpperCase() === 'APPROVED' && String(l.startDate || '').startsWith(curMonth)).length;
+  const rejectedCnt = all.filter(l => (l.status || '').toUpperCase() === 'REJECTED').length;
+
+  if (document.getElementById('lvKpiPending')) document.getElementById('lvKpiPending').textContent = pendingCnt;
+  if (document.getElementById('lvKpiApprovedMonth')) document.getElementById('lvKpiApprovedMonth').textContent = approvedMonth;
+  if (document.getElementById('lvKpiOnLeaveToday')) document.getElementById('lvKpiOnLeaveToday').textContent = cachedHrData.overview?.onLeaveToday || 0;
+  if (document.getElementById('lvKpiRejected')) document.getElementById('lvKpiRejected').textContent = rejectedCnt;
+
+  // Sub-tab 1: Requests
+  const lvHead = document.getElementById('hrLeaveHead');
+  const lvBody = document.getElementById('hrLeaveBody');
+  if (lvHead && lvBody) {
+    const list = getFilteredHrLeaves();
+    lvHead.innerHTML = `<tr>
+      <th>Employee</th><th>Leave Type</th><th>Dates</th><th class="text-center">Days</th><th>Reason / Decision</th><th class="text-center">Status</th><th class="text-right">Actions</th>
+    </tr>`;
+    lvBody.innerHTML = list.length === 0
+      ? `<tr><td colspan="7" class="py-8 text-center text-slate-400">No leave requests match your filter.</td></tr>`
+      : list.map(l => {
+        const st = (l.status || 'PENDING').toUpperCase();
+        const badgeCls = st === 'APPROVED' ? 'bg-emerald-50 border-emerald-200 text-emerald-700'
+          : st === 'REJECTED' ? 'bg-rose-50 border-rose-200 text-rose-700'
+          : 'bg-amber-50 border-amber-300 text-amber-800';
+        const isUnpaid = String(l.leaveType || '').toLowerCase().includes('unpaid');
+        return `<tr class="hover:bg-slate-50">
+          <td class="font-bold text-slate-900">${escapeHtml(l.employeeName)}</td>
+          <td>${escapeHtml(l.leaveType)}${isUnpaid ? ' <span class="px-1.5 py-0.5 rounded bg-rose-50 text-rose-700 text-[9px] font-bold">UNPAID</span>' : ''}</td>
+          <td class="whitespace-nowrap">${escapeHtml(l.startDate)} → ${escapeHtml(l.endDate || l.startDate)}</td>
+          <td class="text-center font-bold">${l.days}d</td>
+          <td class="text-slate-600">${escapeHtml(l.reason || '—')}${l.decisionNote ? `<div class="text-[10px] text-rose-600 font-semibold mt-0.5">Note: ${escapeHtml(l.decisionNote)}</div>` : ''}</td>
+          <td class="text-center"><span class="px-2 py-0.5 rounded border text-[10px] font-bold ${badgeCls}">${st}</span></td>
+          <td class="text-right whitespace-nowrap space-x-1.5">
+            ${st === 'PENDING' ? `<button type="button" onclick="updateLeaveStatus('${l.id}','APPROVED')" class="text-emerald-600 hover:underline font-bold cursor-pointer">Approve</button><button type="button" onclick="updateLeaveStatus('${l.id}','REJECTED')" class="text-amber-600 hover:underline font-bold cursor-pointer">Reject</button>` : ''}
+            <button type="button" onclick="openHrModal('leave','${l.id}')" class="text-[#0284c7] hover:underline font-bold cursor-pointer">Edit</button>
+            <button type="button" onclick="printHrLeaveSlip('${l.id}')" class="text-slate-600 hover:underline font-bold cursor-pointer">Print</button>
+            <button type="button" onclick="deleteHrItem('leave','${l.id}')" class="text-rose-500 hover:underline font-bold cursor-pointer">Delete</button>
+          </td>
+        </tr>`;
+      }).join('');
+  }
+
+  // Sub-tab 2: Employee Leave Balances
+  const balHead = document.getElementById('hrLeaveBalHead');
+  const balBody = document.getElementById('hrLeaveBalBody');
+  if (balHead && balBody) {
+    const q = (document.getElementById('hrLvBalSearch')?.value || '').toLowerCase().trim();
+    const balances = (cachedHrData.leaveBalances || []).filter(b => !q || (b.fullName || '').toLowerCase().includes(q) || (b.employeeCode || '').toLowerCase().includes(q) || (b.department || '').toLowerCase().includes(q));
+    balHead.innerHTML = `<tr>
+      <th>Code</th><th>Employee</th><th>Department</th><th class="text-center">Annual Entitled</th><th class="text-center">Used (Approved)</th><th class="text-center">Pending</th><th class="text-center">Remaining</th><th class="text-right">Action</th>
+    </tr>`;
+    balBody.innerHTML = balances.length === 0
+      ? `<tr><td colspan="8" class="py-8 text-center text-slate-400">No employees found.</td></tr>`
+      : balances.map(b => `<tr class="hover:bg-slate-50">
+        <td class="font-mono font-bold text-[#0284c7]">${escapeHtml(b.employeeCode || 'EMP')}</td>
+        <td class="font-bold text-slate-900">${escapeHtml(b.fullName)}</td>
+        <td class="text-slate-600">${escapeHtml(b.department || '—')}</td>
+        <td class="text-center font-semibold">${b.entitledDays}d</td>
+        <td class="text-center font-bold text-slate-700">${b.usedDays}d</td>
+        <td class="text-center font-bold text-amber-600">${b.pendingDays}d</td>
+        <td class="text-center"><span class="px-2 py-0.5 rounded border text-[10px] font-bold ${b.remainingDays > 5 ? 'bg-emerald-50 border-emerald-200 text-emerald-700' : 'bg-rose-50 border-rose-200 text-rose-700'}">${b.remainingDays}d left</span></td>
+        <td class="text-right"><button type="button" onclick="openLeaveForEmployee('${b.employeeId}')" class="text-[#0284c7] hover:underline font-bold cursor-pointer">+ Request Leave</button></td>
+      </tr>`).join('');
+  }
+}
+
+function openLeaveForEmployee(empId) {
+  openHrModal('leave', null);
+  setTimeout(() => {
+    const sel = document.getElementById('hrLvEmp');
+    if (sel) sel.value = empId;
+    onHrLeaveModalChange(false);
+  }, 20);
+}
+
+function onHrLeaveModalChange(keepDays = false) {
+  const sel = document.getElementById('hrLvEmp');
+  const empId = sel?.value || '';
+  const type = document.getElementById('hrLvType')?.value || 'Annual Leave';
+  const start = document.getElementById('hrLvStart')?.value;
+  const end = document.getElementById('hrLvEnd')?.value;
+  const daysInp = document.getElementById('hrLvDays');
+  if (!keepDays && start && end && daysInp && end >= start) {
+    const d1 = new Date(start + 'T00:00:00');
+    const d2 = new Date(end + 'T00:00:00');
+    daysInp.value = Math.max(1, Math.round((d2 - d1) / 86400000) + 1);
+  }
+  const reqDays = Number(daysInp?.value || 0);
+  const box = document.getElementById('hrLvBalanceBox');
+  if (!box) return;
+  const bal = (cachedHrData.leaveBalances || []).find(b => b.employeeId === empId);
+  const isUnpaid = type.toLowerCase().includes('unpaid');
+  const isAnnual = type.toLowerCase().includes('annual');
+  if (isUnpaid) {
+    box.className = 'px-3 py-2 rounded-lg bg-rose-50 border border-rose-200 text-xs text-rose-800 font-semibold';
+    box.innerHTML = `⚠️ Approving <strong>Unpaid Leave</strong> will automatically create a deductible record in <strong>Absence Tracking</strong> for Monthly Batch Payroll.`;
+  } else if (isAnnual && bal) {
+    const over = reqDays > bal.remainingDays;
+    box.className = over
+      ? 'px-3 py-2 rounded-lg bg-amber-50 border border-amber-300 text-xs text-amber-900 font-semibold'
+      : 'px-3 py-2 rounded-lg bg-sky-50 border border-sky-200 text-xs text-slate-700 font-semibold';
+    box.innerHTML = `Annual Leave Balance: <strong>${bal.remainingDays}d remaining</strong> (Entitled: ${bal.entitledDays}d · Used: ${bal.usedDays}d · Pending: ${bal.pendingDays}d)${over ? ' · ⚠️ Requested days exceed remaining balance!' : ''}`;
+  } else {
+    box.className = 'px-3 py-2 rounded-lg bg-slate-50 border border-slate-200 text-xs text-slate-600';
+    box.innerHTML = `Upon approval, <strong>ON_LEAVE</strong> records will automatically sync to Attendance for ${reqDays} day(s).`;
+  }
+}
+
+function printHrLeaveSlip(id) {
+  const lv = (cachedHrData.leaveRequests || []).find(x => x.id === id);
+  if (!lv) return;
+  const bal = (cachedHrData.leaveBalances || []).find(b => (lv.employeeId && b.employeeId === lv.employeeId) || (b.fullName || '').toLowerCase() === (lv.employeeName || '').toLowerCase());
+  const win = window.open('', '_blank', 'width=800,height=900');
+  if (!win) return alert('Allow pop-ups to print leave slip.');
+  win.document.write(`<!DOCTYPE html><html><head><title>Leave Approval Slip — ${escapeHtml(lv.employeeName)}</title>
+    <style>body{font-family:Arial,sans-serif;color:#0f172a;padding:36px;max-width:720px;margin:0 auto;font-size:13px;line-height:1.6;}
+    .hdr{border-bottom:3px solid #0284c7;padding-bottom:10px;margin-bottom:20px;display:flex;justify-content:space-between;align-items:flex-end;}
+    h1{color:#0284c7;margin:0;font-size:20px;} .box{border:1px solid #cbd5e1;border-radius:8px;padding:14px 18px;background:#f8fafc;margin:16px 0;}
+    .sig{display:flex;justify-content:space-between;margin-top:64px;} .sig div{width:30%;border-top:1px solid #334155;padding-top:6px;text-align:center;font-size:11px;}</style></head><body>
+    <div class="hdr"><div><h1>NOHADA TRADING PLC</h1><div style="color:#475569;font-size:12px;">Official Leave Request &amp; Approval Form</div></div>
+    <div style="text-align:right;font-size:12px;"><strong>Status: ${escapeHtml(lv.status || 'PENDING')}</strong><br>Date: ${escapeHtml(lv.decisionDate || lv.startDate || '')}</div></div>
+    <div class="box">
+      <strong>Employee:</strong> ${escapeHtml(lv.employeeName)} ${bal?.employeeCode ? `(${escapeHtml(bal.employeeCode)})` : ''}<br>
+      <strong>Department:</strong> ${escapeHtml(bal?.department || '—')}<br>
+      <strong>Leave Type:</strong> ${escapeHtml(lv.leaveType)}<br>
+      <strong>Period:</strong> ${escapeHtml(lv.startDate)} to ${escapeHtml(lv.endDate || lv.startDate)} (<strong>${lv.days} day(s)</strong>)<br>
+      <strong>Reason:</strong> ${escapeHtml(lv.reason || '—')}<br>
+      ${bal ? `<strong>Annual Leave Remaining:</strong> ${bal.remainingDays} / ${bal.entitledDays} days<br>` : ''}
+      ${lv.decisionNote ? `<strong>Decision Note:</strong> ${escapeHtml(lv.decisionNote)}` : ''}
+    </div>
+    <div class="sig"><div>Employee Signature</div><div>HR Officer Signature</div><div>General Manager Approval</div></div>
+    <script>setTimeout(()=>window.print(),300);</script></body></html>`);
+  win.document.close();
+}
+
+function exportHrLeaveCsv() {
+  if (typeof downloadCsv !== 'function') return;
+  if (activeHrLeaveSubTab === 'balances') {
+    const list = cachedHrData.leaveBalances || [];
+    if (!list.length) return alert('No leave balances to export.');
+    const headers = ['CODE', 'EMPLOYEE', 'DEPARTMENT', 'ENTITLED DAYS', 'USED DAYS', 'PENDING DAYS', 'REMAINING DAYS'];
+    const rows = list.map(b => [b.employeeCode, b.fullName, b.department, b.entitledDays, b.usedDays, b.pendingDays, b.remainingDays]);
+    return downloadCsv(`nohada_hr_leave_balances_${new Date().toISOString().split('T')[0]}.csv`, headers, rows);
+  }
+  const list = getFilteredHrLeaves();
+  if (!list.length) return alert('No leave requests to export.');
+  const headers = ['EMPLOYEE', 'LEAVE TYPE', 'START DATE', 'END DATE', 'DAYS', 'STATUS', 'REASON', 'DECISION NOTE'];
+  const rows = list.map(l => [l.employeeName, l.leaveType, l.startDate, l.endDate || l.startDate, l.days, l.status, l.reason || '', l.decisionNote || '']);
+  downloadCsv(`nohada_hr_leaves_${new Date().toISOString().split('T')[0]}.csv`, headers, rows);
+}
+
 async function updateLeaveStatus(id, status) {
   try {
+    let decisionNote = '';
+    if (status === 'REJECTED') {
+      const note = prompt('Rejection reason (optional):');
+      if (note === null) return;
+      decisionNote = note;
+    }
     const res = await fetch(`/api/hr/leave/${id}`, {
       method: 'PUT',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ status })
+      body: JSON.stringify({ status, decisionNote })
     });
-    if (res.ok) await loadHrData();
+    if (res.ok) {
+      showToast(status === 'APPROVED' ? '✅ Leave approved & synced to Attendance!' : 'Leave request rejected.', status === 'APPROVED' ? 'success' : 'info');
+      await loadHrData();
+    }
   } catch (err) {
     console.error(err);
   }

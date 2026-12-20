@@ -3363,63 +3363,90 @@
         </div>
       </div>
 
-      <!-- 7. HR ATTENDANCE TERMINAL (Exact Match to User Screenshots 1, 2, 3) -->
+      <!-- 7. HR ATTENDANCE TERMINAL (Unified #0284c7 ERP UI + Scanner / Roll-Call / Monthly Summary) -->
       <div id="view-hr-attendance" class="space-y-4 hidden">
-        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-          <h2 class="text-xl font-bold text-[#0f172a]">Attendance Terminal</h2>
-          <div class="flex items-center gap-2">
-            <button onclick="showToast('Scan employee barcode (EMP-1001) or enter code. Check-In after 09:00 AM is marked LATE automatically.', 'info')" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-cyan-500 text-cyan-700 bg-white hover:bg-cyan-50 text-xs font-semibold cursor-pointer">? How Attendance Works</button>
-            <button onclick="copyYesterdayAttendance()" class="inline-flex items-center gap-1.5 bg-white border border-slate-300 hover:bg-slate-50 text-slate-700 text-xs font-semibold px-3 py-1.5 rounded-lg cursor-pointer">📋 Copy Yesterday</button>
-            <button onclick="markAllAttendancePresent()" class="inline-flex items-center gap-1.5 bg-white border border-slate-300 hover:bg-slate-50 text-slate-700 text-xs font-semibold px-3 py-1.5 rounded-lg cursor-pointer">✓ Mark All Present</button>
-            <button onclick="saveDailyRollcallAttendance()" class="inline-flex items-center gap-1.5 bg-[#0d6efd] hover:bg-blue-700 text-white text-xs font-bold px-3.5 py-1.5 rounded-lg cursor-pointer shadow-2xs">💾 Save Attendance</button>
+        <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-3 border-b border-slate-200 pb-4">
+          <div>
+            <h2 class="text-2xl font-extrabold text-slate-900 tracking-tight">Attendance Terminal</h2>
+            <p class="text-xs text-slate-500 mt-0.5">Barcode / camera check-in (GMT+3 Ethiopia), daily roll-call with auto-absence sync &amp; monthly attendance summary</p>
+          </div>
+          <div class="flex flex-wrap items-center gap-2">
+            <button type="button" onclick="showToast('Scan employee barcode (e.g. EMP-001). Check-In after 09:00 AM GMT+3 is marked LATE automatically. Second scan logs Check-Out & Worked Hours.', 'info')" class="px-3 py-2 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 text-xs font-semibold cursor-pointer">? How It Works</button>
+            <button type="button" onclick="copyYesterdayAttendance()" class="px-3 py-2 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 text-xs font-semibold cursor-pointer">Copy Yesterday</button>
+            <button type="button" onclick="markAllAttendancePresent()" class="px-3 py-2 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 text-xs font-semibold cursor-pointer">Mark All Present</button>
+            <button type="button" onclick="openHrModal('attendance')" class="px-3 py-2 rounded-lg border border-[#0284c7] bg-white hover:bg-sky-50 text-[#0284c7] text-xs font-bold cursor-pointer">+ Manual Log</button>
+            <button type="button" onclick="exportHrAttendanceCsv()" class="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 text-xs font-bold cursor-pointer"><i data-lucide="download" class="w-3.5 h-3.5"></i> Export CSV</button>
+            <button type="button" onclick="saveDailyRollcallAttendance()" class="px-4 py-2 rounded-lg bg-[#0284c7] hover:bg-[#0369a1] text-white text-xs font-bold shadow-xs cursor-pointer">Save Attendance</button>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-2 lg:grid-cols-4 gap-4">
+          <div class="bg-white border border-slate-200 rounded-xl p-4 shadow-2xs">
+            <span class="text-xs font-medium text-slate-500">Present (Office / Field)</span>
+            <p id="attKpiPresent" class="text-2xl font-bold text-emerald-700 mt-1 tabular-nums">0</p>
+            <span class="text-[10px] text-slate-400">For selected date</span>
+          </div>
+          <div class="bg-white border border-slate-200 rounded-xl p-4 shadow-2xs">
+            <span class="text-xs font-medium text-slate-500">Late Arrivals</span>
+            <p id="attKpiLate" class="text-2xl font-bold text-amber-700 mt-1 tabular-nums">0</p>
+            <span id="attKpiLateSub" class="text-[10px] text-amber-600 font-semibold">0 min total late</span>
+          </div>
+          <div class="bg-white border border-slate-200 rounded-xl p-4 shadow-2xs">
+            <span class="text-xs font-medium text-slate-500">Absent</span>
+            <p id="attKpiAbsent" class="text-2xl font-bold text-rose-700 mt-1 tabular-nums">0</p>
+            <span class="text-[10px] text-slate-400">Marked absent</span>
+          </div>
+          <div class="bg-white border border-slate-200 rounded-xl p-4 shadow-2xs">
+            <span class="text-xs font-medium text-slate-500">On Leave</span>
+            <p id="attKpiLeave" class="text-2xl font-bold text-[#0284c7] mt-1 tabular-nums">0</p>
+            <span class="text-[10px] text-slate-400">Synced with approved leave</span>
           </div>
         </div>
 
         <div class="bg-white rounded-xl border border-slate-200 p-4 shadow-2xs space-y-4">
           <div class="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 pb-3">
-            <div class="flex items-center gap-1">
-              <button onclick="switchAttendanceTab('scanner')" id="attTabScanner" class="px-3.5 py-1.5 text-xs font-bold rounded-t-lg border border-b-0 border-slate-200 text-[#0d6efd] bg-white cursor-pointer">Barcode Scanner Terminal</button>
-              <button onclick="switchAttendanceTab('rollcall')" id="attTabRollcall" class="px-3.5 py-1.5 text-xs font-semibold text-slate-600 hover:text-slate-900 cursor-pointer">Daily Roll-Call</button>
-              <button onclick="switchAttendanceTab('summary')" id="attTabSummary" class="px-3.5 py-1.5 text-xs font-semibold text-slate-600 hover:text-slate-900 cursor-pointer">Monthly Summary</button>
+            <div class="inline-flex flex-wrap items-center bg-slate-100 p-1 rounded-lg border border-slate-200 text-xs gap-1">
+              <button type="button" onclick="switchAttendanceTab('scanner')" id="attTabScanner" class="px-3.5 py-1.5 font-bold rounded-md bg-white text-[#0284c7] shadow-2xs cursor-pointer">Barcode Scanner Terminal</button>
+              <button type="button" onclick="switchAttendanceTab('rollcall')" id="attTabRollcall" class="px-3.5 py-1.5 font-semibold rounded-md text-slate-600 hover:text-slate-900 cursor-pointer">Daily Roll-Call</button>
+              <button type="button" onclick="switchAttendanceTab('summary')" id="attTabSummary" class="px-3.5 py-1.5 font-semibold rounded-md text-slate-600 hover:text-slate-900 cursor-pointer">Monthly Summary</button>
             </div>
 
-            <div class="flex items-center gap-2">
-              <input id="hrAttSearch" oninput="renderAttendanceViews()" placeholder="Search employee / dept..." class="border border-slate-300 rounded-lg px-3 py-1.5 text-xs w-48 font-medium">
-              <input type="date" id="hrAttDateInput" onchange="renderAttendanceViews()" value="2026-12-17" class="border border-slate-300 rounded-lg px-2.5 py-1.5 text-xs font-bold text-slate-800">
+            <div class="flex flex-wrap items-center gap-2">
+              <input id="hrAttSearch" oninput="renderAttendanceViews()" placeholder="Search employee / code / dept..." class="border border-slate-300 rounded-lg px-3 py-1.5 text-xs w-52 font-medium focus:outline-none focus:border-[#0284c7]">
+              <input type="date" id="hrAttDateInput" onchange="renderAttendanceViews()" class="border border-slate-300 rounded-lg px-2.5 py-1.5 text-xs font-bold text-slate-800">
             </div>
           </div>
 
           <!-- TAB 1: BARCODE SCANNER TERMINAL -->
           <div id="attPaneScanner" class="grid grid-cols-1 lg:grid-cols-12 gap-4">
-            <div class="lg:col-span-5 rounded-xl border border-slate-200 overflow-hidden bg-white shadow-2xs">
-              <div class="bg-[#18181b] text-white p-4 space-y-1">
+            <div class="lg:col-span-4 rounded-xl border border-slate-200 overflow-hidden bg-white shadow-2xs">
+              <div class="bg-[#0f172a] text-white p-4 space-y-1">
                 <div class="font-bold text-xs flex items-center gap-2">
-                  <i data-lucide="qr-code" class="w-4 h-4 text-amber-400"></i>
-                  <span>Barcode Scanner Terminal (Check-In / Check-Out)</span>
+                  <i data-lucide="qr-code" class="w-4 h-4 text-sky-400"></i>
+                  <span>Barcode Scanner (GMT+3)</span>
                 </div>
-                <div class="text-[11px] text-amber-400 font-medium">🌅 Check-In: 2:00–3:00 Local (08:00–09:00 AM) · 🌃 Check-Out: After 10:30 Local (04:30 PM)</div>
+                <div class="text-[11px] text-sky-200">Check-In ≤ 09:00 AM · Late after 09:00 AM · 2nd scan = Check-Out</div>
               </div>
 
               <div class="p-4 space-y-4">
                 <div class="space-y-1.5">
                   <label class="block text-xs font-semibold text-slate-700">Scan Barcode / Enter Employee Code:</label>
                   <div class="flex gap-2">
-                    <input id="attScanCodeInput" onkeydown="if(event.key==='Enter')scanDehabAttendance()" placeholder="Point scanner code (e.g. EMP-1001)..." class="flex-1 border border-slate-300 rounded-lg px-3 py-2 text-xs font-mono font-bold">
-                    <button onclick="scanDehabAttendance()" class="bg-[#0d6efd] hover:bg-blue-700 text-white px-4 py-2 rounded-lg text-xs font-bold cursor-pointer shadow-xs">Scan / Log</button>
+                    <input id="attScanCodeInput" onkeydown="if(event.key==='Enter')scanDehabAttendance()" placeholder="e.g. EMP-001..." class="flex-1 border border-slate-300 rounded-lg px-3 py-2 text-xs font-mono font-bold focus:outline-none focus:border-[#0284c7]">
+                    <button type="button" onclick="scanDehabAttendance()" class="bg-[#0284c7] hover:bg-[#0369a1] text-white px-4 py-2 rounded-lg text-xs font-bold cursor-pointer shadow-xs">Scan</button>
                   </div>
-                  <p class="text-[10.5px] text-slate-400 font-medium">ⓘ Supports all USB / Wireless Barcode Scanners and manual code entry.</p>
+                  <p class="text-[10.5px] text-slate-400">Supports USB/Wireless barcode scanners &amp; manual code entry.</p>
                 </div>
 
-                <!-- Web Camera Scanner Box -->
                 <div class="p-3 bg-slate-50 border border-slate-200 rounded-xl space-y-2">
                   <div class="flex items-center justify-between">
                     <span class="text-xs font-bold text-slate-800 flex items-center gap-1.5">
-                      <i data-lucide="camera" class="w-4 h-4 text-sky-600"></i>
+                      <i data-lucide="camera" class="w-4 h-4 text-[#0284c7]"></i>
                       <span>Web Camera Scanner</span>
                     </span>
-                    <button id="webcamScanToggleBtn" onclick="toggleWebcamAttendanceScanner()" class="px-3 py-1 bg-white hover:bg-slate-100 border border-slate-300 text-[#0284c7] font-bold text-[11px] rounded-lg transition cursor-pointer flex items-center gap-1">
+                    <button type="button" id="webcamScanToggleBtn" onclick="toggleWebcamAttendanceScanner()" class="px-3 py-1 bg-white hover:bg-slate-100 border border-slate-300 text-[#0284c7] font-bold text-[11px] rounded-lg cursor-pointer flex items-center gap-1">
                       <i data-lucide="video" class="w-3.5 h-3.5"></i>
-                      <span id="webcamBtnText">Start Camera Scanner</span>
+                      <span id="webcamBtnText">Start Camera</span>
                     </button>
                   </div>
                   <div id="webcamPreviewContainer" class="hidden relative bg-slate-900 rounded-lg overflow-hidden max-h-48 flex items-center justify-center">
@@ -3430,66 +3457,179 @@
               </div>
             </div>
 
-            <div class="lg:col-span-7 rounded-xl border border-slate-200 overflow-hidden bg-white shadow-2xs">
+            <div class="lg:col-span-8 rounded-xl border border-slate-200 overflow-hidden bg-white shadow-2xs">
               <div class="px-4 py-3 bg-slate-50 border-b border-slate-200 flex justify-between items-center">
-                <span class="text-xs font-bold text-slate-800" id="attTodayLogsTitle">Today Kiosk Scan Logs (0)</span>
-                <span class="text-[11px] text-slate-400 font-medium">Real-time Kiosk History</span>
+                <span class="text-xs font-bold text-slate-800" id="attTodayLogsTitle">Daily Attendance Logs (0)</span>
+                <span class="text-[11px] text-slate-500">Click Edit to adjust times or status</span>
               </div>
-              <div class="overflow-x-auto"><table class="w-full text-left border-collapse"><thead id="hrAttHead"></thead><tbody id="hrAttBody" class="divide-y divide-slate-100 text-xs"></tbody></table></div>
+              <div class="overflow-x-auto"><table class="custom-table text-xs"><thead id="hrAttHead"></thead><tbody id="hrAttBody"></tbody></table></div>
             </div>
           </div>
 
           <!-- TAB 2: DAILY ROLL-CALL -->
-          <div id="attPaneRollcall" class="hidden overflow-x-auto">
-            <table class="w-full text-left border-collapse"><thead id="hrAttRollHead"></thead><tbody id="hrAttRollBody" class="divide-y divide-slate-100 text-xs"></tbody></table>
+          <div id="attPaneRollcall" class="hidden space-y-3">
+            <div class="flex flex-wrap items-center justify-between gap-2 bg-sky-50/70 border border-sky-200 rounded-lg px-3.5 py-2.5 text-xs">
+              <label class="flex items-center gap-2 font-semibold text-slate-800 cursor-pointer">
+                <input type="checkbox" id="attSyncAbsentsChk" checked class="w-4 h-4 accent-[#0284c7]">
+                <span>Auto-sync <strong>ABSENT</strong> rows to Absence Tracking (for Monthly Payroll deduction)</span>
+              </label>
+              <button type="button" onclick="saveDailyRollcallAttendance()" class="px-3.5 py-1.5 rounded-lg bg-[#0284c7] hover:bg-[#0369a1] text-white font-bold cursor-pointer">Save All Rows</button>
+            </div>
+            <div class="overflow-x-auto border border-slate-200 rounded-xl"><table class="custom-table text-xs"><thead id="hrAttRollHead"></thead><tbody id="hrAttRollBody"></tbody></table></div>
           </div>
 
           <!-- TAB 3: MONTHLY SUMMARY -->
-          <div id="attPaneSummary" class="hidden overflow-x-auto">
-            <table class="w-full text-left border-collapse"><thead id="hrAttSumHead"></thead><tbody id="hrAttSumBody" class="divide-y divide-slate-100 text-xs"></tbody></table>
+          <div id="attPaneSummary" class="hidden space-y-3">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <div class="flex flex-wrap items-center gap-2 text-xs">
+                <span class="font-bold text-slate-600">Month:</span>
+                <input type="month" id="hrAttSumMonth" onchange="renderAttendanceViews()" class="border border-slate-300 rounded-lg px-2.5 py-1.5 font-bold text-slate-800 bg-white">
+                <select id="hrAttSumDept" onchange="renderAttendanceViews()" class="border border-slate-300 rounded-lg px-3 py-1.5 font-semibold text-slate-700 bg-white"><option value="">All Departments</option></select>
+              </div>
+              <button type="button" onclick="exportHrAttendanceCsv()" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 text-xs font-bold cursor-pointer"><i data-lucide="download" class="w-3.5 h-3.5"></i> Export Monthly CSV</button>
+            </div>
+            <div class="overflow-x-auto border border-slate-200 rounded-xl"><table class="custom-table text-xs"><thead id="hrAttSumHead"></thead><tbody id="hrAttSumBody"></tbody></table></div>
           </div>
         </div>
       </div>
 
       <!-- 8. HR OVERTIME (OT) -->
       <div id="view-hr-overtime" class="space-y-4 hidden">
-        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-200 pb-4">
           <div>
-            <h2 class="text-xl font-bold text-[#0f172a]">Overtime (OT)</h2>
-            <p class="text-xs text-[#64748b]">Ethiopian Labor Law overtime rates (1.5x, 1.75x, 2.0x, 2.5x)</p>
+            <h2 class="text-2xl font-extrabold text-slate-900 tracking-tight">Overtime (OT)</h2>
+            <p class="text-xs text-slate-500 mt-0.5">Ethiopian Labor Law rates (1.5x, 1.75x, 2.0x, 2.5x) · Only APPROVED OT enters Monthly Batch Payroll</p>
           </div>
-          <button onclick="openHrModal('overtime')" class="inline-flex items-center gap-1.5 bg-[#0d6efd] hover:bg-blue-700 text-white text-xs font-bold px-3.5 py-2 rounded-lg cursor-pointer">+ Log Overtime</button>
+          <div class="flex flex-wrap items-center gap-2">
+            <button type="button" onclick="exportHrOvertimeCsv()" class="inline-flex items-center gap-1.5 border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 text-xs font-bold px-3.5 py-2 rounded-lg cursor-pointer"><i data-lucide="download" class="w-3.5 h-3.5"></i> Export CSV</button>
+            <button type="button" onclick="openHrModal('overtime')" class="inline-flex items-center gap-1.5 bg-[#0284c7] hover:bg-[#0369a1] text-white text-xs font-bold px-4 py-2 rounded-lg shadow-xs cursor-pointer">+ Log Overtime</button>
+          </div>
+        </div>
+        <div class="grid grid-cols-2 lg:grid-cols-4 gap-4">
+          <div class="bg-white border border-slate-200 rounded-xl p-4 shadow-2xs"><span class="text-xs font-medium text-slate-500">Total OT Hours</span><p id="otKpiHours" class="text-2xl font-bold text-slate-900 mt-1 tabular-nums">0</p></div>
+          <div class="bg-white border border-slate-200 rounded-xl p-4 shadow-2xs"><span class="text-xs font-medium text-slate-500">Approved OT Pay</span><p id="otKpiApprovedPay" class="text-2xl font-bold text-emerald-700 mt-1 tabular-nums">0.00 ETB</p></div>
+          <div class="bg-white border border-slate-200 rounded-xl p-4 shadow-2xs"><span class="text-xs font-medium text-slate-500">Pending Approval</span><p id="otKpiPending" class="text-2xl font-bold text-amber-700 mt-1 tabular-nums">0</p><span id="otKpiPendingSub" class="text-[10px] text-amber-600 font-semibold">0.00 ETB pending</span></div>
+          <div class="bg-white border border-slate-200 rounded-xl p-4 shadow-2xs"><span class="text-xs font-medium text-slate-500">Employees with OT</span><p id="otKpiStaffCount" class="text-2xl font-bold text-[#0284c7] mt-1 tabular-nums">0</p></div>
+        </div>
+        <div class="bg-white rounded-xl border border-slate-200 p-3.5 shadow-2xs flex flex-col sm:flex-row gap-2.5">
+          <div class="relative flex-1">
+            <i data-lucide="search" class="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2"></i>
+            <input id="hrOtSearch" oninput="renderHrOvertimeTable()" placeholder="Search employee name or task/reason..." class="w-full border border-slate-300 rounded-lg pl-9 pr-3 py-2 text-xs focus:outline-none focus:border-[#0284c7]">
+          </div>
+          <input type="month" id="hrOtMonthFilter" onchange="renderHrOvertimeTable()" class="border border-slate-300 rounded-lg px-3 py-2 text-xs font-semibold bg-white text-slate-700">
+          <select id="hrOtStatusFilter" onchange="renderHrOvertimeTable()" class="border border-slate-300 rounded-lg px-3 py-2 text-xs font-semibold bg-white text-slate-700">
+            <option value="">All Statuses</option>
+            <option value="PENDING">Pending</option>
+            <option value="APPROVED">Approved</option>
+            <option value="REJECTED">Rejected</option>
+          </select>
         </div>
         <div class="bg-white rounded-xl border border-slate-200 shadow-2xs overflow-hidden">
-          <div class="overflow-x-auto"><table class="w-full text-left border-collapse"><thead id="hrOtHead"></thead><tbody id="hrOtBody" class="divide-y divide-slate-100 text-xs"></tbody></table></div>
+          <div class="overflow-x-auto"><table class="custom-table text-xs"><thead id="hrOtHead"></thead><tbody id="hrOtBody"></tbody></table></div>
         </div>
       </div>
 
       <!-- 9. HR ABSENCE TRACKING -->
       <div id="view-hr-absences" class="space-y-4 hidden">
-        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-200 pb-4">
           <div>
-            <h2 class="text-xl font-bold text-[#0f172a]">Absence Tracking</h2>
-            <p class="text-xs text-[#64748b]">Track excused and unexcused absences with payroll deduction flags</p>
+            <h2 class="text-2xl font-extrabold text-slate-900 tracking-tight">Absence Tracking</h2>
+            <p class="text-xs text-slate-500 mt-0.5">Track excused &amp; unexcused absences with live ETB payroll deduction calculation (Basic Salary ÷ 30 × Days)</p>
           </div>
-          <button onclick="openHrModal('absence')" class="inline-flex items-center gap-1.5 bg-[#0d6efd] hover:bg-blue-700 text-white text-xs font-bold px-3.5 py-2 rounded-lg cursor-pointer">+ Record Absence</button>
+          <div class="flex flex-wrap items-center gap-2">
+            <button type="button" onclick="exportHrAbsencesCsv()" class="inline-flex items-center gap-1.5 border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 text-xs font-bold px-3.5 py-2 rounded-lg cursor-pointer"><i data-lucide="download" class="w-3.5 h-3.5"></i> Export CSV</button>
+            <button type="button" onclick="openHrModal('absence')" class="inline-flex items-center gap-1.5 bg-[#0284c7] hover:bg-[#0369a1] text-white text-xs font-bold px-4 py-2 rounded-lg shadow-xs cursor-pointer">+ Record Absence</button>
+          </div>
+        </div>
+        <div class="grid grid-cols-2 lg:grid-cols-4 gap-4">
+          <div class="bg-white border border-slate-200 rounded-xl p-4 shadow-2xs"><span class="text-xs font-medium text-slate-500">Total Absence Days</span><p id="absKpiTotalDays" class="text-2xl font-bold text-slate-900 mt-1 tabular-nums">0</p></div>
+          <div class="bg-white border border-slate-200 rounded-xl p-4 shadow-2xs"><span class="text-xs font-medium text-slate-500">Unexcused Days</span><p id="absKpiUnexcused" class="text-2xl font-bold text-amber-700 mt-1 tabular-nums">0</p></div>
+          <div class="bg-white border border-slate-200 rounded-xl p-4 shadow-2xs"><span class="text-xs font-medium text-slate-500">Deductible Days</span><p id="absKpiDedDays" class="text-2xl font-bold text-rose-700 mt-1 tabular-nums">0</p></div>
+          <div class="bg-white border border-slate-200 rounded-xl p-4 shadow-2xs"><span class="text-xs font-medium text-slate-500">Est. Payroll Deduction</span><p id="absKpiDedEtb" class="text-2xl font-bold text-rose-700 mt-1 tabular-nums">0.00 ETB</p></div>
+        </div>
+        <div class="bg-white rounded-xl border border-slate-200 p-3.5 shadow-2xs flex flex-col sm:flex-row gap-2.5">
+          <div class="relative flex-1">
+            <i data-lucide="search" class="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2"></i>
+            <input id="hrAbsSearch" oninput="renderHrAbsencesTable()" placeholder="Search employee name or notes..." class="w-full border border-slate-300 rounded-lg pl-9 pr-3 py-2 text-xs focus:outline-none focus:border-[#0284c7]">
+          </div>
+          <input type="month" id="hrAbsMonthFilter" onchange="renderHrAbsencesTable()" class="border border-slate-300 rounded-lg px-3 py-2 text-xs font-semibold bg-white text-slate-700">
+          <select id="hrAbsTypeFilter" onchange="renderHrAbsencesTable()" class="border border-slate-300 rounded-lg px-3 py-2 text-xs font-semibold bg-white text-slate-700">
+            <option value="">All Types</option>
+            <option value="UNEXCUSED">Unexcused</option>
+            <option value="SICK_UNPAID">Sick (Unpaid)</option>
+            <option value="UNPAID_LEAVE">Unpaid Leave</option>
+            <option value="PERSONAL">Personal</option>
+            <option value="LATE_PENALTY">Late Penalty</option>
+            <option value="EXCUSED">Excused</option>
+          </select>
         </div>
         <div class="bg-white rounded-xl border border-slate-200 shadow-2xs overflow-hidden">
-          <div class="overflow-x-auto"><table class="w-full text-left border-collapse"><thead id="hrAbsHead"></thead><tbody id="hrAbsBody" class="divide-y divide-slate-100 text-xs"></tbody></table></div>
+          <div class="overflow-x-auto"><table class="custom-table text-xs"><thead id="hrAbsHead"></thead><tbody id="hrAbsBody"></tbody></table></div>
         </div>
       </div>
 
       <!-- 10. HR LEAVE MANAGEMENT -->
       <div id="view-hr-leave" class="space-y-4 hidden">
-        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-200 pb-4">
           <div>
-            <h2 class="text-xl font-bold text-[#0f172a]">Leave Management</h2>
-            <p class="text-xs text-[#64748b]">Annual, Sick, Emergency &amp; Unpaid leave requests with Manager Approve / Reject</p>
+            <h2 class="text-2xl font-extrabold text-slate-900 tracking-tight">Leave Management</h2>
+            <p class="text-xs text-slate-500 mt-0.5">Ethiopian Labor Law leaves, live balances, auto-sync to Attendance &amp; Unpaid Leave payroll deduction</p>
           </div>
-          <button onclick="openHrModal('leave')" class="inline-flex items-center gap-1.5 bg-[#0d6efd] hover:bg-blue-700 text-white text-xs font-bold px-3.5 py-2 rounded-lg cursor-pointer">+ New Leave Request</button>
+          <div class="flex flex-wrap items-center gap-2">
+            <button type="button" onclick="exportHrLeaveCsv()" class="inline-flex items-center gap-1.5 border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 text-xs font-bold px-3.5 py-2 rounded-lg cursor-pointer"><i data-lucide="download" class="w-3.5 h-3.5"></i> Export CSV</button>
+            <button type="button" onclick="openHrModal('leave')" class="inline-flex items-center gap-1.5 bg-[#0284c7] hover:bg-[#0369a1] text-white text-xs font-bold px-4 py-2 rounded-lg shadow-xs cursor-pointer">+ New Leave Request</button>
+          </div>
         </div>
-        <div class="bg-white rounded-xl border border-slate-200 shadow-2xs overflow-hidden">
-          <div class="overflow-x-auto"><table class="w-full text-left border-collapse"><thead id="hrLeaveHead"></thead><tbody id="hrLeaveBody" class="divide-y divide-slate-100 text-xs"></tbody></table></div>
+        <div class="grid grid-cols-2 lg:grid-cols-4 gap-4">
+          <div class="bg-white border border-slate-200 rounded-xl p-4 shadow-2xs"><span class="text-xs font-medium text-slate-500">Pending Requests</span><p id="lvKpiPending" class="text-2xl font-bold text-amber-700 mt-1 tabular-nums">0</p></div>
+          <div class="bg-white border border-slate-200 rounded-xl p-4 shadow-2xs"><span class="text-xs font-medium text-slate-500">Approved This Month</span><p id="lvKpiApprovedMonth" class="text-2xl font-bold text-emerald-700 mt-1 tabular-nums">0</p></div>
+          <div class="bg-white border border-slate-200 rounded-xl p-4 shadow-2xs"><span class="text-xs font-medium text-slate-500">On Leave Today</span><p id="lvKpiOnLeaveToday" class="text-2xl font-bold text-[#0284c7] mt-1 tabular-nums">0</p></div>
+          <div class="bg-white border border-slate-200 rounded-xl p-4 shadow-2xs"><span class="text-xs font-medium text-slate-500">Rejected</span><p id="lvKpiRejected" class="text-2xl font-bold text-rose-700 mt-1 tabular-nums">0</p></div>
+        </div>
+
+        <div class="inline-flex flex-wrap items-center bg-slate-100 p-1 rounded-lg border border-slate-200 text-xs gap-1">
+          <button type="button" onclick="switchHrLeaveSubTab('requests')" id="lvSubTabBtn-requests" class="px-3.5 py-1.5 rounded-md bg-white text-[#0284c7] font-bold shadow-2xs cursor-pointer">Leave Requests</button>
+          <button type="button" onclick="switchHrLeaveSubTab('balances')" id="lvSubTabBtn-balances" class="px-3.5 py-1.5 rounded-md text-slate-600 hover:text-slate-900 font-semibold cursor-pointer">Employee Leave Balances</button>
+        </div>
+
+        <div id="lvPane-requests" class="space-y-3">
+          <div class="bg-white rounded-xl border border-slate-200 p-3.5 shadow-2xs flex flex-col sm:flex-row gap-2.5">
+            <div class="relative flex-1">
+              <i data-lucide="search" class="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2"></i>
+              <input id="hrLvSearch" oninput="renderHrLeaveView()" placeholder="Search employee name or reason..." class="w-full border border-slate-300 rounded-lg pl-9 pr-3 py-2 text-xs focus:outline-none focus:border-[#0284c7]">
+            </div>
+            <select id="hrLvStatusFilter" onchange="renderHrLeaveView()" class="border border-slate-300 rounded-lg px-3 py-2 text-xs font-semibold bg-white text-slate-700">
+              <option value="">All Statuses</option>
+              <option value="PENDING">Pending</option>
+              <option value="APPROVED">Approved</option>
+              <option value="REJECTED">Rejected</option>
+            </select>
+            <select id="hrLvTypeFilter" onchange="renderHrLeaveView()" class="border border-slate-300 rounded-lg px-3 py-2 text-xs font-semibold bg-white text-slate-700">
+              <option value="">All Leave Types</option>
+              <option value="Annual Leave">Annual Leave</option>
+              <option value="Sick Leave">Sick Leave</option>
+              <option value="Maternity Leave">Maternity Leave</option>
+              <option value="Paternity Leave">Paternity Leave</option>
+              <option value="Marriage / Bereavement">Marriage / Bereavement</option>
+              <option value="Emergency Leave">Emergency Leave</option>
+              <option value="Unpaid Leave">Unpaid Leave</option>
+            </select>
+          </div>
+          <div class="bg-white rounded-xl border border-slate-200 shadow-2xs overflow-hidden">
+            <div class="overflow-x-auto"><table class="custom-table text-xs"><thead id="hrLeaveHead"></thead><tbody id="hrLeaveBody"></tbody></table></div>
+          </div>
+        </div>
+
+        <div id="lvPane-balances" class="space-y-3 hidden">
+          <div class="bg-white rounded-xl border border-slate-200 p-3.5 shadow-2xs">
+            <div class="relative max-w-md">
+              <i data-lucide="search" class="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2"></i>
+              <input id="hrLvBalSearch" oninput="renderHrLeaveView()" placeholder="Search employee name, code or department..." class="w-full border border-slate-300 rounded-lg pl-9 pr-3 py-2 text-xs focus:outline-none focus:border-[#0284c7]">
+            </div>
+          </div>
+          <div class="bg-white rounded-xl border border-slate-200 shadow-2xs overflow-hidden">
+            <div class="overflow-x-auto"><table class="custom-table text-xs"><thead id="hrLeaveBalHead"></thead><tbody id="hrLeaveBalBody"></tbody></table></div>
+          </div>
         </div>
       </div>
 

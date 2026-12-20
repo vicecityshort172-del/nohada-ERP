@@ -2,11 +2,63 @@ const { readDB, writeDB } = require('../config/db');
 const { ensureHrCollections } = require('../services/hr.service');
 const { calcEthiopianIncomeTax } = require('../lib/tax');
 
+function getEthiopiaNow() {
+  const now = new Date();
+  const ethMs = now.getTime() + 3 * 3600000;
+  const ethDate = new Date(ethMs);
+  const pad = (n) => String(n).padStart(2, '0');
+  const dateStr = `${ethDate.getUTCFullYear()}-${pad(ethDate.getUTCMonth() + 1)}-${pad(ethDate.getUTCDate())}`;
+  const hours = ethDate.getUTCHours();
+  const minutes = ethDate.getUTCMinutes();
+  const timeStr = `${pad(hours)}:${pad(minutes)}`;
+  return { dateStr, timeStr, hours, minutes };
+}
+
+function calcLateMinutes(checkIn, cutoffHour = 9, cutoffMin = 0) {
+  if (!checkIn || typeof checkIn !== 'string') return 0;
+  const m = checkIn.trim().match(/^(\d{1,2}):(\d{2})/);
+  if (!m) return 0;
+  const totalIn = Number(m[1]) * 60 + Number(m[2]);
+  const totalCut = cutoffHour * 60 + cutoffMin;
+  return totalIn > totalCut ? totalIn - totalCut : 0;
+}
+
+function calcWorkedHours(checkIn, checkOut) {
+  if (!checkIn || !checkOut) return 0;
+  const m1 = String(checkIn).trim().match(/^(\d{1,2}):(\d{2})/);
+  const m2 = String(checkOut).trim().match(/^(\d{1,2}):(\d{2})/);
+  if (!m1 || !m2) return 0;
+  const min1 = Number(m1[1]) * 60 + Number(m1[2]);
+  const min2 = Number(m2[1]) * 60 + Number(m2[2]);
+  if (min2 <= min1) return 0;
+  return Math.round(((min2 - min1) / 60) * 100) / 100;
+}
+
+function enumerateDates(startDate, endDate) {
+  const out = [];
+  if (!startDate) return out;
+  const sParts = String(startDate).slice(0, 10).split('-').map(Number);
+  const eParts = String(endDate || startDate).slice(0, 10).split('-').map(Number);
+  if (sParts.length !== 3 || eParts.length !== 3) return [String(startDate).slice(0, 10)];
+  const cur = new Date(Date.UTC(sParts[0], sParts[1] - 1, sParts[2]));
+  const end = new Date(Date.UTC(eParts[0], eParts[1] - 1, eParts[2]));
+  const pad = (n) => String(n).padStart(2, '0');
+  let guard = 0;
+  while (cur.getTime() <= end.getTime() && guard < 180) {
+    out.push(`${cur.getUTCFullYear()}-${pad(cur.getUTCMonth() + 1)}-${pad(cur.getUTCDate())}`);
+    cur.setUTCDate(cur.getUTCDate() + 1);
+    guard++;
+  }
+  return out;
+}
+
 function getHrData(req, res) {
   const db = readDB();
   ensureHrCollections(db);
 
-  const today = new Date().toISOString().split('T')[0];
+  const ethNow = getEthiopiaNow();
+  const today = ethNow.dateStr;
+  const curYear = today.slice(0, 4);
   const todayMs = new Date(today + 'T00:00:00').getTime();
   const in30Days = new Date(Date.now() + 30 * 86400000).toISOString().split('T')[0];
   const activeEmployees = db.hr.employees.filter(e => (e.status || 'ACTIVE').toUpperCase() === 'ACTIVE');
@@ -51,13 +103,56 @@ function getHrData(req, res) {
 
   const totalBatchPaid = db.hr.payrollRuns.reduce((s, r) => s + Number(r.totalNetPay || 0), 0);
   const totalIndividualPaid = db.hr.individualPayouts.reduce((s, p) => s + Number(p.amountEtb ?? p.totalPay ?? 0), 0);
-  const presentToday = db.hr.attendance.filter(a => a.date === today && ['PRESENT_OFFICE', 'FIELD_PORT'].includes((a.status || '').toUpperCase())).length;
+  const presentToday = db.hr.attendance.filter(a => a.date === today && ['PRESENT', 'PRESENT_OFFICE', 'FIELD_PORT'].includes((a.status || '').toUpperCase())).length;
   const lateToday = db.hr.attendance.filter(a => a.date === today && (a.status || '').toUpperCase() === 'LATE').length;
   const absentToday = db.hr.attendance.filter(a => a.date === today && (a.status || '').toUpperCase() === 'ABSENT').length;
-  const onLeaveToday = db.hr.attendance.filter(a => a.date === today && (a.status || '').toUpperCase() === 'ON_LEAVE').length;
+  const onLeaveEmpSet = new Set();
+  db.hr.attendance.filter(a => a.date === today && (a.status || '').toUpperCase() === 'ON_LEAVE').forEach(a => onLeaveEmpSet.add(a.employeeId || (a.employeeName || '').toLowerCase()));
+  db.hr.leaveRequests.filter(l => (l.status || '').toUpperCase() === 'APPROVED' && l.startDate && l.startDate <= today && (l.endDate || l.startDate) >= today).forEach(l => onLeaveEmpSet.add(l.employeeId || (l.employeeName || '').toLowerCase()));
+  const onLeaveToday = onLeaveEmpSet.size;
   const pendingLeaves = db.hr.leaveRequests.filter(l => (l.status || 'PENDING').toUpperCase() === 'PENDING').length;
-  const totalOtPay = db.hr.overtime.reduce((s, o) => s + Number(o.otPayEtb || 0), 0);
+  const totalOtPay = db.hr.overtime.filter(o => (o.status || 'APPROVED').toUpperCase() === 'APPROVED').reduce((s, o) => s + Number(o.otPayEtb || 0), 0);
   const activeAdvancesBalance = db.hr.advances.filter(a => a.status === 'ACTIVE').reduce((s, a) => s + Number(a.remainingBalanceEtb || 0), 0);
+
+  const leaveBalances = db.hr.employees.map(e => {
+    const entitledDays = Number(e.annualLeaveEntitlement ?? 25);
+    const matchingAnnual = db.hr.leaveRequests.filter(l => {
+      const sameEmp = (l.employeeId && l.employeeId === e.id) || (l.employeeName || '').toLowerCase() === (e.fullName || '').toLowerCase();
+      const isAnnual = String(l.leaveType || '').toLowerCase().includes('annual');
+      const inYear = String(l.startDate || '').startsWith(curYear);
+      return sameEmp && isAnnual && inYear;
+    });
+    const usedDays = matchingAnnual.filter(l => (l.status || '').toUpperCase() === 'APPROVED').reduce((s, l) => s + Number(l.days || 0), 0);
+    const pendingDays = matchingAnnual.filter(l => (l.status || '').toUpperCase() === 'PENDING').reduce((s, l) => s + Number(l.days || 0), 0);
+    return {
+      employeeId: e.id,
+      employeeCode: e.employeeCode || '',
+      fullName: e.fullName,
+      department: e.department || '',
+      entitledDays,
+      usedDays,
+      pendingDays,
+      remainingDays: Math.max(0, entitledDays - usedDays)
+    };
+  });
+
+  const enrichedAttendance = db.hr.attendance.map(a => ({
+    ...a,
+    workedHours: a.workedHours !== undefined && a.workedHours !== null ? Number(a.workedHours) : calcWorkedHours(a.checkIn, a.checkOut),
+    lateMinutes: Number(a.lateMinutes || 0)
+  }));
+
+  const enrichedAbsences = db.hr.absences.map(a => {
+    const emp = db.hr.employees.find(e => (a.employeeId && e.id === a.employeeId) || (e.fullName || '').toLowerCase() === (a.employeeName || '').toLowerCase());
+    const basic = Number(emp?.basicSalary || 0);
+    const days = Number(a.days || 0);
+    const deductionEtb = a.deductible !== false ? Math.round(((basic / 30) * days) * 100) / 100 : 0;
+    return {
+      ...a,
+      source: a.source || 'MANUAL',
+      deductionEtb
+    };
+  });
 
   const departmentBreakdown = db.hr.departments.map(d => {
     const deptStaff = activeEmployees.filter(e => (e.department || '').toLowerCase() === (d.name || '').toLowerCase());
@@ -108,10 +203,11 @@ function getHrData(req, res) {
     departments: departmentBreakdown,
     grades: gradesWithCount,
     allowances: db.hr.allowances,
-    attendance: db.hr.attendance,
+    attendance: enrichedAttendance,
     overtime: db.hr.overtime,
-    absences: db.hr.absences,
+    absences: enrichedAbsences,
     leaveRequests: db.hr.leaveRequests,
+    leaveBalances,
     advances: db.hr.advances,
     bonuses: db.hr.bonuses,
     commissions: db.hr.commissions,
@@ -433,53 +529,78 @@ function scanAttendance(req, res) {
   );
   if (!emp) return res.status(404).json({ error: `No employee found matching code "${code}"` });
 
-  const now = new Date();
-  const today = now.toISOString().split('T')[0];
-  const timeStr = now.toTimeString().slice(0, 5);
-  const existing = db.hr.attendance.find(a => a.date === today && (a.employeeId === emp.id || a.employeeName === emp.fullName));
+  const ethNow = getEthiopiaNow();
+  const today = req.body?.ethiopiaDate || ethNow.dateStr;
+  const timeStr = req.body?.time24 || ethNow.timeStr;
+  const existing = db.hr.attendance.find(a =>
+    a.date === today && ((a.employeeId && a.employeeId === emp.id) || (a.employeeName || '').toLowerCase() === (emp.fullName || '').toLowerCase())
+  );
 
   let action = 'CHECK_IN';
+  let logRec = existing;
   if (!existing) {
-    const isLate = now.getHours() > 9 || (now.getHours() === 9 && now.getMinutes() > 0);
+    const lateMinutes = calcLateMinutes(timeStr, 9, 0);
     const rec = {
       id: `att-${Date.now()}`,
       employeeId: emp.id,
-      employeeCode: emp.employeeCode,
+      employeeCode: emp.employeeCode || '',
       employeeName: emp.fullName,
       date: today,
-      status: isLate ? 'LATE' : 'PRESENT_OFFICE',
+      status: lateMinutes > 0 ? 'LATE' : 'PRESENT',
       checkIn: timeStr,
       checkOut: '',
-      portLocation: emp.department || 'Office',
-      notes: 'Barcode Scanner Check-In'
+      lateMinutes,
+      workedHours: 0,
+      location: emp.department || 'Addis Office',
+      portLocation: emp.department || 'Addis Office',
+      notes: 'Barcode Scanner Check-In (GMT+3)'
     };
     db.hr.attendance.unshift(rec);
+    logRec = rec;
   } else {
     action = 'CHECK_OUT';
     existing.checkOut = timeStr;
+    existing.workedHours = calcWorkedHours(existing.checkIn, timeStr);
+    existing.employeeCode = existing.employeeCode || emp.employeeCode || '';
+    if (!existing.employeeId) existing.employeeId = emp.id;
+    logRec = existing;
   }
 
   writeDB(db);
-  res.json({ success: true, action, time: timeStr, employee: emp });
+  res.json({ success: true, action, time: timeStr, employee: emp, log: logRec });
 }
 
 function recordAttendance(req, res) {
   const db = readDB();
   ensureHrCollections(db);
-  const { employeeId, employeeName, date, status, checkIn, checkOut, location, portLocation, notes } = req.body || {};
+  const { employeeId, employeeName, date, status, checkIn, checkOut, lateMinutes, location, portLocation, notes } = req.body || {};
   if (!employeeName) return res.status(400).json({ error: 'Employee name is required' });
 
-  const attDate = date || new Date().toISOString().split('T')[0];
-  const existingIdx = db.hr.attendance.findIndex(a => a.date === attDate && a.employeeName.toLowerCase() === employeeName.trim().toLowerCase());
+  const emp = db.hr.employees.find(e => (employeeId && e.id === employeeId) || (e.fullName || '').toLowerCase() === String(employeeName).trim().toLowerCase());
+  const attDate = date || getEthiopiaNow().dateStr;
+  const existingIdx = db.hr.attendance.findIndex(a =>
+    a.date === attDate && (
+      (emp && a.employeeId === emp.id) ||
+      (a.employeeName || '').toLowerCase() === String(employeeName).trim().toLowerCase()
+    )
+  );
+
+  const st = String(status || 'PRESENT').toUpperCase();
+  const inTime = ['ABSENT', 'ON_LEAVE', 'HOLIDAY'].includes(st) ? '' : (checkIn !== undefined ? checkIn : '08:30');
+  const outTime = ['ABSENT', 'ON_LEAVE', 'HOLIDAY'].includes(st) ? '' : (checkOut !== undefined ? checkOut : '17:30');
+  const computedLate = lateMinutes !== undefined && lateMinutes !== '' ? Number(lateMinutes) : (['PRESENT', 'LATE', 'PRESENT_OFFICE'].includes(st) ? calcLateMinutes(inTime, 9, 0) : 0);
 
   const rec = {
     id: existingIdx >= 0 ? db.hr.attendance[existingIdx].id : `att-${Date.now()}`,
-    employeeId: employeeId || '',
+    employeeId: employeeId || emp?.id || '',
+    employeeCode: emp?.employeeCode || (existingIdx >= 0 ? db.hr.attendance[existingIdx].employeeCode : '') || '',
     employeeName: String(employeeName).trim(),
     date: attDate,
-    status: String(status || 'PRESENT_OFFICE').toUpperCase(),
-    checkIn: checkIn || '08:30',
-    checkOut: checkOut || '17:30',
+    status: st,
+    checkIn: inTime,
+    checkOut: outTime,
+    lateMinutes: Math.max(0, computedLate),
+    workedHours: calcWorkedHours(inTime, outTime),
     location: String(location || portLocation || 'Addis Office').trim(),
     portLocation: String(location || portLocation || 'Addis Office').trim(),
     notes: String(notes || '').trim()
@@ -490,6 +611,113 @@ function recordAttendance(req, res) {
 
   writeDB(db);
   res.status(201).json({ success: true, record: rec });
+}
+
+function updateAttendance(req, res) {
+  const db = readDB();
+  ensureHrCollections(db);
+  const rec = db.hr.attendance.find(a => a.id === req.params.id);
+  if (!rec) return res.status(404).json({ error: 'Attendance record not found' });
+  const b = req.body || {};
+  const st = b.status !== undefined ? String(b.status).toUpperCase() : rec.status;
+  const inTime = b.checkIn !== undefined ? b.checkIn : rec.checkIn;
+  const outTime = b.checkOut !== undefined ? b.checkOut : rec.checkOut;
+  const lateMin = b.lateMinutes !== undefined && b.lateMinutes !== ''
+    ? Math.max(0, Number(b.lateMinutes))
+    : (['PRESENT', 'LATE', 'PRESENT_OFFICE'].includes(st) ? calcLateMinutes(inTime, 9, 0) : 0);
+
+  Object.assign(rec, {
+    date: b.date !== undefined ? b.date : rec.date,
+    status: st,
+    checkIn: ['ABSENT', 'ON_LEAVE', 'HOLIDAY'].includes(st) ? '' : inTime,
+    checkOut: ['ABSENT', 'ON_LEAVE', 'HOLIDAY'].includes(st) ? '' : outTime,
+    lateMinutes: lateMin,
+    workedHours: ['ABSENT', 'ON_LEAVE', 'HOLIDAY'].includes(st) ? 0 : calcWorkedHours(inTime, outTime),
+    location: (b.location ?? b.portLocation) !== undefined ? String(b.location ?? b.portLocation).trim() : rec.location,
+    portLocation: (b.location ?? b.portLocation) !== undefined ? String(b.location ?? b.portLocation).trim() : rec.portLocation,
+    notes: b.notes !== undefined ? String(b.notes).trim() : rec.notes
+  });
+  writeDB(db);
+  res.json({ success: true, record: rec });
+}
+
+function bulkRecordAttendance(req, res) {
+  const db = readDB();
+  ensureHrCollections(db);
+  const { date, records, syncAbsents } = req.body || {};
+  const attDate = date || getEthiopiaNow().dateStr;
+  if (!Array.isArray(records) || records.length === 0) {
+    return res.status(400).json({ error: 'No attendance records provided' });
+  }
+
+  let syncedAbsences = 0;
+  records.forEach((row, idx) => {
+    const empName = String(row.employeeName || '').trim();
+    if (!empName) return;
+    const emp = db.hr.employees.find(e => (row.employeeId && e.id === row.employeeId) || (e.fullName || '').toLowerCase() === empName.toLowerCase());
+    const empId = row.employeeId || emp?.id || '';
+    const st = String(row.status || 'PRESENT').toUpperCase();
+    const isOff = ['ABSENT', 'ON_LEAVE', 'HOLIDAY'].includes(st);
+    const inTime = isOff ? '' : (row.checkIn || '08:30');
+    const outTime = isOff ? '' : (row.checkOut || '17:30');
+    const lateMin = row.lateMinutes !== undefined && row.lateMinutes !== ''
+      ? Math.max(0, Number(row.lateMinutes))
+      : (['PRESENT', 'LATE', 'PRESENT_OFFICE'].includes(st) ? calcLateMinutes(inTime, 9, 0) : 0);
+
+    const existingIdx = db.hr.attendance.findIndex(a =>
+      a.date === attDate && (
+        (empId && a.employeeId === empId) ||
+        (a.employeeName || '').toLowerCase() === empName.toLowerCase()
+      )
+    );
+
+    const rec = {
+      id: existingIdx >= 0 ? db.hr.attendance[existingIdx].id : `att-${Date.now()}-${idx}`,
+      employeeId: empId,
+      employeeCode: emp?.employeeCode || (existingIdx >= 0 ? db.hr.attendance[existingIdx].employeeCode : '') || '',
+      employeeName: empName,
+      date: attDate,
+      status: st,
+      checkIn: inTime,
+      checkOut: outTime,
+      lateMinutes: lateMin,
+      workedHours: isOff ? 0 : calcWorkedHours(inTime, outTime),
+      location: String(row.location || emp?.department || 'Addis Office').trim(),
+      portLocation: String(row.location || emp?.department || 'Addis Office').trim(),
+      notes: String(row.notes || '').trim()
+    };
+
+    if (existingIdx >= 0) db.hr.attendance[existingIdx] = rec;
+    else db.hr.attendance.unshift(rec);
+
+    if (syncAbsents && st === 'ABSENT') {
+      const hasAbs = db.hr.absences.some(a =>
+        a.date === attDate && (
+          (empId && a.employeeId === empId) ||
+          (a.employeeName || '').toLowerCase() === empName.toLowerCase()
+        )
+      );
+      if (!hasAbs) {
+        const basic = Number(emp?.basicSalary || 0);
+        db.hr.absences.unshift({
+          id: `abs-att-${Date.now()}-${idx}`,
+          employeeId: empId,
+          employeeName: empName,
+          date: attDate,
+          absenceType: 'UNEXCUSED',
+          days: 1,
+          deductible: true,
+          deductionEtb: Math.round((basic / 30) * 100) / 100,
+          source: 'ATTENDANCE',
+          reason: String(row.notes || 'Auto-synced from Daily Roll-Call').trim()
+        });
+        syncedAbsences++;
+      }
+    }
+  });
+
+  writeDB(db);
+  res.json({ success: true, count: records.length, syncedAbsences });
 }
 
 function deleteAttendance(req, res) {
@@ -504,18 +732,27 @@ function deleteAttendance(req, res) {
 function createLeave(req, res) {
   const db = readDB();
   ensureHrCollections(db);
-  const { employeeName, leaveType, startDate, endDate, days, reason } = req.body || {};
+  const { employeeId, employeeName, leaveType, startDate, endDate, days, totalDays, reason } = req.body || {};
   if (!employeeName || !startDate) return res.status(400).json({ error: 'Employee name and start date are required' });
+
+  const emp = db.hr.employees.find(e => (employeeId && e.id === employeeId) || (e.fullName || '').toLowerCase() === String(employeeName).trim().toLowerCase());
+  const finalEnd = endDate || startDate;
+  const computedDays = enumerateDates(startDate, finalEnd).length || 1;
+  const rawDays = Number(days ?? totalDays ?? 0);
 
   const lv = {
     id: `lv-${Date.now()}`,
+    employeeId: employeeId || emp?.id || '',
     employeeName: String(employeeName).trim(),
     leaveType: String(leaveType || 'Annual Leave').trim(),
     startDate,
-    endDate: endDate || startDate,
-    days: Number(days || 1),
+    endDate: finalEnd,
+    days: rawDays > 0 ? rawDays : computedDays,
     reason: String(reason || '').trim(),
     status: 'PENDING',
+    decisionNote: '',
+    approvedBy: '',
+    decisionDate: '',
     createdAt: new Date().toISOString()
   };
   db.hr.leaveRequests.unshift(lv);
@@ -528,7 +765,73 @@ function updateLeave(req, res) {
   ensureHrCollections(db);
   const lv = db.hr.leaveRequests.find(l => l.id === req.params.id);
   if (!lv) return res.status(404).json({ error: 'Leave request not found' });
-  lv.status = String(req.body?.status || 'APPROVED').toUpperCase();
+
+  const b = req.body || {};
+  const prevStatus = (lv.status || 'PENDING').toUpperCase();
+  if (b.leaveType !== undefined) lv.leaveType = String(b.leaveType).trim();
+  if (b.startDate !== undefined) lv.startDate = b.startDate;
+  if (b.endDate !== undefined) lv.endDate = b.endDate || lv.startDate;
+  if (b.days !== undefined) lv.days = Math.max(0.5, Number(b.days));
+  else if (b.startDate !== undefined || b.endDate !== undefined) lv.days = enumerateDates(lv.startDate, lv.endDate || lv.startDate).length || 1;
+  if (b.reason !== undefined) lv.reason = String(b.reason).trim();
+  if (b.decisionNote !== undefined) lv.decisionNote = String(b.decisionNote).trim();
+  if (b.approvedBy !== undefined) lv.approvedBy = String(b.approvedBy).trim();
+  if (b.status !== undefined) lv.status = String(b.status).toUpperCase();
+
+  if (lv.status === 'APPROVED' && prevStatus !== 'APPROVED') {
+    lv.decisionDate = getEthiopiaNow().dateStr;
+    const emp = db.hr.employees.find(e => (lv.employeeId && e.id === lv.employeeId) || (e.fullName || '').toLowerCase() === (lv.employeeName || '').toLowerCase());
+    if (!lv.employeeId && emp) lv.employeeId = emp.id;
+
+    // 1. Auto-sync ON_LEAVE to Attendance for every date in range (idempotent)
+    enumerateDates(lv.startDate, lv.endDate || lv.startDate).forEach((d, idx) => {
+      const exists = db.hr.attendance.find(a =>
+        a.date === d && ((lv.employeeId && a.employeeId === lv.employeeId) || (a.employeeName || '').toLowerCase() === (lv.employeeName || '').toLowerCase())
+      );
+      if (!exists) {
+        db.hr.attendance.unshift({
+          id: `att-lv-${lv.id}-${idx}`,
+          employeeId: lv.employeeId || '',
+          employeeCode: emp?.employeeCode || '',
+          employeeName: lv.employeeName,
+          date: d,
+          status: 'ON_LEAVE',
+          checkIn: '',
+          checkOut: '',
+          lateMinutes: 0,
+          workedHours: 0,
+          location: 'Approved Leave',
+          portLocation: 'Approved Leave',
+          notes: `Approved ${lv.leaveType}`
+        });
+      }
+    });
+
+    // 2. If Unpaid Leave, auto-sync deductible entry to Absence Tracking for Payroll
+    if (String(lv.leaveType || '').toLowerCase().includes('unpaid')) {
+      const hasLinkedAbs = db.hr.absences.some(a => a.linkedLeaveId === lv.id);
+      if (!hasLinkedAbs) {
+        const basic = Number(emp?.basicSalary || 0);
+        const lvDays = Number(lv.days || 1);
+        db.hr.absences.unshift({
+          id: `abs-lv-${lv.id}`,
+          linkedLeaveId: lv.id,
+          employeeId: lv.employeeId || '',
+          employeeName: lv.employeeName,
+          date: lv.startDate,
+          absenceType: 'UNPAID_LEAVE',
+          days: lvDays,
+          deductible: true,
+          deductionEtb: Math.round(((basic / 30) * lvDays) * 100) / 100,
+          source: 'UNPAID_LEAVE',
+          reason: `Approved Unpaid Leave (${lv.startDate} to ${lv.endDate || lv.startDate})`
+        });
+      }
+    }
+  } else if (lv.status === 'REJECTED' && prevStatus !== 'REJECTED') {
+    lv.decisionDate = getEthiopiaNow().dateStr;
+  }
+
   writeDB(db);
   res.json({ success: true, leave: lv });
 }
@@ -608,28 +911,57 @@ function deleteDepartment(req, res) {
 function createOvertime(req, res) {
   const db = readDB();
   ensureHrCollections(db);
-  const { employeeId, employeeName, date, hours, multiplier, hourlyRate, reason } = req.body || {};
+  const { employeeId, employeeName, date, hours, multiplier, rateType, hourlyRate, status, reason } = req.body || {};
   if (!employeeName) return res.status(400).json({ error: 'Employee is required' });
-  const emp = db.hr.employees.find(e => e.id === employeeId || e.fullName === employeeName);
-  const baseHourly = Number(hourlyRate || 0) > 0 ? Number(hourlyRate) : ((Number(emp?.basicSalary || 0) / 176) || 100);
+  const emp = db.hr.employees.find(e => (employeeId && e.id === employeeId) || (e.fullName || '').toLowerCase() === String(employeeName).trim().toLowerCase());
+  const baseHourly = Number(hourlyRate || 0) > 0
+    ? Number(hourlyRate)
+    : (Number(emp?.basicSalary || 0) > 0 ? Number(emp.basicSalary) / 176 : 0);
   const hrs = Number(hours || 0);
-  const mult = Number(multiplier || 1.5);
+  const mult = Number(multiplier ?? rateType ?? 1.5);
   const otPayEtb = Math.round(hrs * baseHourly * mult * 100) / 100;
   const ot = {
     id: `ot-${Date.now()}`,
     employeeId: employeeId || emp?.id || '',
     employeeName: String(employeeName).trim(),
-    date: date || new Date().toISOString().split('T')[0],
+    date: date || getEthiopiaNow().dateStr,
     hours: hrs,
     multiplier: mult,
     hourlyRate: Math.round(baseHourly * 100) / 100,
     otPayEtb,
-    status: 'APPROVED',
+    status: String(status || 'PENDING').toUpperCase(),
+    approvedBy: '',
+    decisionDate: '',
+    decisionNote: '',
     reason: String(reason || '').trim()
   };
   db.hr.overtime.unshift(ot);
   writeDB(db);
   res.status(201).json({ success: true, overtime: ot });
+}
+
+function updateOvertime(req, res) {
+  const db = readDB();
+  ensureHrCollections(db);
+  const ot = db.hr.overtime.find(o => o.id === req.params.id);
+  if (!ot) return res.status(404).json({ error: 'Overtime record not found' });
+  const b = req.body || {};
+  const prevStatus = (ot.status || 'PENDING').toUpperCase();
+  if (b.date !== undefined) ot.date = b.date;
+  if (b.hours !== undefined) ot.hours = Number(b.hours || 0);
+  if (b.multiplier !== undefined) ot.multiplier = Number(b.multiplier || 1.5);
+  if (b.hourlyRate !== undefined) ot.hourlyRate = Number(b.hourlyRate || 0);
+  if (b.reason !== undefined) ot.reason = String(b.reason).trim();
+  if (b.approvedBy !== undefined) ot.approvedBy = String(b.approvedBy).trim();
+  if (b.decisionNote !== undefined) ot.decisionNote = String(b.decisionNote).trim();
+  if (b.status !== undefined) ot.status = String(b.status).toUpperCase();
+
+  ot.otPayEtb = Math.round(Number(ot.hours || 0) * Number(ot.hourlyRate || 0) * Number(ot.multiplier || 1.5) * 100) / 100;
+  if (['APPROVED', 'REJECTED'].includes(ot.status) && ot.status !== prevStatus) {
+    ot.decisionDate = getEthiopiaNow().dateStr;
+  }
+  writeDB(db);
+  res.json({ success: true, overtime: ot });
 }
 
 function deleteOvertime(req, res) {
@@ -644,21 +976,44 @@ function deleteOvertime(req, res) {
 function createAbsence(req, res) {
   const db = readDB();
   ensureHrCollections(db);
-  const { employeeId, employeeName, date, absenceType, days, deductible, reason } = req.body || {};
+  const { employeeId, employeeName, date, absenceType, days, deductible, source, reason } = req.body || {};
   if (!employeeName) return res.status(400).json({ error: 'Employee is required' });
+  const emp = db.hr.employees.find(e => (employeeId && e.id === employeeId) || (e.fullName || '').toLowerCase() === String(employeeName).trim().toLowerCase());
+  const dDays = Number(days || 1);
+  const isDed = deductible !== false;
+  const basic = Number(emp?.basicSalary || 0);
   const abs = {
     id: `abs-${Date.now()}`,
-    employeeId: employeeId || '',
+    employeeId: employeeId || emp?.id || '',
     employeeName: String(employeeName).trim(),
-    date: date || new Date().toISOString().split('T')[0],
+    date: date || getEthiopiaNow().dateStr,
     absenceType: String(absenceType || 'UNEXCUSED').toUpperCase(),
-    days: Number(days || 1),
-    deductible: deductible !== false,
+    days: dDays,
+    deductible: isDed,
+    deductionEtb: isDed ? Math.round(((basic / 30) * dDays) * 100) / 100 : 0,
+    source: String(source || 'MANUAL').toUpperCase(),
     reason: String(reason || '').trim()
   };
   db.hr.absences.unshift(abs);
   writeDB(db);
   res.status(201).json({ success: true, absence: abs });
+}
+
+function updateAbsence(req, res) {
+  const db = readDB();
+  ensureHrCollections(db);
+  const abs = db.hr.absences.find(a => a.id === req.params.id);
+  if (!abs) return res.status(404).json({ error: 'Absence record not found' });
+  const b = req.body || {};
+  if (b.date !== undefined) abs.date = b.date;
+  if (b.absenceType !== undefined) abs.absenceType = String(b.absenceType).toUpperCase();
+  if (b.days !== undefined) abs.days = Number(b.days || 1);
+  if (b.deductible !== undefined) abs.deductible = Boolean(b.deductible);
+  if (b.reason !== undefined) abs.reason = String(b.reason).trim();
+  const emp = db.hr.employees.find(e => (abs.employeeId && e.id === abs.employeeId) || (e.fullName || '').toLowerCase() === (abs.employeeName || '').toLowerCase());
+  abs.deductionEtb = abs.deductible !== false ? Math.round(((Number(emp?.basicSalary || 0) / 30) * Number(abs.days || 0)) * 100) / 100 : 0;
+  writeDB(db);
+  res.json({ success: true, absence: abs });
 }
 
 function deleteAbsence(req, res) {
@@ -1128,7 +1483,7 @@ function runBatchPayroll(req, res) {
     const basic = Number(emp.basicSalary || 0);
     const allow = Number(emp.monthlyAllowance || 0);
     const empOt = db.hr.overtime
-      .filter(o => (o.employeeId === emp.id || o.employeeName === emp.fullName) && String(o.date || '').startsWith(runMonth))
+      .filter(o => (o.status || 'APPROVED').toUpperCase() === 'APPROVED' && (o.employeeId === emp.id || o.employeeName === emp.fullName) && String(o.date || '').startsWith(runMonth))
       .reduce((s, o) => s + Number(o.otPayEtb || 0), 0);
     const empBonus = db.hr.bonuses
       .filter(b => b.status === 'APPROVED' && (b.employeeId === emp.id || b.employeeName === emp.fullName) && b.payrollMonth === runMonth)
@@ -1337,7 +1692,9 @@ module.exports = {
   updateAllowance,
   deleteAllowance,
   scanAttendance,
+  bulkRecordAttendance,
   recordAttendance,
+  updateAttendance,
   deleteAttendance,
   createLeave,
   updateLeave,
@@ -1347,8 +1704,10 @@ module.exports = {
   updateDepartment,
   deleteDepartment,
   createOvertime,
+  updateOvertime,
   deleteOvertime,
   createAbsence,
+  updateAbsence,
   deleteAbsence,
   createAdvance,
   deleteAdvance,

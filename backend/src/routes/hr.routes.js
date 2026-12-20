@@ -23,7 +23,9 @@ router.put('/hr/allowances/:id', hrController.updateAllowance);
 router.delete('/hr/allowances/:id', hrController.deleteAllowance);
 
 router.post('/hr/attendance/scan', hrController.scanAttendance);
+router.post('/hr/attendance/bulk', hrController.bulkRecordAttendance);
 router.post('/hr/attendance', hrController.recordAttendance);
+router.put('/hr/attendance/:id', hrController.updateAttendance);
 router.delete('/hr/attendance/:id', hrController.deleteAttendance);
 
 router.post('/hr/leave', hrController.createLeave);
@@ -36,9 +38,11 @@ router.put('/hr/departments/:id', hrController.updateDepartment);
 router.delete('/hr/departments/:id', hrController.deleteDepartment);
 
 router.post('/hr/overtime', hrController.createOvertime);
+router.put('/hr/overtime/:id', hrController.updateOvertime);
 router.delete('/hr/overtime/:id', hrController.deleteOvertime);
 
 router.post('/hr/absences', hrController.createAbsence);
+router.put('/hr/absences/:id', hrController.updateAbsence);
 router.delete('/hr/absences/:id', hrController.deleteAbsence);
 
 router.post('/hr/advances', hrController.createAdvance);
