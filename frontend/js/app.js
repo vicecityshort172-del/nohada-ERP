@@ -584,12 +584,13 @@ async function loadJobCockpit(jobId = 'ABM00240-26') {
     document.getElementById('cockpitCustomsTax').textContent = `${taxPaid.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} ETB`;
     document.getElementById('cockpitDecNo').textContent = job.declaration?.decNumber || 'Pending';
 
-    // Dynamic Demurrage Free Days / Till Date
+    // Dynamic Demurrage Free Days / Return Date
     const freeDaysEl = document.getElementById('cockpitFreeDaysText');
+    const cockpitRetDate = job.actualReturnDate || job.predictedReturnDate || job.returnDate || job.tillDate;
     if (freeDaysEl) {
-      if (job.tillDate) {
-        const diff = Math.ceil((new Date(job.tillDate) - new Date().setHours(0,0,0,0)) / 86400000);
-        freeDaysEl.textContent = diff < 0 ? `Overdue (${Math.abs(diff)}d)` : `${diff} Days Left (${job.tillDate})`;
+      if (cockpitRetDate) {
+        const diff = Math.ceil((new Date(cockpitRetDate) - new Date().setHours(0,0,0,0)) / 86400000);
+        freeDaysEl.textContent = diff < 0 ? `Overdue (${Math.abs(diff)}d) · Return: ${cockpitRetDate}` : `${diff} Days Left (Return: ${cockpitRetDate})`;
       } else if (job.freeDaysRemaining !== undefined && job.freeDaysRemaining !== null) {
         freeDaysEl.textContent = `${job.freeDaysRemaining} Days`;
       } else {
@@ -642,14 +643,14 @@ async function loadJobCockpit(jobId = 'ABM00240-26') {
       if (balHintEl) balHintEl.textContent = 'All balances reconciled';
     }
 
-    // Populate free days and till date badges
+    // Populate free days and return date badges
     const freeDaysDisplayEl = document.getElementById('cockpitFreeDaysDisplay');
     const tillDateBadge = document.getElementById('cockpitTillDateBadge');
     const containerRefEl = document.getElementById('cockpitContainerRefDisplay');
     const carrierLineEl = document.getElementById('cockpitCarrierLineDisplay');
 
-    if (freeDaysDisplayEl) freeDaysDisplayEl.textContent = job.freeDaysRemaining || '14';
-    if (tillDateBadge) tillDateBadge.textContent = job.tillDate ? `Till Date: ${job.tillDate}` : `Free Days: ${job.freeDaysRemaining || 14} Days`;
+    if (freeDaysDisplayEl) freeDaysDisplayEl.textContent = job.freeDaysRemaining || '10';
+    if (tillDateBadge) tillDateBadge.textContent = cockpitRetDate ? `Return Date: ${cockpitRetDate}` : `Free Days: ${job.freeDaysRemaining || 10} Days`;
     if (containerRefEl) containerRefEl.textContent = job.containerNumber || 'PENDING';
     if (carrierLineEl) carrierLineEl.textContent = job.shippingLine || 'Maersk Line';
 
@@ -682,8 +683,9 @@ function renderCockpitLinkedModules(job) {
 function renderCockpitContainers(job) {
   const tbody = document.getElementById('cockpitContainersTableBody');
   const tillBadge = document.getElementById('cockpitTillDateBadge');
+  const retDate = job.actualReturnDate || job.predictedReturnDate || job.returnDate || job.tillDate;
   if (tillBadge) {
-    tillBadge.textContent = job.tillDate ? `Till Date: ${job.tillDate}` : `Free Days: ${job.freeDaysRemaining || 14}`;
+    tillBadge.textContent = retDate ? `Return Date: ${retDate}` : `Free Days: ${job.freeDaysRemaining || 10}`;
   }
   if (!tbody) return;
   tbody.innerHTML = '';
@@ -6059,14 +6061,15 @@ function setSelectOrOtherValue(selectId, otherId, value, defaultVal) {
 
 async function loadShipmentForRef(jobId) {
   const bar = document.getElementById('shipmentSelectedConsigneeBar');
-  const clearIds = ['njBl', 'njPermitNo', 'njExporter', 'njExchangeRate', 'njCargoDesc', 'njPkgQty', 'njGrossWeight', 'njCbm', 'njContainer', 'njContainerOpeningNo', 'njSeal', 'njArrivalDate', 'njTillDate', 'njVessel', 'njVoyage', 'njTransportDoct'];
+  const clearIds = ['njBl', 'njPermitNo', 'njExporter', 'njExchangeRate', 'njCargoDesc', 'njPkgQty', 'njGrossWeight', 'njCbm', 'njContainer', 'njContainerOpeningNo', 'njSeal', 'njArrivalDate', 'njTillDate', 'njActualReturnDate', 'njDemurrageDepositUsd', 'njVessel', 'njVoyage', 'njTransportDoct'];
   const extraList = document.getElementById('njExtraContainersList');
 
   if (!jobId) {
     if (bar) bar.textContent = 'Select a File Ref No. on the left to view Consignee & edit Shipment Details';
     clearIds.forEach(id => { const el = document.getElementById(id); if (el) el.value = ''; });
-    if (document.getElementById('njFreeDays')) document.getElementById('njFreeDays').value = '14';
+    if (document.getElementById('njFreeDays')) document.getElementById('njFreeDays').value = '10';
     if (extraList) extraList.innerHTML = '';
+    if (typeof updateShipmentDemurragePreview === 'function') updateShipmentDemurragePreview();
     return;
   }
 
@@ -6082,8 +6085,8 @@ async function loadShipmentForRef(jobId) {
     const cTin = job.consignee?.tin || '—';
     const cPhone = job.consignee?.phone || '—';
     const port = job.operationPort || 'MOJ';
-    const agent = job.djAgent || 'DJIBODDA TRANSIT';
-    bar.innerHTML = `<strong>${escapeHtml(cName)}</strong> · TIN: ${escapeHtml(cTin)} · Tel: ${escapeHtml(cPhone)} · Port: <strong>${escapeHtml(port)}</strong> · Agent: ${escapeHtml(agent)}`;
+    const agent = (job.djAgent === 'Other' && job.djAgentOther) ? job.djAgentOther : (job.djAgent || 'Alpha');
+    bar.innerHTML = `<strong>${escapeHtml(cName)}</strong> · TIN: ${escapeHtml(cTin)} · Tel: ${escapeHtml(cPhone)} · Port: <strong>${escapeHtml(port)}</strong> · Agent: <strong>${escapeHtml(agent)}</strong>`;
   }
 
   const setVal = (id, v) => { const el = document.getElementById(id); if (el) el.value = v ?? ''; };
@@ -6103,8 +6106,10 @@ async function loadShipmentForRef(jobId) {
   setVal('njContainerType', job.containerType || "1*20' GP");
   setVal('njSeal', job.sealNumber || '');
   setVal('njArrivalDate', job.arrivalDate || '');
-  setVal('njFreeDays', job.freeDaysRemaining ?? 14);
-  setVal('njTillDate', job.tillDate || '');
+  setVal('njFreeDays', job.freeDaysRemaining ?? 10);
+  setVal('njTillDate', job.predictedReturnDate || job.returnDate || job.tillDate || '');
+  setVal('njActualReturnDate', job.actualReturnDate || '');
+  setVal('njDemurrageDepositUsd', job.demurrageDepositUsd || '');
   setVal('njVessel', job.vesselName || '');
   setVal('njVoyage', job.voyageNumber || '');
   setVal('njTransportDoct', job.transportDoct || '');
@@ -6126,6 +6131,59 @@ async function loadShipmentForRef(jobId) {
       }
     });
   }
+  updateShipmentDemurragePreview();
+}
+
+function updateShipmentDemurragePreview() {
+  const box = document.getElementById('shipmentDemurragePreviewBox');
+  if (!box) return;
+  if (typeof window.calculateDemurrage !== 'function') {
+    box.innerHTML = '';
+    return;
+  }
+  const arr = document.getElementById('njArrivalDate')?.value || '';
+  const pred = document.getElementById('njTillDate')?.value || '';
+  const act = document.getElementById('njActualReturnDate')?.value || '';
+  const dep = Number(document.getElementById('njDemurrageDepositUsd')?.value) || 0;
+  const freeDays = document.getElementById('njFreeDays')?.value ?? 10;
+  const line = document.getElementById('njShippingLine')?.value || 'CMA CGM';
+  const ctrType = document.getElementById('njContainerType')?.value || "1*20' GP";
+  const extraCount = document.querySelectorAll('#njExtraContainersList .nj-extra-ctr-row').length;
+  const containerCount = 1 + extraCount;
+
+  if (!arr || (!pred && !act)) {
+    box.innerHTML = `<div class="bg-slate-50 border border-slate-200 rounded-lg px-3.5 py-2 text-[11px] text-slate-500">Enter Container Arrival Date &amp; Predicted/Actual Return Date to preview tiered demurrage &amp; refund/extra settlement.</div>`;
+    return;
+  }
+
+  const r = window.calculateDemurrage({
+    shippingLine: line,
+    containerType: ctrType,
+    containerCount,
+    arrivalDate: arr,
+    freeDays,
+    predictedReturnDate: pred,
+    actualReturnDate: act,
+    depositUsd: dep
+  });
+
+  const badgeCls = r.status === 'REFUND_DUE'
+    ? 'bg-emerald-100 text-emerald-800 border-emerald-300'
+    : r.status === 'EXTRA_PAYABLE'
+      ? 'bg-rose-100 text-rose-800 border-rose-300'
+      : 'bg-slate-100 text-slate-700 border-slate-300';
+
+  box.innerHTML = `
+    <div class="bg-amber-50/60 border border-amber-200 rounded-lg px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2 text-[11px]">
+      <div class="flex flex-wrap items-center gap-3 text-slate-700">
+        <span>Line: <strong class="text-slate-900">${escapeHtml(r.shippingLine)}</strong></span>
+        <span>Pred Overdue: <strong class="text-amber-800">${r.predictedOverdueDays}d ($${r.predictedCostUsd.toFixed(2)})</strong></span>
+        <span>Actual Overdue: <strong class="text-indigo-800">${r.actualOverdueDays}d ($${r.actualCostUsd.toFixed(2)})</strong></span>
+        ${r.depositUsd > 0 ? `<span>Deposit: <strong>$${r.depositUsd.toFixed(2)}</strong></span>` : ''}
+      </div>
+      <span class="px-2.5 py-0.5 rounded-full border font-extrabold ${badgeCls}">${escapeHtml(r.message)}</span>
+    </div>
+  `;
 }
 
 async function saveShipmentDetails() {
@@ -6159,8 +6217,10 @@ async function saveShipmentDetails() {
   const containerType = document.getElementById('njContainerType')?.value || "1*20' GP";
   const sealNumber = (document.getElementById('njSeal')?.value || '').trim();
   const arrivalDate = document.getElementById('njArrivalDate')?.value || '';
-  const tillDate = document.getElementById('njTillDate')?.value || '';
-  const freeDaysRemaining = document.getElementById('njFreeDays')?.value || '14';
+  const predictedReturnDate = document.getElementById('njTillDate')?.value || '';
+  const actualReturnDate = document.getElementById('njActualReturnDate')?.value || '';
+  const demurrageDepositUsd = Number(document.getElementById('njDemurrageDepositUsd')?.value) || 0;
+  const freeDaysRemaining = document.getElementById('njFreeDays')?.value || '10';
   const vesselName = (document.getElementById('njVessel')?.value || '').trim();
   const voyageNumber = (document.getElementById('njVoyage')?.value || '').trim();
   const transportDoct = (document.getElementById('njTransportDoct')?.value || '').trim();
@@ -6210,8 +6270,12 @@ async function saveShipmentDetails() {
         sealNumber,
         containers,
         arrivalDate: arrivalDate || null,
-        tillDate: tillDate || null,
-        freeDaysRemaining: Number(freeDaysRemaining) || 14,
+        predictedReturnDate: predictedReturnDate || null,
+        actualReturnDate: actualReturnDate || null,
+        returnDate: actualReturnDate || predictedReturnDate || null,
+        tillDate: predictedReturnDate || null,
+        demurrageDepositUsd,
+        freeDaysRemaining: Number(freeDaysRemaining) || 10,
         vesselName,
         voyageNumber,
         transportDoct
@@ -6234,18 +6298,30 @@ async function saveShipmentDetails() {
   }
 }
 
+let customRowsCaseA = [];
+let nifanLineItems = [];
+let nifanCustomRows = [];
+let lastDjDemurrageSummary = null;
+
 function renderDjSheetTable() {
   const tbody = document.getElementById('djSheetTableBody');
   if (!tbody) return;
   tbody.innerHTML = '';
 
   const divFilter = document.getElementById('djSheetDivisionFilter')?.value || 'ALL';
+  const agentFilter = document.getElementById('djSheetAgentFilter')?.value || 'ALL';
   const urgentFilter = document.getElementById('djSheetUrgentFilter')?.value || 'ALL';
   const q = (document.getElementById('djSheetSearch')?.value || '').toLowerCase().trim();
 
   let list = cachedDjJobs;
   if (divFilter !== 'ALL') {
     list = list.filter(j => (j.division || 'ABM').toUpperCase() === divFilter);
+  }
+  if (agentFilter !== 'ALL') {
+    list = list.filter(j => {
+      const ag = (j.djCosts?.agentType || j.djAgent || 'Alpha').toLowerCase();
+      return ag === agentFilter.toLowerCase();
+    });
   }
   if (urgentFilter === 'URGENT') {
     list = list.filter(j => j.daysToTillDate !== null && j.daysToTillDate <= 3 && j.status !== 'Cleared');
@@ -6256,7 +6332,9 @@ function renderDjSheetTable() {
     list = list.filter(j =>
       (j.fileRefNumber || '').toLowerCase().includes(q) ||
       (j.consignee?.name || '').toLowerCase().includes(q) ||
-      (j.containerNumber || '').toLowerCase().includes(q)
+      (j.containerNumber || '').toLowerCase().includes(q) ||
+      (j.djAgent || '').toLowerCase().includes(q) ||
+      (j.djAgentOther || '').toLowerCase().includes(q)
     );
   }
 
@@ -6270,30 +6348,81 @@ function renderDjSheetTable() {
   if (document.getElementById('djKpiUrgent')) document.getElementById('djKpiUrgent').textContent = urgentCount;
 
   if (list.length === 0) {
-    tbody.innerHTML = `<tr><td colspan="15" class="text-center py-8 text-slate-400 italic">No Djibouti shipments match your filter.</td></tr>`;
+    tbody.innerHTML = `<tr><td colspan="18" class="text-center py-8 text-slate-400 italic">No Djibouti shipments match your filter.</td></tr>`;
     return;
   }
 
   list.forEach(job => {
     const dj = job.djCosts || {};
     const divLabel = job.division || 'ABM';
+    const rawAgent = dj.agentType || job.djAgent || 'Alpha';
+    const isNifan = String(rawAgent).toLowerCase() === 'nifan';
+    const agentLabel = (rawAgent === 'Other' && job.djAgentOther) ? job.djAgentOther : rawAgent;
+    const agentBadgeCls = isNifan
+      ? 'bg-purple-100 text-purple-800 border-purple-200'
+      : String(rawAgent).toLowerCase() === 'multimodal'
+        ? 'bg-indigo-100 text-indigo-800 border-indigo-200'
+        : String(rawAgent).toLowerCase() === 'other'
+          ? 'bg-slate-100 text-slate-700 border-slate-300'
+          : 'bg-sky-100 text-sky-800 border-sky-200';
+
     const ectnSeal = (Number(dj.ectn) || 0) + (Number(dj.seal) || 0) + (Number(dj.capitainerie) || 0) + (Number(dj.custom) || 0) + (Number(dj.correction) || 0);
     const transLab = (Number(dj.transferCharge) || 0) + (Number(dj.labour) || 0) + (Number(dj.offloading) || 0);
-    const isUrgent = job.daysToTillDate !== null && job.daysToTillDate <= 3 && job.status !== 'Cleared';
-    const tillClass = isUrgent
+    const customItems = Array.isArray(dj.customItems) ? dj.customItems : [];
+    const customTotal = customItems.length > 0
+      ? customItems.reduce((s, r) => s + (Number(r.amountUsd) || 0), 0)
+      : (Number(dj.customTotalUsd) || 0);
+    const customTooltip = customItems.map(r => `${r.label || 'Other'}: $${Number(r.amountUsd || 0).toFixed(2)}`).join(' | ');
+
+    const retDate = job.actualReturnDate || job.predictedReturnDate || job.returnDate || job.tillDate || '';
+    const isUrgent = job.daysToTillDate !== null && job.daysToTillDate <= 3 && jStatusNotCleared(job);
+    const retClass = isUrgent
       ? 'text-rose-700 font-black bg-rose-50 px-2 py-0.5 rounded border border-rose-200'
       : 'text-slate-700 font-semibold';
+
+    let demSummary = dj.demurrageSummary || null;
+    if (!demSummary && typeof window.calculateDemurrage === 'function' && job.arrivalDate && (job.predictedReturnDate || job.actualReturnDate || job.returnDate || job.tillDate)) {
+      demSummary = window.calculateDemurrage({
+        shippingLine: job.shippingLine || 'MAERSK',
+        containerType: job.containerType || "1*20' GP",
+        containerCount: Math.max(1, Number(job.containersCount) || (Array.isArray(job.containers) ? job.containers.length : 1)),
+        arrivalDate: job.arrivalDate,
+        freeDays: job.freeDaysRemaining ?? 10,
+        predictedReturnDate: job.predictedReturnDate || job.returnDate || job.tillDate,
+        actualReturnDate: job.actualReturnDate || job.returnDate || job.tillDate,
+        depositUsd: Number(job.demurrageDepositUsd) || 0
+      });
+    }
+
+    let diffHtml = '<span class="text-slate-400">—</span>';
+    if (demSummary && (demSummary.actualOverdueDays > 0 || demSummary.predictedOverdueDays > 0 || demSummary.differenceUsd !== 0)) {
+      if (demSummary.status === 'REFUND_DUE') {
+        diffHtml = `<div class="text-[10px] font-bold text-emerald-700 bg-emerald-50 border border-emerald-200 px-1.5 py-0.5 rounded whitespace-nowrap">REFUND $${Math.abs(Number(demSummary.differenceUsd || 0)).toFixed(2)}</div><div class="text-[9px] text-slate-500 mt-0.5">${demSummary.actualOverdueDays || 0}d overdue</div>`;
+      } else if (demSummary.status === 'EXTRA_PAYABLE') {
+        diffHtml = `<div class="text-[10px] font-bold text-rose-700 bg-rose-50 border border-rose-200 px-1.5 py-0.5 rounded whitespace-nowrap">EXTRA $${Math.abs(Number(demSummary.differenceUsd || 0)).toFixed(2)}</div><div class="text-[9px] text-slate-500 mt-0.5">${demSummary.actualOverdueDays || 0}d overdue</div>`;
+      } else {
+        diffHtml = `<div class="text-[10px] font-bold text-slate-600 bg-slate-100 px-1.5 py-0.5 rounded whitespace-nowrap">SETTLED</div><div class="text-[9px] text-slate-500 mt-0.5">${demSummary.actualOverdueDays || 0}d overdue</div>`;
+      }
+    }
 
     const tr = document.createElement('tr');
     tr.className = 'border-b border-slate-100 hover:bg-slate-50';
     tr.innerHTML = `
       <td>
-        <div class="font-extrabold text-sky-800 cursor-pointer hover:underline" onclick="loadJobCockpit('${job.id}')">${job.fileRefNumber}</div>
-        <span class="text-[9px] font-bold px-1.5 py-0.5 rounded ${divLabel === 'HALAL' ? 'bg-purple-100 text-purple-800' : 'bg-slate-100 text-slate-700'}">${divLabel}</span>
+        <div class="font-extrabold text-sky-800 cursor-pointer hover:underline" onclick="loadJobCockpit('${job.id}')">${escapeHtml(job.fileRefNumber)}</div>
+        <div class="flex items-center gap-1 mt-0.5 flex-wrap">
+          <span class="text-[9px] font-bold px-1.5 py-0.5 rounded ${divLabel === 'HALAL' ? 'bg-purple-100 text-purple-800' : 'bg-slate-100 text-slate-700'}">${escapeHtml(divLabel)}</span>
+          <span class="text-[9px] font-extrabold px-1.5 py-0.5 rounded border ${agentBadgeCls}">${escapeHtml(String(agentLabel).toUpperCase())}</span>
+        </div>
       </td>
-      <td><div class="font-bold text-slate-900">${job.consignee?.name || 'N/A'}</div></td>
-      <td class="font-mono">${job.containerNumber || '—'}${job.containersCount > 1 ? ` <span class="text-[10px] bg-sky-100 text-sky-800 px-1 rounded">${job.containersCount}×</span>` : ''}</td>
-      <td><span class="${tillClass}">${job.tillDate || (job.freeDaysRemaining + 'd left')}</span></td>
+      <td><div class="font-bold text-slate-900">${escapeHtml(job.consignee?.name || 'N/A')}</div></td>
+      <td class="font-mono">
+        <div>${escapeHtml(job.containerNumber || '—')}${job.containersCount > 1 ? ` <span class="text-[10px] bg-sky-100 text-sky-800 px-1 rounded">${job.containersCount}×</span>` : ''}</div>
+        <div class="text-[10px] font-sans font-semibold text-slate-500">${escapeHtml(job.containerType || "1*20' GP")}</div>
+      </td>
+      <td class="text-slate-600 whitespace-nowrap">${escapeHtml(job.arrivalDate || '—')}</td>
+      <td class="whitespace-nowrap"><span class="${retClass}">${escapeHtml(retDate || ((job.freeDaysRemaining ?? 10) + 'd left'))}</span></td>
+      <td>${diffHtml}</td>
       <td class="text-right tabular-nums">${(Number(dj.declaration) || 0).toFixed(0)}</td>
       <td class="text-right tabular-nums text-rose-700 font-semibold">${(Number(dj.demurrage) || 0).toFixed(0)}</td>
       <td class="text-right tabular-nums">${(Number(dj.portCharges) || 0).toFixed(0)}</td>
@@ -6301,18 +6430,394 @@ function renderDjSheetTable() {
       <td class="text-right tabular-nums">${(Number(dj.agentFee) || 0).toFixed(0)}</td>
       <td class="text-right tabular-nums">${ectnSeal.toFixed(0)}</td>
       <td class="text-right tabular-nums">${transLab.toFixed(0)}</td>
+      <td class="text-right tabular-nums" title="${escapeHtml(customTooltip)}">
+        <div class="font-semibold text-indigo-700">${customTotal > 0 ? '$' + customTotal.toFixed(2) : '0'}</div>
+        ${customItems.length > 0 ? `<div class="text-[9px] text-slate-500 truncate max-w-[110px] ml-auto">${escapeHtml(customItems[0].label || 'Other')}${customItems.length > 1 ? ` +${customItems.length - 1}` : ''}</div>` : ''}
+      </td>
       <td class="text-right tabular-nums font-black bg-indigo-50/70 text-indigo-900">$${(Number(dj.totalUsd) || 0).toLocaleString('en-US', { minimumFractionDigits: 2 })}</td>
       <td class="text-right tabular-nums">${Number(dj.exchangeRate || job.exchangeRate || 161.81).toFixed(2)}</td>
       <td class="text-right tabular-nums font-black bg-amber-50/70 text-amber-900">${(Number(dj.totalEtb) || 0).toLocaleString('en-US', { minimumFractionDigits: 2 })} ETB</td>
       <td class="text-center">
         <div class="inline-flex items-center gap-1">
-          <button onclick="openDjCostsModal('${job.id}')" class="bg-[#0284c7] hover:bg-[#0369a1] text-white text-[11px] font-bold px-2.5 py-1 rounded shadow-xs cursor-pointer">Edit DJ</button>
+          <button onclick="openDjCostsModal('${job.id}')" class="${isNifan ? 'bg-purple-700 hover:bg-purple-800' : 'bg-[#0284c7] hover:bg-[#0369a1]'} text-white text-[11px] font-bold px-2.5 py-1 rounded shadow-xs cursor-pointer whitespace-nowrap">${isNifan ? 'NIFAN Inv' : 'Edit DJ'}</button>
           <button onclick="jumpToShipmentForJob('${job.id}')" class="border border-slate-300 bg-white hover:bg-slate-100 text-slate-700 text-[11px] font-semibold px-2 py-1 rounded cursor-pointer" title="Edit Shipment & Cargo Details">Shipment</button>
         </div>
       </td>
     `;
     tbody.appendChild(tr);
   });
+}
+
+function jStatusNotCleared(job) {
+  return (job?.status || '') !== 'Cleared';
+}
+
+function onDjModalAgentChange(agentVal) {
+  const isNifan = String(agentVal || '').toLowerCase() === 'nifan';
+  const caseA = document.getElementById('djModalCaseA');
+  const caseB = document.getElementById('djModalCaseB');
+  const titleEl = document.getElementById('djModalTitle');
+
+  if (caseA) caseA.classList.toggle('hidden', isNifan);
+  if (caseB) caseB.classList.toggle('hidden', !isNifan);
+  if (titleEl) {
+    titleEl.textContent = isNifan
+      ? 'NIFAN Transit & Transport Invoice'
+      : `Djibouti Cost Sheet (${agentVal || 'Alpha'})`;
+  }
+
+  if (isNifan) {
+    renderNifanInvoiceItems();
+    renderNifanCustomRows();
+    recalcNifanInvoice();
+  } else {
+    renderCustomRowsCaseA();
+    recalcDjModalTotals();
+  }
+}
+
+function addDjCustomRowCaseA() {
+  customRowsCaseA.push({ label: '', reference: '', amountUsd: 0 });
+  renderCustomRowsCaseA();
+  recalcDjModalTotals();
+}
+
+function removeDjCustomRowCaseA(idx) {
+  customRowsCaseA.splice(idx, 1);
+  renderCustomRowsCaseA();
+  recalcDjModalTotals();
+}
+
+function updateDjCustomRowCaseA(idx, field, val) {
+  if (!customRowsCaseA[idx]) return;
+  customRowsCaseA[idx][field] = field === 'amountUsd' ? (Number(val) || 0) : val;
+  recalcDjModalTotals();
+}
+
+function renderCustomRowsCaseA() {
+  const container = document.getElementById('djCustomRowsContainerCaseA');
+  if (!container) return;
+  if (!customRowsCaseA.length) {
+    container.innerHTML = `<div class="text-[11px] text-slate-400 italic py-1">No extra custom costs added. Click "+ Add Other Cost (Specify)" to add more charges.</div>`;
+    return;
+  }
+  container.innerHTML = customRowsCaseA.map((row, idx) => `
+    <div class="grid grid-cols-12 gap-2 items-center bg-slate-50 border border-slate-200 rounded-lg p-2">
+      <input type="text" placeholder="Cost Name / Description (e.g. Gate Scan)" value="${escapeHtml(row.label || '')}" oninput="updateDjCustomRowCaseA(${idx}, 'label', this.value)" class="col-span-5 border border-slate-300 rounded px-2 py-1 text-xs bg-white font-semibold">
+      <input type="text" placeholder="Ref / Note" value="${escapeHtml(row.reference || '')}" oninput="updateDjCustomRowCaseA(${idx}, 'reference', this.value)" class="col-span-3 border border-slate-300 rounded px-2 py-1 text-xs bg-white font-mono">
+      <input type="number" step="0.01" placeholder="0.00" value="${row.amountUsd || ''}" oninput="updateDjCustomRowCaseA(${idx}, 'amountUsd', this.value)" class="col-span-3 border border-slate-300 rounded px-2 py-1 text-xs bg-white font-mono font-bold text-right">
+      <button type="button" onclick="removeDjCustomRowCaseA(${idx})" class="col-span-1 text-rose-600 hover:bg-rose-50 rounded py-1 font-black text-center cursor-pointer" title="Remove">✕</button>
+    </div>
+  `).join('');
+}
+
+function renderNifanInvoiceItems() {
+  const tbody = document.getElementById('nifanInvoiceTableBody');
+  if (!tbody) return;
+  tbody.innerHTML = nifanLineItems.map((it, idx) => `
+    <tr class="${Number(it.group) === 2 ? 'bg-indigo-50/40' : 'bg-white'}">
+      <td class="p-2 font-mono font-bold text-slate-500 text-center">${it.num || idx + 1}</td>
+      <td class="p-2">
+        <input type="text" value="${escapeHtml(it.description || '')}" oninput="updateNifanLineItem(${idx}, 'description', this.value)" class="w-full border border-slate-200 rounded px-2 py-1 font-semibold text-slate-800 bg-white">
+      </td>
+      <td class="p-2">
+        <input type="text" value="${escapeHtml(it.reference || '')}" oninput="updateNifanLineItem(${idx}, 'reference', this.value)" placeholder="Ref..." class="w-full border border-slate-200 rounded px-2 py-1 font-mono text-slate-700 bg-white">
+      </td>
+      <td class="p-2">
+        <input type="number" step="0.01" value="${it.amountUsd !== undefined && it.amountUsd !== null ? it.amountUsd : 0}" oninput="updateNifanLineItem(${idx}, 'amountUsd', this.value)" class="w-full border border-slate-300 rounded px-2 py-1 font-mono font-bold text-right text-slate-900 bg-white">
+      </td>
+    </tr>
+  `).join('');
+}
+
+function updateNifanLineItem(idx, field, val) {
+  if (!nifanLineItems[idx]) return;
+  nifanLineItems[idx][field] = field === 'amountUsd' ? (Number(val) || 0) : val;
+  recalcNifanInvoice();
+}
+
+function addNifanCustomRow() {
+  nifanCustomRows.push({ label: '', reference: '', amountUsd: 0 });
+  renderNifanCustomRows();
+  recalcNifanInvoice();
+}
+
+function removeNifanCustomRow(idx) {
+  nifanCustomRows.splice(idx, 1);
+  renderNifanCustomRows();
+  recalcNifanInvoice();
+}
+
+function updateNifanCustomRow(idx, field, val) {
+  if (!nifanCustomRows[idx]) return;
+  nifanCustomRows[idx][field] = field === 'amountUsd' ? (Number(val) || 0) : val;
+  recalcNifanInvoice();
+}
+
+function renderNifanCustomRows() {
+  const container = document.getElementById('nifanCustomRowsContainer');
+  if (!container) return;
+  if (!nifanCustomRows.length) {
+    container.innerHTML = `<div class="text-[11px] text-slate-400 italic py-1">No extra charges added. Use "+ Add Other (Specify)" for additional fees.</div>`;
+    return;
+  }
+  container.innerHTML = nifanCustomRows.map((row, idx) => `
+    <div class="grid grid-cols-12 gap-2 items-center bg-slate-50 border border-slate-200 rounded-lg p-2">
+      <input type="text" placeholder="Charge Description..." value="${escapeHtml(row.label || '')}" oninput="updateNifanCustomRow(${idx}, 'label', this.value)" class="col-span-5 border border-slate-300 rounded px-2 py-1 text-xs bg-white font-semibold">
+      <input type="text" placeholder="Reference" value="${escapeHtml(row.reference || '')}" oninput="updateNifanCustomRow(${idx}, 'reference', this.value)" class="col-span-3 border border-slate-300 rounded px-2 py-1 text-xs bg-white font-mono">
+      <input type="number" step="0.01" placeholder="0.00" value="${row.amountUsd || ''}" oninput="updateNifanCustomRow(${idx}, 'amountUsd', this.value)" class="col-span-3 border border-slate-300 rounded px-2 py-1 text-xs bg-white font-mono font-bold text-right">
+      <button type="button" onclick="removeNifanCustomRow(${idx})" class="col-span-1 text-rose-600 hover:bg-rose-50 rounded py-1 font-black text-center cursor-pointer" title="Remove">✕</button>
+    </div>
+  `).join('');
+}
+
+function recalcNifanInvoice() {
+  const sub1 = nifanLineItems.filter(it => Number(it.group) === 1).reduce((s, it) => s + (Number(it.amountUsd) || 0), 0);
+  const sub2 = nifanLineItems.filter(it => Number(it.group) !== 1).reduce((s, it) => s + (Number(it.amountUsd) || 0), 0);
+  const customSum = nifanCustomRows.reduce((s, r) => s + (Number(r.amountUsd) || 0), 0);
+  const totalUsd = Number((sub1 + sub2 + customSum).toFixed(2));
+  const djfRate = Number(document.getElementById('nifanDjfRate')?.value) || 175;
+  const totalDjf = totalUsd * djfRate;
+
+  const rate = Number(document.getElementById('djRateInput')?.value) || 161.8102;
+  const trans = Number(document.getElementById('djTransportEtbInput')?.value) || 0;
+  const totalEtb = (totalUsd * rate) + trans;
+
+  const fmtUsd = (v) => '$' + Number(v || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  if (document.getElementById('nifanSubTotal1')) document.getElementById('nifanSubTotal1').textContent = fmtUsd(sub1);
+  if (document.getElementById('nifanSubTotal2')) document.getElementById('nifanSubTotal2').textContent = fmtUsd(sub2 + customSum);
+  if (document.getElementById('nifanTotalUsd')) {
+    document.getElementById('nifanTotalUsd').innerHTML = `${fmtUsd(totalUsd)} <span class="block text-[10px] font-semibold text-slate-600">≈ ${totalDjf.toLocaleString('en-US', { maximumFractionDigits: 0 })} DJF ($1=${djfRate} DJF)</span>`;
+  }
+  if (document.getElementById('nifanAmountInWords')) {
+    const words = typeof window.numberToWordsUsd === 'function' ? window.numberToWordsUsd(totalUsd) : `${totalUsd.toFixed(2)} USD`;
+    document.getElementById('nifanAmountInWords').textContent = words;
+  }
+  if (document.getElementById('djModalTotalUsd')) document.getElementById('djModalTotalUsd').textContent = fmtUsd(totalUsd);
+  if (document.getElementById('djModalTotalEtb')) document.getElementById('djModalTotalEtb').textContent = `${totalEtb.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} ETB`;
+}
+
+function recalcDjModalDemurrage() {
+  const box = document.getElementById('djCalcSummaryBox');
+  if (!box || typeof window.calculateDemurrage !== 'function') return;
+
+  const line = document.getElementById('djCalcLine')?.value || 'MAERSK';
+  const ctrType = document.getElementById('djCalcCtrType')?.value || "1*20' GP";
+  const ctrCount = Number(document.getElementById('djCalcCtrCount')?.value) || 1;
+  const arrivalDate = document.getElementById('djCalcArrivalDate')?.value || '';
+  const freeDays = document.getElementById('djCalcFreeDays')?.value ?? 10;
+  const predictedReturnDate = document.getElementById('djCalcPredReturn')?.value || '';
+  const actualReturnDate = document.getElementById('djCalcActualReturn')?.value || '';
+  const depositUsd = Number(document.getElementById('djCalcDepositUsd')?.value) || 0;
+  const tier1Rate = document.getElementById('djCalcTier1Rate')?.value;
+  const tier2Rate = document.getElementById('djCalcTier2Rate')?.value;
+
+  if (!arrivalDate || (!predictedReturnDate && !actualReturnDate)) {
+    lastDjDemurrageSummary = null;
+    box.innerHTML = `<span class="text-slate-500">Enter Arrival Date and Predicted/Actual Return Dates to calculate tiered demurrage &amp; refund/extra settlement.</span>`;
+    return;
+  }
+
+  const res = window.calculateDemurrage({
+    shippingLine: line,
+    containerType: ctrType,
+    containerCount: ctrCount,
+    arrivalDate,
+    freeDays,
+    predictedReturnDate,
+    actualReturnDate,
+    depositUsd,
+    tier1Rate: tier1Rate !== '' ? tier1Rate : null,
+    tier2Rate: tier2Rate !== '' ? tier2Rate : null
+  });
+  lastDjDemurrageSummary = res;
+
+  // Keep Case A return date synced with predicted/actual
+  const caseARetEl = document.getElementById('djTillDateInput');
+  if (caseARetEl && (actualReturnDate || predictedReturnDate)) {
+    caseARetEl.value = actualReturnDate || predictedReturnDate;
+  }
+
+  const badgeCls = res.status === 'REFUND_DUE'
+    ? 'bg-emerald-100 text-emerald-800 border-emerald-300'
+    : res.status === 'EXTRA_PAYABLE'
+      ? 'bg-rose-100 text-rose-800 border-rose-300'
+      : 'bg-slate-100 text-slate-700 border-slate-300';
+
+  box.innerHTML = `
+    <div class="flex flex-wrap items-center gap-3 text-slate-700">
+      <span>Pred: <strong class="text-amber-800">${res.predictedOverdueDays}d · $${res.predictedCostUsd.toFixed(2)}</strong></span>
+      <span>Actual: <strong class="text-indigo-800">${res.actualOverdueDays}d · $${res.actualCostUsd.toFixed(2)}</strong></span>
+      <span>Tiers: <strong>${res.tier1Days}d (T1) / ${res.tier2Days}d (T2+)</strong></span>
+      ${res.depositUsd > 0 ? `<span>Deposit: <strong>$${res.depositUsd.toFixed(2)}</strong></span>` : ''}
+    </div>
+    <span class="px-2.5 py-0.5 rounded-full border font-extrabold ${badgeCls}">${escapeHtml(res.message)}</span>
+  `;
+}
+
+function applyDemurrageToDjModal() {
+  recalcDjModalDemurrage();
+  if (!lastDjDemurrageSummary) {
+    alert('⚠️ Please enter Arrival Date and Predicted/Actual Return Date first.');
+    return;
+  }
+  const actualCost = Number(lastDjDemurrageSummary.actualCostUsd || 0);
+  const demInput = document.getElementById('djDemurrageInput');
+  if (demInput) demInput.value = actualCost.toFixed(2);
+
+  const nifanDem = nifanLineItems.find(it => Number(it.num) === 2 || String(it.description || '').toLowerCase().includes('demurrage'));
+  if (nifanDem) {
+    nifanDem.amountUsd = Number(actualCost.toFixed(2));
+    nifanDem.reference = `${lastDjDemurrageSummary.shippingLine} (${lastDjDemurrageSummary.actualOverdueDays}d)`;
+  }
+
+  const remarksEl = document.getElementById('nifanRemarks');
+  if (remarksEl) {
+    remarksEl.value = `Demurrage (${lastDjDemurrageSummary.shippingLine}, ${lastDjDemurrageSummary.actualOverdueDays} overdue days): $${actualCost.toFixed(2)} · ${lastDjDemurrageSummary.message}`;
+  }
+
+  const agentVal = document.getElementById('djModalAgentSelect')?.value || 'Alpha';
+  if (String(agentVal).toLowerCase() === 'nifan') {
+    renderNifanInvoiceItems();
+    recalcNifanInvoice();
+  } else {
+    recalcDjModalTotals();
+  }
+  showToast(`✅ Applied $${actualCost.toFixed(2)} demurrage to cost sheet!`, 'success');
+}
+
+function printNifanInvoice() {
+  const consignee = document.getElementById('nifanConsigneeName')?.textContent || '—';
+  const ref = document.getElementById('nifanReferenceInput')?.value || document.getElementById('nifanRefNo')?.textContent || '—';
+  const desc = document.getElementById('nifanDescriptionInput')?.value || '—';
+  const bl = document.getElementById('nifanBlNo')?.textContent || '—';
+  const opNo = document.getElementById('nifanOperationNo')?.value || '—';
+  const ctr = document.getElementById('nifanContainerNo')?.textContent || '—';
+  const forwarder = document.getElementById('nifanForwarder')?.value || 'ABEMHUT CUSTOMS';
+  const shipper = document.getElementById('nifanShipper')?.value || '—';
+  const invNo = document.getElementById('nifanInvoiceNo')?.value || '—';
+  const invDate = document.getElementById('nifanInvoiceDate')?.value || new Date().toISOString().split('T')[0];
+  const decEth = document.getElementById('nifanDecNoEth')?.value || '—';
+  const status = document.getElementById('nifanStatus')?.value || 'OPEN';
+  const djfRate = Number(document.getElementById('nifanDjfRate')?.value) || 175;
+  const remarks = document.getElementById('nifanRemarks')?.value || '';
+  const accountRaw = document.getElementById('nifanAccountNo')?.value || '1003552120 • CAC Bank';
+
+  const g1 = nifanLineItems.filter(it => Number(it.group) === 1);
+  const g2 = nifanLineItems.filter(it => Number(it.group) !== 1);
+  const sub1 = g1.reduce((s, it) => s + (Number(it.amountUsd) || 0), 0);
+  const sub2 = g2.reduce((s, it) => s + (Number(it.amountUsd) || 0), 0);
+  const customValid = nifanCustomRows.filter(r => r.label || Number(r.amountUsd) > 0);
+  const customSum = customValid.reduce((s, r) => s + (Number(r.amountUsd) || 0), 0);
+  const totalUsd = Number((sub1 + sub2 + customSum).toFixed(2));
+  const words = typeof window.numberToWordsUsd === 'function' ? window.numberToWordsUsd(totalUsd) : `${totalUsd.toFixed(2)} USD`;
+
+  const fmt = (v) => Number(v || 0) === 0 ? '-' : Number(v).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+
+  const win = window.open('', '_blank', 'width=860,height=950');
+  if (!win) {
+    alert('Please allow popups to print the NIFAN Invoice.');
+    return;
+  }
+
+  win.document.write(`<!DOCTYPE html>
+  <html>
+  <head>
+    <title>NIFAN Invoice - ${escapeHtml(invNo)}</title>
+    <style>
+      body { font-family: 'Times New Roman', Georgia, serif; color: #000; margin: 24px 32px; font-size: 13px; }
+      .header { display: flex; align-items: center; justify-content: space-between; border-bottom: 2px solid #000; padding-bottom: 10px; margin-bottom: 10px; }
+      .logo-box { display: flex; flex-direction: column; align-items: center; }
+      .nt-badge { font-family: Arial, sans-serif; font-size: 38px; font-weight: 900; letter-spacing: -2px; line-height: 1; }
+      .nt-sub { font-family: Arial, sans-serif; font-size: 10px; font-weight: 700; letter-spacing: 1px; margin-top: 2px; }
+      .co-info { text-align: left; flex: 1; padding-left: 24px; }
+      .co-title { font-family: Arial, sans-serif; font-size: 20px; font-weight: 700; letter-spacing: 0.5px; }
+      .co-contact { font-family: Arial, sans-serif; font-size: 11px; margin-top: 4px; color: #222; }
+      .inv-title { text-align: center; font-size: 16px; font-weight: 700; letter-spacing: 1px; margin: 8px 0 10px; }
+      .meta-wrap { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; margin-bottom: 8px; }
+      table { width: 100%; border-collapse: collapse; }
+      .meta td { border: 1px solid #000; padding: 4px 7px; font-size: 12px; vertical-align: top; }
+      .meta td.lbl { font-weight: 700; width: 38%; background: #fafafa; }
+      .remarks-tbl td { border: 1px solid #000; padding: 5px 8px; font-size: 12px; margin-top: 6px; }
+      .items { margin-top: 8px; }
+      .items th, .items td { border: 1px solid #000; padding: 5px 8px; font-size: 12px; }
+      .items th { background: #f2f2f2; text-align: center; font-family: Arial, sans-serif; font-weight: 700; }
+      .num { text-align: right; font-family: 'Courier New', monospace; font-weight: 600; white-space: nowrap; }
+      .sub-row td { font-weight: 700; background: #fafafa; }
+      .total-row td { font-weight: 900; font-size: 13px; background: #f3f3f3; }
+      .words-box { border: 1px solid #000; padding: 7px 10px; margin-top: 12px; font-size: 12px; font-weight: 700; text-transform: uppercase; }
+      .acc-line { margin-top: 6px; font-size: 12px; font-weight: 600; }
+      .footer-box { border: 1px solid #000; padding: 8px 12px; margin-top: 12px; font-weight: 700; letter-spacing: 0.5px; width: 65%; }
+      .print-bar { text-align: right; margin-bottom: 12px; }
+      @media print { .print-bar { display: none; } body { margin: 12mm; } }
+    </style>
+  </head>
+  <body>
+    <div class="print-bar">
+      <button onclick="window.print()" style="padding:8px 18px;font-weight:bold;background:#0f172a;color:#fff;border:none;border-radius:6px;cursor:pointer;">Print NIFAN Invoice</button>
+    </div>
+    <div class="header">
+      <div class="logo-box">
+        <div class="nt-badge">NT</div>
+        <div class="nt-sub">TRANSIT &amp; TRANSPORT</div>
+      </div>
+      <div class="co-info">
+        <div class="co-title">NIFAN TRANSIT &amp; TRANSPORT</div>
+        <div class="co-contact">Mob: +25377814467 &nbsp;&nbsp; email: fktefera@yahoo.com</div>
+      </div>
+    </div>
+    <div class="inv-title">INVOICE</div>
+    <div class="meta-wrap">
+      <table class="meta">
+        <tr><td class="lbl">Consignee</td><td>${escapeHtml(consignee)}</td></tr>
+        <tr><td class="lbl">Reference</td><td>${escapeHtml(ref)}</td></tr>
+        <tr><td class="lbl">Description</td><td>${escapeHtml(desc)}</td></tr>
+        <tr><td class="lbl">B/L</td><td>${escapeHtml(bl)}</td></tr>
+        <tr><td class="lbl">Operation.No</td><td>${escapeHtml(opNo)}</td></tr>
+        <tr><td class="lbl">Container no.</td><td>${escapeHtml(ctr)}</td></tr>
+      </table>
+      <table class="meta">
+        <tr><td class="lbl">Freight forwarder</td><td>${escapeHtml(forwarder)}</td></tr>
+        <tr><td class="lbl">Shipper</td><td>${escapeHtml(shipper)}</td></tr>
+        <tr><td class="lbl">Invoice N&deg;</td><td><strong>${escapeHtml(invNo)}</strong></td></tr>
+        <tr><td class="lbl">Date</td><td>${escapeHtml(invDate)}</td></tr>
+        <tr><td class="lbl">Declaration No ETH</td><td>${escapeHtml(decEth)}</td></tr>
+        <tr><td class="lbl">Status</td><td><strong>${escapeHtml(status)}</strong></td></tr>
+      </table>
+    </div>
+    <table class="remarks-tbl">
+      <tr>
+        <td style="width:18%;font-weight:700;background:#fafafa;">REMARKS</td>
+        <td>${escapeHtml(remarks)}</td>
+      </tr>
+    </table>
+    <table class="items">
+      <thead>
+        <tr>
+          <th style="width:6%;">#</th>
+          <th style="width:46%;">Description</th>
+          <th style="width:26%;">Reference</th>
+          <th style="width:22%;">AMOUNT USD</th>
+        </tr>
+      </thead>
+      <tbody>
+        ${g1.map(it => `<tr><td style="text-align:center;">${it.num}</td><td>${escapeHtml(it.description)}</td><td>${escapeHtml(it.reference || '')}</td><td class="num">${fmt(it.amountUsd)}</td></tr>`).join('')}
+        <tr class="sub-row"><td colspan="3" style="text-align:right;">Sub Total 1</td><td class="num">${sub1.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td></tr>
+        ${g2.map(it => `<tr><td style="text-align:center;">${it.num}</td><td>${escapeHtml(it.description)}</td><td>${escapeHtml(it.reference || '')}</td><td class="num">${fmt(it.amountUsd)}</td></tr>`).join('')}
+        <tr class="sub-row"><td colspan="3" style="text-align:right;">Sub Total 2</td><td class="num">${sub2.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td></tr>
+        ${customValid.map((r, i) => `<tr><td style="text-align:center;">+${i + 1}</td><td>${escapeHtml(r.label || 'Other')}</td><td>${escapeHtml(r.reference || '')}</td><td class="num">${fmt(r.amountUsd)}</td></tr>`).join('')}
+        <tr class="total-row">
+          <td colspan="3" style="text-align:right;">Total USD ($1 = ${djfRate} Djf)</td>
+          <td class="num">${totalUsd.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
+        </tr>
+      </tbody>
+    </table>
+    <div class="words-box">AMOUNT IN WORD: ${escapeHtml(words)}</div>
+    <div class="acc-line">Account: ${escapeHtml(accountRaw)}</div>
+    <div class="footer-box">THANKS FOR YOUR COLLABORATION</div>
+  </body>
+  </html>`);
+  win.document.close();
 }
 
 function openDjCostsModal(jobId) {
@@ -6322,14 +6827,35 @@ function openDjCostsModal(jobId) {
 
   const dj = job.djCosts || {};
   const agentVal = dj.agentType || job.djAgent || 'Alpha';
+  const displayAgent = (agentVal === 'Other' && job.djAgentOther) ? `${agentVal} (${job.djAgentOther})` : agentVal;
 
-  document.getElementById('djModalJobLabel').textContent = `File: ${job.fileRefNumber} • ${job.consignee?.name || ''} • ${job.containerNumber || ''}`;
+  document.getElementById('djModalJobLabel').textContent = `File: ${job.fileRefNumber} • ${job.consignee?.name || ''} • ${job.containerNumber || ''} • Agent: ${displayAgent}`;
   if (document.getElementById('djModalAgentSelect')) {
-    document.getElementById('djModalAgentSelect').value = agentVal;
+    document.getElementById('djModalAgentSelect').value = ['Alpha', 'Nifan', 'Multimodal', 'Other'].includes(agentVal) ? agentVal : 'Other';
   }
 
+  // Populate shared Demurrage Calculator panel
+  const lineSel = document.getElementById('djCalcLine');
+  if (lineSel) {
+    const up = String(job.shippingLine || '').toUpperCase();
+    lineSel.value = up.includes('CMA') ? 'CMA CGM' : up.includes('PIL') ? 'PIL' : up.includes('AFRICA') ? 'AFRICA SHIPPING AGENCY' : 'MAERSK';
+  }
+  const ctrTypeSel = document.getElementById('djCalcCtrType');
+  if (ctrTypeSel) ctrTypeSel.value = job.containerType || "1*20' GP";
+  if (document.getElementById('djCalcCtrCount')) {
+    document.getElementById('djCalcCtrCount').value = Math.max(1, Number(job.containersCount) || (Array.isArray(job.containers) ? job.containers.length : 1));
+  }
+  if (document.getElementById('djCalcArrivalDate')) document.getElementById('djCalcArrivalDate').value = job.arrivalDate || '';
+  if (document.getElementById('djCalcFreeDays')) document.getElementById('djCalcFreeDays').value = job.freeDaysRemaining ?? 10;
+  if (document.getElementById('djCalcPredReturn')) document.getElementById('djCalcPredReturn').value = job.predictedReturnDate || job.returnDate || job.tillDate || '';
+  if (document.getElementById('djCalcActualReturn')) document.getElementById('djCalcActualReturn').value = job.actualReturnDate || '';
+  if (document.getElementById('djCalcDepositUsd')) document.getElementById('djCalcDepositUsd').value = job.demurrageDepositUsd || '';
+  if (document.getElementById('djCalcTier1Rate')) document.getElementById('djCalcTier1Rate').value = '';
+  if (document.getElementById('djCalcTier2Rate')) document.getElementById('djCalcTier2Rate').value = '';
+  recalcDjModalDemurrage();
+
   // Populate Case A fields
-  document.getElementById('djTillDateInput').value = job.returnDate || job.tillDate || '';
+  document.getElementById('djTillDateInput').value = job.actualReturnDate || job.predictedReturnDate || job.returnDate || job.tillDate || '';
   document.getElementById('djInvDateInput').value = job.djInvDate || '';
   document.getElementById('djRateInput').value = dj.exchangeRate || job.exchangeRate || 161.8102;
   document.getElementById('djTransportEtbInput').value = dj.transportEtb || 0;
@@ -6357,38 +6883,45 @@ function openDjCostsModal(jobId) {
   });
 
   customRowsCaseA = Array.isArray(dj.customItems) ? dj.customItems.map(r => ({ ...r })) : [];
+  nifanCustomRows = Array.isArray(dj.customItems) ? dj.customItems.map(r => ({ ...r })) : [];
   renderCustomRowsCaseA();
 
   // Populate Case B (NIFAN Invoice fields matching Image #1)
   const ni = dj.nifanInvoice || {};
   if (document.getElementById('nifanConsigneeName')) document.getElementById('nifanConsigneeName').textContent = job.consignee?.name || job.consigneeName || '—';
   if (document.getElementById('nifanRefNo')) document.getElementById('nifanRefNo').textContent = job.fileRefNumber || '—';
+  if (document.getElementById('nifanReferenceInput')) document.getElementById('nifanReferenceInput').value = ni.reference || job.fileRefNumber || '';
+  if (document.getElementById('nifanDescriptionInput')) document.getElementById('nifanDescriptionInput').value = job.cargoDescription || '';
+  if (document.getElementById('nifanOperationNo')) document.getElementById('nifanOperationNo').value = ni.operationNo || '';
   if (document.getElementById('nifanBlNo')) document.getElementById('nifanBlNo').textContent = job.blNumber || '—';
   if (document.getElementById('nifanContainerNo')) document.getElementById('nifanContainerNo').textContent = job.containerNumber || '—';
 
   if (document.getElementById('nifanInvoiceNo')) document.getElementById('nifanInvoiceNo').value = ni.invoiceNo || `00${Math.floor(Math.random() * 800 + 100)}/26/IMP`;
   if (document.getElementById('nifanInvoiceDate')) document.getElementById('nifanInvoiceDate').value = ni.invoiceDate || new Date().toISOString().split('T')[0];
   if (document.getElementById('nifanForwarder')) document.getElementById('nifanForwarder').value = ni.freightForwarder || 'ABEMHUT CUSTOMS';
+  if (document.getElementById('nifanShipper')) document.getElementById('nifanShipper').value = ni.shipper || '';
   if (document.getElementById('nifanDecNoEth')) document.getElementById('nifanDecNoEth').value = ni.declarationNoEth || (job.declaration?.decNumber || '');
+  if (document.getElementById('nifanStatus')) document.getElementById('nifanStatus').value = ni.status || 'OPEN';
   if (document.getElementById('nifanDjfRate')) document.getElementById('nifanDjfRate').value = ni.djfRate || 175;
   if (document.getElementById('nifanRemarks')) document.getElementById('nifanRemarks').value = ni.remarks || `Demurrage for ${job.containerNumber || 'container'} is estimation based on shipping line scale.`;
-  if (document.getElementById('nifanAccountNo')) document.getElementById('nifanAccountNo').value = ni.accountNo || '1003552120 • CAC Bank';
+  if (document.getElementById('nifanAccountNo')) document.getElementById('nifanAccountNo').value = ni.accountNo ? `${ni.accountNo}${ni.bankName ? ' • ' + ni.bankName : ''}` : '1003552120 • CAC Bank';
 
   // Populate Default NIFAN Line Items (Items 1–8 matching Image #1)
   nifanLineItems = Array.isArray(ni.items) && ni.items.length > 0
     ? ni.items.map(it => ({ ...it }))
     : [
-        { num: 1, description: 'Delivery order', reference: job.blNumber || '', amountUsd: dj.service || 100, group: 1 },
+        { num: 1, description: 'Delivery order', reference: job.blNumber || '', amountUsd: dj.service || 0, group: 1 },
         { num: 2, description: 'Container demurrage charge', reference: 'Estimated Scale', amountUsd: dj.demurrage || 0, group: 1 },
         { num: 3, description: 'Correction Fee', reference: '', amountUsd: dj.correction || 0, group: 1 },
-        { num: 4, description: 'Port Dues Charges', reference: 'Port Invoice', amountUsd: dj.portCharges || 120, group: 1 },
-        { num: 5, description: 'Documentation charge', reference: '', amountUsd: dj.doct || 30, group: 1 },
-        { num: 6, description: 'Gate pass Djibouti custom', reference: '', amountUsd: dj.custom || 25, group: 1 },
-        { num: 7, description: 'Transfer charge', reference: '', amountUsd: dj.transferCharge || 40, group: 1 },
-        { num: 8, description: 'Transit service charge & Commission', reference: 'Agency Fee', amountUsd: dj.agentFee || 150, group: 2 }
+        { num: 4, description: 'Port Dues Charges', reference: 'Port Invoice', amountUsd: dj.portCharges || 0, group: 1 },
+        { num: 5, description: 'Documentation charge', reference: '', amountUsd: dj.doct || 0, group: 1 },
+        { num: 6, description: 'Gate pass Djibouti custom', reference: '', amountUsd: dj.custom || 0, group: 1 },
+        { num: 7, description: 'Transfer charge', reference: '', amountUsd: dj.transferCharge || 0, group: 1 },
+        { num: 8, description: 'Transit service charge & Commission', reference: 'Agency Fee', amountUsd: dj.agentFee || 0, group: 2 }
       ];
 
   renderNifanInvoiceItems();
+  renderNifanCustomRows();
   onDjModalAgentChange(agentVal);
 
   document.getElementById('modalDjCosts').classList.remove('hidden');
@@ -6414,12 +6947,21 @@ function recalcDjModalTotals() {
 async function submitDjCostsModal() {
   if (!activeDjModalJobId) return;
   const agentVal = document.getElementById('djModalAgentSelect')?.value || 'Alpha';
-  const isNifan = (agentVal || '').toLowerCase() === 'nifan';
+  const isNifan = String(agentVal || '').toLowerCase() === 'nifan';
+
+  const predRet = document.getElementById('djCalcPredReturn')?.value || document.getElementById('djTillDateInput')?.value || null;
+  const actRet = document.getElementById('djCalcActualReturn')?.value || null;
+  const effectiveRet = actRet || predRet || document.getElementById('djTillDateInput')?.value || null;
+  const accRaw = (document.getElementById('nifanAccountNo')?.value || '1003552120 • CAC Bank').split('•');
 
   const payload = {
     agentType: agentVal,
-    returnDate: document.getElementById('djTillDateInput')?.value || null,
-    tillDate: document.getElementById('djTillDateInput')?.value || null,
+    returnDate: effectiveRet,
+    tillDate: predRet || effectiveRet,
+    predictedReturnDate: predRet,
+    actualReturnDate: actRet,
+    demurrageDepositUsd: Number(document.getElementById('djCalcDepositUsd')?.value) || 0,
+    demurrageSummary: lastDjDemurrageSummary,
     djInvDate: document.getElementById('djInvDateInput')?.value || null,
     exchangeRate: Number(document.getElementById('djRateInput')?.value) || 161.8102,
     transportEtb: Number(document.getElementById('djTransportEtbInput')?.value) || 0,
@@ -6438,15 +6980,20 @@ async function submitDjCostsModal() {
     transferCharge: Number(document.getElementById('djTransferInput')?.value) || 0,
     officeCharge: Number(document.getElementById('djOfficeInput')?.value) || 0,
     doct: Number(document.getElementById('djDoctInput')?.value) || 0,
-    customItems: customRowsCaseA,
+    customItems: isNifan ? nifanCustomRows : customRowsCaseA,
     nifanInvoice: isNifan ? {
       invoiceNo: document.getElementById('nifanInvoiceNo')?.value || '',
       invoiceDate: document.getElementById('nifanInvoiceDate')?.value || '',
       freightForwarder: document.getElementById('nifanForwarder')?.value || 'ABEMHUT CUSTOMS',
+      shipper: document.getElementById('nifanShipper')?.value || '',
+      reference: document.getElementById('nifanReferenceInput')?.value || '',
+      operationNo: document.getElementById('nifanOperationNo')?.value || '',
       declarationNoEth: document.getElementById('nifanDecNoEth')?.value || '',
+      status: document.getElementById('nifanStatus')?.value || 'OPEN',
       djfRate: Number(document.getElementById('nifanDjfRate')?.value) || 175,
       remarks: document.getElementById('nifanRemarks')?.value || '',
-      accountNo: document.getElementById('nifanAccountNo')?.value || '',
+      accountNo: (accRaw[0] || '1003552120').trim(),
+      bankName: (accRaw[1] || 'CAC Bank').trim(),
       items: nifanLineItems
     } : null
   };
@@ -6465,6 +7012,9 @@ async function submitDjCostsModal() {
         await loadJobCockpit(activeDjModalJobId);
       }
       await loadDashboardData();
+    } else {
+      const err = await res.json().catch(() => ({}));
+      alert(`Error: ${err.error || 'Failed to save Djibouti cost sheet'}`);
     }
   } catch (err) {
     console.error('Error saving DJ costs:', err);
@@ -7747,15 +8297,17 @@ function removeExtraContainerRow(btn) {
 
 function autoCalcNewJobTillDate() {
   const arrVal = document.getElementById('njArrivalDate')?.value;
-  const freeVal = Number(document.getElementById('njFreeDays')?.value) || 14;
+  const freeVal = Number(document.getElementById('njFreeDays')?.value);
+  const effectiveFree = isNaN(freeVal) || document.getElementById('njFreeDays')?.value === '' ? 10 : freeVal;
   const tillEl = document.getElementById('njTillDate');
   if (arrVal && tillEl) {
     const d = new Date(arrVal);
     if (!isNaN(d.getTime())) {
-      d.setDate(d.getDate() + freeVal);
+      d.setDate(d.getDate() + effectiveFree);
       tillEl.value = d.toISOString().split('T')[0];
     }
   }
+  if (typeof updateShipmentDemurragePreview === 'function') updateShipmentDemurragePreview();
 }
 
 // =============================================================================
@@ -8614,7 +9166,7 @@ function resetNewJobForm() {
   // Reset dropdowns to defaults
   const selects = {
     'njDivision': 'ABM',
-    'njDjAgent': 'DJIBODDA TRANSIT',
+    'njDjAgent': 'Alpha',
     'njMark': 'CY/TO CY',
     'njShippingLine': 'CMA CGM',
     'njDeliveryTerms': 'FOB',
@@ -8744,9 +9296,19 @@ async function submitNewJobFromPage() {
   const decNumber = (document.getElementById('njDecNumber')?.value || '').trim();
   const mark = (document.getElementById('njJobMark')?.value || '').trim() || 'CY/TO CY';
   const modeOfOperation = document.getElementById('njModeOperation')?.value || 'Unimodal';
-  let djAgent = document.getElementById('njDjAgent')?.value || 'DJIBODDA TRANSIT';
-  if (djAgent === 'Other') {
-    djAgent = (document.getElementById('njDjAgentOther')?.value || '').trim() || 'Other Agent';
+  const djAgentRaw = document.getElementById('njDjAgent')?.value || 'Alpha';
+  let djAgent = djAgentRaw;
+  let djAgentOther = '';
+  if (djAgentRaw === 'Other') {
+    const djAgentOtherEl = document.getElementById('njDjAgentOther');
+    djAgentOther = (djAgentOtherEl?.value || '').trim();
+    if (!djAgentOther) {
+      markFieldInvalid(djAgentOtherEl, 'Please specify the Djibouti Transit Agent name *');
+      djAgentOtherEl?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      djAgentOtherEl?.focus();
+      alert('⚠️ Please specify the Djibouti Transit Agent name.');
+      return;
+    }
   }
   const openingDate = document.getElementById('njOpeningDate')?.value || '';
   const consigneeAddress = (document.getElementById('njAddress')?.value || '').trim();
@@ -8769,6 +9331,7 @@ async function submitNewJobFromPage() {
         decNumber: decNumber || undefined,
         officeCode: `DJ/${operationPort}`,
         djAgent,
+        djAgentOther,
         consigneeName,
         clientName,
         customerName: clientName || consigneeRep || consigneeName,

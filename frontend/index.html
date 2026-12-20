@@ -1671,7 +1671,7 @@
           </button>
           <button onclick="switchCockpitTab('containers')" id="cockpit-tab-containers" class="px-4 py-2 font-bold text-xs rounded-t-lg text-slate-600 hover:bg-slate-100 flex items-center gap-1.5 flex-shrink-0">
             <i data-lucide="box" class="w-3.5 h-3.5"></i>
-            <span>📦 Containers &amp; Till Date</span>
+            <span>📦 Containers &amp; Return Date</span>
           </button>
         </div>
 
@@ -1911,16 +1911,16 @@
           </div>
         </div>
 
-        <!-- TAB 4: CONTAINERS & TILL DATE TRACKER -->
+        <!-- TAB 4: CONTAINERS & RETURN DATE TRACKER -->
         <div id="cockpit-content-containers" class="space-y-4 hidden">
           <div class="bg-white border border-slate-200 rounded-xl p-5 shadow-xs space-y-4">
             <div class="border-b border-slate-200 pb-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
               <div>
-                <h3 class="text-sm font-bold text-slate-900">Demurrage Free Days &amp; Expiry Countdown</h3>
-                <p class="text-xs text-slate-500">Track container free days, till date expiry, and empty return status</p>
+                <h3 class="text-sm font-bold text-slate-900">Demurrage Free Days &amp; Return Date Countdown</h3>
+                <p class="text-xs text-slate-500">Track container free days, predicted &amp; actual return dates, and demurrage settlement</p>
               </div>
               <div class="flex items-center gap-2">
-                <span class="text-xs font-extrabold bg-amber-100 text-amber-800 px-3.5 py-1 rounded-full border border-amber-300" id="cockpitTillDateBadge">Till Date: —</span>
+                <span class="text-xs font-extrabold bg-amber-100 text-amber-800 px-3.5 py-1 rounded-full border border-amber-300" id="cockpitTillDateBadge">Return Date: —</span>
               </div>
             </div>
 
@@ -2170,9 +2170,11 @@
             </div>
             <div>
               <label class="block text-xs font-semibold text-slate-600 mb-1">Shipping Line</label>
-              <select id="njShippingLine" onchange="toggleOtherInput(this, 'njShippingLineOther')" class="w-full border border-slate-300 rounded-md px-3 py-2 text-xs bg-white">
+              <select id="njShippingLine" onchange="toggleOtherInput(this, 'njShippingLineOther'); if(typeof updateShipmentDemurragePreview==='function') updateShipmentDemurragePreview();" class="w-full border border-slate-300 rounded-md px-3 py-2 text-xs bg-white">
                 <option value="CMA CGM">CMA CGM</option>
                 <option value="Maersk Line">Maersk Line</option>
+                <option value="PIL">PIL</option>
+                <option value="Africa Shipping Agency">Africa Shipping Agency</option>
                 <option value="Evergreen Line">Evergreen Line</option>
                 <option value="MSC">MSC</option>
                 <option value="COSCO">COSCO</option>
@@ -2239,7 +2241,7 @@
             </div>
             <div>
               <label class="block text-xs font-semibold text-slate-600 mb-1">Container Type</label>
-              <select id="njContainerType" class="w-full border border-slate-300 rounded-md px-3 py-2 text-xs bg-white">
+              <select id="njContainerType" onchange="if(typeof updateShipmentDemurragePreview==='function') updateShipmentDemurragePreview();" class="w-full border border-slate-300 rounded-md px-3 py-2 text-xs bg-white">
                 <option value="1*20' GP">1×20' GP (20 Foot)</option>
                 <option value="1*40' HQ">1×40' HQ (40 Foot High Cube)</option>
                 <option value="1*40' GP">1×40' GP (40 Foot)</option>
@@ -2257,16 +2259,25 @@
             </div>
             <div>
               <label class="block text-xs font-semibold text-slate-600 mb-1">Free Detention Days</label>
-              <input type="number" id="njFreeDays" value="14" oninput="autoCalcNewJobTillDate()" class="w-full border border-slate-300 rounded-md px-3 py-2 text-xs">
+              <input type="number" id="njFreeDays" value="10" oninput="autoCalcNewJobTillDate()" class="w-full border border-slate-300 rounded-md px-3 py-2 text-xs">
             </div>
             <div>
-              <label class="block text-xs font-semibold text-slate-600 mb-1">Till Date (Demurrage Expiry)</label>
-              <input type="date" id="njTillDate" class="w-full border border-amber-300 bg-amber-50/40 rounded-md px-3 py-2 text-xs font-semibold">
+              <label class="block text-xs font-semibold text-slate-600 mb-1">Predicted Return Date (Est. Return)</label>
+              <input type="date" id="njTillDate" onchange="if(typeof updateShipmentDemurragePreview==='function') updateShipmentDemurragePreview();" class="w-full border border-amber-300 bg-amber-50/40 rounded-md px-3 py-2 text-xs font-semibold">
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-600 mb-1">Actual Return Date</label>
+              <input type="date" id="njActualReturnDate" onchange="if(typeof updateShipmentDemurragePreview==='function') updateShipmentDemurragePreview();" class="w-full border border-emerald-300 bg-emerald-50/30 rounded-md px-3 py-2 text-xs font-semibold">
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-600 mb-1">Demurrage Deposit (USD $)</label>
+              <input type="number" step="0.01" id="njDemurrageDepositUsd" placeholder="0.00" oninput="if(typeof updateShipmentDemurragePreview==='function') updateShipmentDemurragePreview();" class="w-full border border-slate-300 rounded-md px-3 py-2 text-xs font-mono font-semibold">
             </div>
             <div>
               <label class="block text-xs font-semibold text-slate-600 mb-1">Transport Doct / Remarks</label>
               <input type="text" id="njTransportDoct" placeholder="e.g. Paid Semira / Truck Ref..." class="w-full border border-slate-300 rounded-md px-3 py-2 text-xs">
             </div>
+            <div class="lg:col-span-4" id="shipmentDemurragePreviewBox"></div>
             <div class="lg:col-span-4 border-t border-slate-100 pt-3">
               <div class="flex items-center justify-between mb-2">
                 <span class="text-xs font-bold text-slate-700 uppercase tracking-wider">Additional Containers (Multi-Container Shipments)</span>
@@ -2283,7 +2294,7 @@
             All changes are saved directly to the selected <strong class="text-slate-700">File Ref No.</strong> across Cockpit, Djibouti &amp; Customs.
           </div>
           <div class="flex flex-wrap items-center gap-2.5">
-            <button type="button" onclick="const id=document.getElementById('shipmentJobRefSelect')?.value; if(jid) loadJobCockpit(jid); else alert('Please select a File Ref No. first.');" class="border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 px-4 py-2.5 rounded-lg text-xs font-semibold flex items-center gap-1.5 transition cursor-pointer">
+            <button type="button" onclick="const jid=document.getElementById('shipmentJobRefSelect')?.value; if(jid) loadJobCockpit(jid); else alert('Please select a File Ref No. first.');" class="border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 px-4 py-2.5 rounded-lg text-xs font-semibold flex items-center gap-1.5 transition cursor-pointer">
               <i data-lucide="sliders-horizontal" class="w-3.5 h-3.5"></i>
               <span>Open Cockpit</span>
             </button>
@@ -2302,7 +2313,7 @@
         <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-200 pb-4">
           <div>
             <h1 class="text-2xl font-extrabold text-slate-900 tracking-tight">Djibouti Port &amp; Loading Cost Sheet (ONLY DJ / HALAL)</h1>
-            <p class="text-xs text-slate-500 mt-1">Container-level Djibouti USD disbursements, Demurrage Till Date countdown, Service/Agent Fees &amp; Total ETB conversion</p>
+            <p class="text-xs text-slate-500 mt-1">Container-level Djibouti USD disbursements, Return Date &amp; Demurrage Difference (Refund / Extra Due), Agent Invoices &amp; Total ETB conversion</p>
           </div>
           <div class="flex items-center gap-2">
             <button onclick="switchView('shipment')" class="border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 px-3.5 py-2 rounded-lg text-xs font-semibold flex items-center gap-1.5 transition cursor-pointer">
@@ -2375,13 +2386,20 @@
               <option value="ABM">ABM Operations</option>
               <option value="HALAL">HALAL Follow-up</option>
             </select>
+            <select id="djSheetAgentFilter" onchange="renderDjSheetTable()" class="border border-slate-300 rounded-lg px-3 py-2 text-xs font-bold bg-white">
+              <option value="ALL">All Agents</option>
+              <option value="Alpha">Alpha</option>
+              <option value="Nifan">Nifan</option>
+              <option value="Multimodal">Multimodal</option>
+              <option value="Other">Other</option>
+            </select>
             <select id="djSheetUrgentFilter" onchange="renderDjSheetTable()" class="border border-slate-300 rounded-lg px-3 py-2 text-xs font-bold bg-white">
               <option value="ALL">All Demurrage Statuses</option>
               <option value="URGENT">Urgent (≤ 3 Days / Overdue)</option>
               <option value="SAFE">Safe / Cleared</option>
             </select>
           </div>
-          <button type="button" onclick="document.getElementById('djSheetSearch').value=''; document.getElementById('djSheetDivisionFilter').value='ALL'; document.getElementById('djSheetUrgentFilter').value='ALL'; renderDjSheetTable();" class="px-3 py-2 border border-slate-300 rounded-lg text-xs font-semibold text-slate-600 hover:bg-slate-50 cursor-pointer">
+          <button type="button" onclick="document.getElementById('djSheetSearch').value=''; document.getElementById('djSheetDivisionFilter').value='ALL'; if(document.getElementById('djSheetAgentFilter')) document.getElementById('djSheetAgentFilter').value='ALL'; document.getElementById('djSheetUrgentFilter').value='ALL'; renderDjSheetTable();" class="px-3 py-2 border border-slate-300 rounded-lg text-xs font-semibold text-slate-600 hover:bg-slate-50 cursor-pointer">
             Reset Filters
           </button>
         </div>
@@ -2392,10 +2410,12 @@
             <table class="custom-table text-xs" id="djCostSheetTable">
               <thead>
                 <tr>
-                  <th>REF / DIV</th>
+                  <th>REF / AGENT</th>
                   <th>CONSIGNEE</th>
-                  <th>CONTAINER(S)</th>
-                  <th>TILL DATE</th>
+                  <th>CONTAINER(S) &amp; TYPE</th>
+                  <th>ARRIVAL DATE</th>
+                  <th>RETURN DATE</th>
+                  <th>DEMURRAGE DIFF</th>
                   <th class="text-right">DECL ($)</th>
                   <th class="text-right">DEMURRAGE ($)</th>
                   <th class="text-right">PORT ($)</th>
@@ -2403,6 +2423,7 @@
                   <th class="text-right">AGENT ($)</th>
                   <th class="text-right">ECTN/SEAL ($)</th>
                   <th class="text-right">TRANSFER/LAB ($)</th>
+                  <th class="text-right">OTHER (SPECIFY) ($)</th>
                   <th class="text-right bg-indigo-50 font-bold">TOTAL USD</th>
                   <th class="text-right">RATE</th>
                   <th class="text-right bg-amber-50 font-bold">TOTAL ETB</th>
@@ -5042,6 +5063,77 @@
         </div>
       </div>
 
+      <!-- SHARED DEMURRAGE DIFFERENCE & SETTLEMENT CALCULATOR (ALPHA & NIFAN) -->
+      <div class="bg-amber-50/60 border border-amber-200 rounded-xl p-4 space-y-3 text-xs">
+        <div class="flex flex-wrap items-center justify-between gap-2 border-b border-amber-200/80 pb-2">
+          <div class="flex items-center gap-2">
+            <i data-lucide="calculator" class="w-4 h-4 text-amber-700"></i>
+            <span class="font-extrabold text-amber-950 uppercase tracking-wider text-[11px]">Container Demurrage Difference &amp; Settlement Calculator</span>
+          </div>
+          <button type="button" onclick="applyDemurrageToDjModal()" class="px-3 py-1 bg-amber-600 hover:bg-amber-700 text-white font-bold rounded-lg text-[11px] shadow-2xs cursor-pointer transition">
+            Apply Actual Demurrage ($)
+          </button>
+        </div>
+
+        <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2.5">
+          <div>
+            <label class="text-[10px] font-bold text-slate-600 block mb-0.5">Shipping Line</label>
+            <select id="djCalcLine" onchange="recalcDjModalDemurrage()" class="w-full border border-slate-300 rounded px-2 py-1.5 bg-white font-semibold">
+              <option value="CMA CGM">CMA CGM (10d Free)</option>
+              <option value="MAERSK">MAERSK (10d Free)</option>
+              <option value="PIL">PIL (7–10d Free)</option>
+              <option value="AFRICA SHIPPING AGENCY">Africa Shipping Agency</option>
+            </select>
+          </div>
+          <div>
+            <label class="text-[10px] font-bold text-slate-600 block mb-0.5">Container Type</label>
+            <select id="djCalcCtrType" onchange="recalcDjModalDemurrage()" class="w-full border border-slate-300 rounded px-2 py-1.5 bg-white font-semibold">
+              <option value="1*20' GP">1*20' GP</option>
+              <option value="1*40' HQ">1*40' HQ</option>
+              <option value="1*40' GP">1*40' GP</option>
+              <option value="20GP">20GP</option>
+              <option value="42GP">42GP</option>
+            </select>
+          </div>
+          <div>
+            <label class="text-[10px] font-bold text-slate-600 block mb-0.5">Container Qty</label>
+            <input type="number" min="1" id="djCalcCtrCount" value="1" oninput="recalcDjModalDemurrage()" class="w-full border border-slate-300 rounded px-2 py-1.5 bg-white font-bold">
+          </div>
+          <div>
+            <label class="text-[10px] font-bold text-slate-600 block mb-0.5">Arrival Date</label>
+            <input type="date" id="djCalcArrivalDate" onchange="recalcDjModalDemurrage()" class="w-full border border-slate-300 rounded px-2 py-1.5 bg-white">
+          </div>
+          <div>
+            <label class="text-[10px] font-bold text-slate-600 block mb-0.5">Free Days</label>
+            <input type="number" min="0" id="djCalcFreeDays" value="10" oninput="recalcDjModalDemurrage()" class="w-full border border-slate-300 rounded px-2 py-1.5 bg-white font-bold">
+          </div>
+          <div>
+            <label class="text-[10px] font-bold text-slate-600 block mb-0.5">Predicted Return Date</label>
+            <input type="date" id="djCalcPredReturn" onchange="recalcDjModalDemurrage()" class="w-full border border-amber-300 rounded px-2 py-1.5 bg-white font-semibold">
+          </div>
+          <div>
+            <label class="text-[10px] font-bold text-slate-600 block mb-0.5">Actual Return Date</label>
+            <input type="date" id="djCalcActualReturn" onchange="recalcDjModalDemurrage()" class="w-full border border-emerald-300 rounded px-2 py-1.5 bg-white font-semibold">
+          </div>
+          <div>
+            <label class="text-[10px] font-bold text-slate-600 block mb-0.5">Demurrage Deposit ($)</label>
+            <input type="number" step="0.01" id="djCalcDepositUsd" placeholder="0.00" oninput="recalcDjModalDemurrage()" class="w-full border border-slate-300 rounded px-2 py-1.5 bg-white font-mono font-bold">
+          </div>
+          <div>
+            <label class="text-[10px] font-bold text-slate-600 block mb-0.5">Tier 1 Override ($/d)</label>
+            <input type="number" step="0.01" id="djCalcTier1Rate" placeholder="Auto (Days 1–7)" oninput="recalcDjModalDemurrage()" class="w-full border border-slate-300 rounded px-2 py-1.5 bg-white font-mono">
+          </div>
+          <div>
+            <label class="text-[10px] font-bold text-slate-600 block mb-0.5">Tier 2 Override ($/d)</label>
+            <input type="number" step="0.01" id="djCalcTier2Rate" placeholder="Auto (Day 8+)" oninput="recalcDjModalDemurrage()" class="w-full border border-slate-300 rounded px-2 py-1.5 bg-white font-mono">
+          </div>
+        </div>
+
+        <div id="djCalcSummaryBox" class="bg-white border border-amber-200/80 rounded-lg px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2 text-[11px]">
+          <span class="text-slate-500">Enter Arrival Date and Predicted/Actual Return Dates to calculate tiered demurrage &amp; refund/extra settlement.</span>
+        </div>
+      </div>
+
       <!-- CASE A: ALPHA / MULTIMODAL / STANDARD COST SHEET CONTAINER -->
       <div id="djModalCaseA" class="space-y-4">
         <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs">
@@ -5113,38 +5205,59 @@
         <!-- Metadata Grid (Matching Image #1) -->
         <div class="grid grid-cols-1 md:grid-cols-2 gap-4 bg-white p-4 rounded-xl border border-slate-200 shadow-2xs text-xs">
           <div class="space-y-2">
-            <div class="flex justify-between border-b border-slate-100 pb-1">
+            <div class="flex justify-between items-center border-b border-slate-100 pb-1">
               <span class="font-bold text-slate-500">Consignee:</span>
               <strong id="nifanConsigneeName" class="text-slate-900">—</strong>
             </div>
-            <div class="flex justify-between border-b border-slate-100 pb-1">
+            <div class="flex justify-between items-center border-b border-slate-100 pb-1">
               <span class="font-bold text-slate-500">Reference:</span>
-              <strong id="nifanRefNo" class="text-indigo-800 font-mono">—</strong>
+              <input type="text" id="nifanReferenceInput" placeholder="Client / File Ref..." class="font-mono font-bold text-indigo-800 border border-slate-300 rounded px-2 py-0.5 text-right w-48">
+              <span id="nifanRefNo" class="hidden">—</span>
             </div>
-            <div class="flex justify-between border-b border-slate-100 pb-1">
+            <div class="flex justify-between items-center border-b border-slate-100 pb-1">
+              <span class="font-bold text-slate-500">Description:</span>
+              <input type="text" id="nifanDescriptionInput" placeholder="e.g. 2*40ft HOLLOW SECTION" class="font-semibold text-slate-800 border border-slate-300 rounded px-2 py-0.5 text-right w-48">
+            </div>
+            <div class="flex justify-between items-center border-b border-slate-100 pb-1">
               <span class="font-bold text-slate-500">Bill of Lading (B/L):</span>
               <strong id="nifanBlNo" class="text-slate-800 font-mono">—</strong>
             </div>
-            <div class="flex justify-between border-b border-slate-100 pb-1">
+            <div class="flex justify-between items-center border-b border-slate-100 pb-1">
+              <span class="font-bold text-slate-500">Operation No.:</span>
+              <input type="text" id="nifanOperationNo" placeholder="e.g. 5368*26" class="font-mono text-slate-800 border border-slate-300 rounded px-2 py-0.5 text-right w-48">
+            </div>
+            <div class="flex justify-between items-center pb-1">
               <span class="font-bold text-slate-500">Container No(s):</span>
               <strong id="nifanContainerNo" class="text-slate-800 font-mono">—</strong>
             </div>
           </div>
           <div class="space-y-2">
-            <div class="flex justify-between border-b border-slate-100 pb-1">
+            <div class="flex justify-between items-center border-b border-slate-100 pb-1">
               <span class="font-bold text-slate-500">Freight Forwarder:</span>
               <input type="text" id="nifanForwarder" value="ABEMHUT CUSTOMS" class="font-bold text-slate-900 border border-slate-300 rounded px-2 py-0.5 text-right w-44">
             </div>
-            <div class="flex justify-between border-b border-slate-100 pb-1">
+            <div class="flex justify-between items-center border-b border-slate-100 pb-1">
+              <span class="font-bold text-slate-500">Shipper:</span>
+              <input type="text" id="nifanShipper" placeholder="Shipper name..." class="font-semibold text-slate-800 border border-slate-300 rounded px-2 py-0.5 text-right w-44">
+            </div>
+            <div class="flex justify-between items-center border-b border-slate-100 pb-1">
               <span class="font-bold text-slate-500">Invoice Date:</span>
               <input type="date" id="nifanInvoiceDate" class="border border-slate-300 rounded px-2 py-0.5 text-right w-36 font-semibold">
             </div>
-            <div class="flex justify-between border-b border-slate-100 pb-1">
+            <div class="flex justify-between items-center border-b border-slate-100 pb-1">
               <span class="font-bold text-slate-500">Declaration No ETH:</span>
               <input type="text" id="nifanDecNoEth" placeholder="e.g. DEC-2026-90412" class="font-mono text-slate-800 border border-slate-300 rounded px-2 py-0.5 text-right w-44">
             </div>
-            <div class="flex justify-between border-b border-slate-100 pb-1">
-              <span class="font-bold text-slate-500">DJF Exchange Rate:</span>
+            <div class="flex justify-between items-center border-b border-slate-100 pb-1">
+              <span class="font-bold text-slate-500">Status:</span>
+              <select id="nifanStatus" class="font-bold text-slate-800 border border-slate-300 rounded px-2 py-0.5 bg-white w-36">
+                <option value="OPEN">OPEN</option>
+                <option value="CLOSED">CLOSED</option>
+                <option value="PAID">PAID</option>
+              </select>
+            </div>
+            <div class="flex justify-between items-center pb-1">
+              <span class="font-bold text-slate-500">DJF Exchange Rate ($1 = DJF):</span>
               <input type="number" id="nifanDjfRate" value="175" oninput="recalcNifanInvoice()" class="font-mono font-bold text-indigo-700 border border-slate-300 rounded px-2 py-0.5 text-right w-24">
             </div>
           </div>
@@ -5179,6 +5292,15 @@
               </tr>
             </tfoot>
           </table>
+        </div>
+
+        <!-- NIFAN Custom / Other (Specify) Rows -->
+        <div class="bg-white p-3.5 rounded-xl border border-slate-200 space-y-2">
+          <div class="flex items-center justify-between">
+            <span class="font-bold text-slate-700 uppercase text-[11px]">Other / Additional Charges (Specify)</span>
+            <button type="button" onclick="addNifanCustomRow()" class="px-2.5 py-1 text-xs font-bold text-indigo-700 bg-indigo-50 hover:bg-indigo-100 border border-indigo-200 rounded-md cursor-pointer">+ Add Other (Specify)</button>
+          </div>
+          <div id="nifanCustomRowsContainer" class="space-y-2"></div>
         </div>
 
         <!-- REMARKS & Amount in Words Footer (Matching Image #1) -->
@@ -6344,6 +6466,7 @@
   <!-- ZXing Web Camera & Barcode Scanner Engine -->
   <script src="https://unpkg.com/@zxing/library@latest/umd/index.min.js"></script>
   <!-- Main JavaScript Logic -->
+  <script src="/js/demurrage.js"></script>
   <script src="/js/app.js"></script>
   <script src="/js/dehab-hr-finance.js"></script>
 </body>
