@@ -208,59 +208,80 @@ export default function DjiboutiCostSheetPage() {
           <table className="w-full text-left border-collapse text-xs">
             <thead>
               <tr className="bg-slate-50 border-b border-slate-200 text-[11px] font-semibold text-slate-500">
-                <th className="py-3 px-4">File Ref No.</th>
-                <th className="py-3 px-4">Consignee</th>
-                <th className="py-3 px-4">Container No</th>
-                <th className="py-3 px-4">Container Type</th>
-                <th className="py-3 px-4">Arrival Date</th>
-                <th className="py-3 px-4">Return Date</th>
-                <th className="py-3 px-4">Agent / Tariff</th>
-                <th className="py-3 px-4 text-right">Total USD</th>
-                <th className="py-3 px-4 text-right">Grand Total (ETB)</th>
-                <th className="py-3 px-4 text-center">Edit Costs</th>
+                <th className="py-3 px-3">Ref / Div</th>
+                <th className="py-3 px-3">Consignee</th>
+                <th className="py-3 px-3">Container &amp; Type</th>
+                <th className="py-3 px-3">Arrival Date</th>
+                <th className="py-3 px-3">Return Date</th>
+                <th className="py-3 px-3">Agent / Tariff</th>
+                <th className="py-3 px-3 text-right">Decl ($)</th>
+                <th className="py-3 px-3 text-right">Dem ($)</th>
+                <th className="py-3 px-3 text-right">Port ($)</th>
+                <th className="py-3 px-3 text-right">Svc ($)</th>
+                <th className="py-3 px-3 text-right">Agent ($)</th>
+                <th className="py-3 px-3 text-right">ECTN/Seal</th>
+                <th className="py-3 px-3 text-right">Transfer/Lab</th>
+                <th className="py-3 px-3 text-right bg-indigo-50 font-bold">Total USD</th>
+                <th className="py-3 px-3 text-right">Rate</th>
+                <th className="py-3 px-3 text-right bg-amber-50 font-bold">Total ETB</th>
+                <th className="py-3 px-3 text-center">Actions</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100">
               {filtered.length === 0 ? (
                 <tr>
-                  <td colSpan={10} className="py-8 text-center text-slate-400">
+                  <td colSpan={17} className="py-8 text-center text-slate-400">
                     No Djibouti cost records found.
                   </td>
                 </tr>
               ) : (
-                filtered.map((r) => (
-                  <tr key={r.jobId} className="hover:bg-slate-50">
-                    <td className="py-3 px-4 font-bold text-[#c68a00]">{r.fileRefNumber}</td>
-                    <td className="py-3 px-4 font-semibold text-slate-900">{r.consigneeName}</td>
-                    <td className="py-3 px-4 font-mono font-bold text-slate-800">{r.containerNumber || 'PENDING'}</td>
-                    <td className="py-3 px-4">
-                      <span className="font-bold bg-sky-50 text-sky-800 px-2 py-0.5 rounded text-[10px]">
-                        {r.containerType || "1*20' GP"}
-                      </span>
-                    </td>
-                    <td className="py-3 px-4 font-mono">{r.arrivalDate || '—'}</td>
-                    <td className="py-3 px-4 font-semibold text-slate-800">{r.returnDate || r.tillDate || '—'}</td>
-                    <td className="py-3 px-4">
-                      <span className={`px-2 py-0.5 rounded font-bold text-[10px] ${
-                        r.djCosts?.agentTariff === 'NIFAN' ? 'bg-indigo-100 text-indigo-800' : 'bg-slate-100 text-slate-700'
-                      }`}>
-                        {r.djCosts?.agentTariff || 'Alpha'}
-                      </span>
-                    </td>
-                    <td className="py-3 px-4 text-right font-bold tabular-nums">${Number(r.totalUsd || 0).toFixed(2)}</td>
-                    <td className="py-3 px-4 text-right font-bold tabular-nums">{formatEtb(r.grandTotalEtb)}</td>
-                    <td className="py-3 px-4 text-center">
-                      <button
-                        type="button"
-                        onClick={() => openModal(r)}
-                        className="inline-flex items-center gap-1 px-2.5 py-1 rounded bg-[#fef9ec] border border-amber-200 text-[#c68a00] font-bold cursor-pointer"
-                      >
-                        <Pencil className="w-3 h-3" />
-                        <span>Edit DJ Sheet</span>
-                      </button>
-                    </td>
-                  </tr>
-                ))
+                filtered.map((r) => {
+                  const dj = r.djCosts || {};
+                  const ectnSeal = (Number(dj.ectn) || 0) + (Number(dj.seal) || 0) + (Number(dj.capitainerie) || 0) + (Number(dj.custom) || 0) + (Number(dj.correction) || 0);
+                  const transLab = (Number(dj.transferCharge) || 0) + (Number(dj.labour) || 0) + (Number(dj.offloading) || 0);
+
+                  return (
+                    <tr key={r.jobId} className="hover:bg-slate-50">
+                      <td className="py-3 px-3 font-bold text-[#c68a00]">{r.fileRefNumber}</td>
+                      <td className="py-3 px-3 font-semibold text-slate-900">{r.consigneeName}</td>
+                      <td className="py-3 px-3 font-mono font-bold text-slate-800">
+                        <div>{r.containerNumber || 'PENDING'}</div>
+                        <span className="font-bold bg-sky-50 text-sky-800 px-1.5 py-0.5 rounded text-[10px] mt-0.5 inline-block">
+                          {r.containerType || "1*20' GP"}
+                        </span>
+                      </td>
+                      <td className="py-3 px-3 font-mono">{r.arrivalDate || '—'}</td>
+                      <td className="py-3 px-3 font-semibold text-slate-800">{r.returnDate || r.tillDate || '—'}</td>
+                      <td className="py-3 px-3">
+                        <span className={`px-2 py-0.5 rounded font-bold text-[10px] ${
+                          r.djCosts?.agentTariff === 'NIFAN' ? 'bg-indigo-100 text-indigo-800' : 'bg-slate-100 text-slate-700'
+                        }`}>
+                          {r.djCosts?.agentTariff || 'Alpha'}
+                        </span>
+                      </td>
+                      <td className="py-3 px-3 text-right font-mono">${Number(dj.declaration || 0).toFixed(0)}</td>
+                      <td className="py-3 px-3 text-right font-mono text-rose-700 font-semibold">${Number(dj.demurrage || 0).toFixed(0)}</td>
+                      <td className="py-3 px-3 text-right font-mono">${Number(dj.portCharges || 0).toFixed(0)}</td>
+                      <td className="py-3 px-3 text-right font-mono">${Number(dj.service || 0).toFixed(0)}</td>
+                      <td className="py-3 px-3 text-right font-mono">${Number(dj.agentFee || 0).toFixed(0)}</td>
+                      <td className="py-3 px-3 text-right font-mono">${ectnSeal.toFixed(0)}</td>
+                      <td className="py-3 px-3 text-right font-mono">${transLab.toFixed(0)}</td>
+                      <td className="py-3 px-3 text-right font-bold tabular-nums text-indigo-900 bg-indigo-50/50">${Number(r.totalUsd || 0).toFixed(2)}</td>
+                      <td className="py-3 px-3 text-right font-mono">{Number(dj.exchangeRate || 161.81).toFixed(2)}</td>
+                      <td className="py-3 px-3 text-right font-bold tabular-nums text-amber-900 bg-amber-50/50">{formatEtb(r.grandTotalEtb)}</td>
+                      <td className="py-3 px-3 text-center">
+                        <button
+                          type="button"
+                          onClick={() => openModal(r)}
+                          className="inline-flex items-center gap-1 px-2.5 py-1 rounded bg-[#fef9ec] border border-amber-200 text-[#c68a00] font-bold cursor-pointer"
+                        >
+                          <Pencil className="w-3 h-3" />
+                          <span>Edit DJ Sheet</span>
+                        </button>
+                      </td>
+                    </tr>
+                  );
+                })
               )}
             </tbody>
           </table>

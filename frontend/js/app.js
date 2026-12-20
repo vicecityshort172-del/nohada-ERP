@@ -6270,7 +6270,7 @@ function renderDjSheetTable() {
   if (document.getElementById('djKpiUrgent')) document.getElementById('djKpiUrgent').textContent = urgentCount;
 
   if (list.length === 0) {
-    tbody.innerHTML = `<tr><td colspan="15" class="text-center py-8 text-slate-400 italic">No Djibouti shipments match your filter.</td></tr>`;
+    tbody.innerHTML = `<tr><td colspan="17" class="text-center py-8 text-slate-400 italic">No Djibouti shipments match your filter.</td></tr>`;
     return;
   }
 
@@ -6281,6 +6281,9 @@ function renderDjSheetTable() {
     const arrDate = job.arrivalDate || '—';
     const ctrType = job.containerType || "1*20' GP";
     const agentTariff = dj.agentTariff || dj.agent || job.djAgent || 'Alpha';
+
+    const ectnSeal = (Number(dj.ectn) || 0) + (Number(dj.seal) || 0) + (Number(dj.capitainerie) || 0) + (Number(dj.custom) || 0) + (Number(dj.correction) || 0);
+    const transLab = (Number(dj.transferCharge) || 0) + (Number(dj.labour) || 0) + (Number(dj.offloading) || 0);
 
     const isUrgent = job.daysToTillDate !== null && job.daysToTillDate <= 3 && job.status !== 'Cleared';
     const tillClass = isUrgent
@@ -6304,6 +6307,13 @@ function renderDjSheetTable() {
       <td>
         <span class="px-2 py-0.5 rounded text-[10px] font-bold ${agentTariff === 'NIFAN' ? 'bg-indigo-100 text-indigo-800 border border-indigo-200' : 'bg-slate-100 text-slate-700'}">${agentTariff}</span>
       </td>
+      <td class="text-right tabular-nums">${(Number(dj.declaration) || 0).toFixed(0)}</td>
+      <td class="text-right tabular-nums text-rose-700 font-semibold">${(Number(dj.demurrage) || 0).toFixed(0)}</td>
+      <td class="text-right tabular-nums">${(Number(dj.portCharges) || 0).toFixed(0)}</td>
+      <td class="text-right tabular-nums">${(Number(dj.service) || 0).toFixed(0)}</td>
+      <td class="text-right tabular-nums">${(Number(dj.agentFee) || 0).toFixed(0)}</td>
+      <td class="text-right tabular-nums">${ectnSeal.toFixed(0)}</td>
+      <td class="text-right tabular-nums">${transLab.toFixed(0)}</td>
       <td class="text-right tabular-nums font-black bg-indigo-50/70 text-indigo-900">$${(Number(dj.totalUsd) || 0).toLocaleString('en-US', { minimumFractionDigits: 2 })}</td>
       <td class="text-right tabular-nums">${Number(dj.exchangeRate || job.exchangeRate || 161.81).toFixed(2)}</td>
       <td class="text-right tabular-nums font-black bg-amber-50/70 text-amber-900">${(Number(dj.totalEtb) || 0).toLocaleString('en-US', { minimumFractionDigits: 2 })} ETB</td>
