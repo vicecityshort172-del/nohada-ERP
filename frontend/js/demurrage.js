@@ -65,8 +65,7 @@
       : null;
 
     var arrStr = params.arrivalDate || '';
-    var predStr = params.predictedReturnDate || params.returnDate || params.tillDate || '';
-    var actStr = params.actualReturnDate || predStr;
+    var actStr = params.actualReturnDate || params.returnDate || '';
     var depositUsd = Number(params.depositUsd) || 0;
 
     function parseLocalDate(str) {
@@ -85,16 +84,24 @@
       return fallback;
     }
 
-    function calcTotalStayDays(targetDateStr) {
-      var arr = parseLocalDate(arrStr);
-      var target = parseLocalDate(targetDateStr);
-      if (!arr || !target) return 0;
-      return Math.max(0, Math.ceil((target.getTime() - arr.getTime()) / (1000 * 60 * 60 * 24)));
+    function addDaysIso(dateStr, days) {
+      var d = parseLocalDate(dateStr);
+      if (!d) return '';
+      d.setDate(d.getDate() + (Number(days) || 0));
+      var y = d.getFullYear();
+      var m = String(d.getMonth() + 1).padStart(2, '0');
+      var day = String(d.getDate()).padStart(2, '0');
+      return y + '-' + m + '-' + day;
     }
 
-    function calcOverdueDays(targetDateStr) {
-      return Math.max(0, calcTotalStayDays(targetDateStr) - freeDays);
+    function daysBetween(startStr, endStr) {
+      var s = parseLocalDate(startStr);
+      var e = parseLocalDate(endStr);
+      if (!s || !e) return 0;
+      return Math.max(0, Math.ceil((e.getTime() - s.getTime()) / (1000 * 60 * 60 * 24)));
     }
+
+    var freeExpiryDate = arrStr ? addDaysIso(arrStr, freeDays) : '';
 
     function calcCostForOverdueDays(days) {
       if (days <= 0) return { cost: 0, tier1Days: 0, tier2Days: 0 };
@@ -150,29 +157,28 @@
       };
     }
 
-    var predTotalDays = calcTotalStayDays(predStr);
-    var actTotalDays = calcTotalStayDays(actStr);
-    var predOverdueDays = calcOverdueDays(predStr);
-    var actOverdueDays = calcOverdueDays(actStr);
+    var actualTotalDays = (arrStr && actStr) ? daysBetween(arrStr, actStr) : 0;
+    var actualOverdueDays = (freeExpiryDate && actStr) ? daysBetween(freeExpiryDate, actStr) : 0;
 
-    var predBreakdown = calcCostForOverdueDays(predOverdueDays);
-    var actBreakdown = calcCostForOverdueDays(actOverdueDays);
-
-    var predictedCostUsd = predBreakdown.cost;
+    var actBreakdown = calcCostForOverdueDays(actualOverdueDays);
     var actualCostUsd = actBreakdown.cost;
 
-    var baseAmountUsd = depositUsd > 0 ? depositUsd : predictedCostUsd;
-    var differenceUsd = Number((baseAmountUsd - actualCostUsd).toFixed(2));
-    var differenceDays = predOverdueDays - actOverdueDays;
+    var differenceUsd = Number((depositUsd - actualCostUsd).toFixed(2));
 
     var status = 'SETTLED';
-    var message = 'Settled ($0.00 difference)';
-    if (differenceUsd > 0.009) {
+    var message = 'No Demurrage ($0.00)';
+    if (actualCostUsd === 0 && depositUsd === 0) {
+      status = 'SETTLED';
+      message = 'No Demurrage ($0.00)';
+    } else if (differenceUsd > 0.009) {
       status = 'REFUND_DUE';
       message = 'REFUND DUE: $' + differenceUsd.toFixed(2);
     } else if (differenceUsd < -0.009) {
       status = 'EXTRA_PAYABLE';
-      message = 'EXTRA PAYMENT DUE: $' + Math.abs(differenceUsd).toFixed(2);
+      message = (depositUsd > 0 ? 'EXTRA PAYMENT DUE: $' : 'DEMURRAGE PAYABLE: $') + Math.abs(differenceUsd).toFixed(2);
+    } else {
+      status = 'SETTLED';
+      message = 'SETTLED ($0.00)';
     }
 
     return {
@@ -181,21 +187,22 @@
       containerCount: count,
       is40ft: is40ft,
       freeDays: freeDays,
+      freeExpiryDate: freeExpiryDate,
       depositUsd: depositUsd,
       arrivalDate: arrStr,
-      predictedReturnDate: predStr,
+      predictedReturnDate: freeExpiryDate,
       actualReturnDate: actStr,
-      predictedTotalDays: predTotalDays,
-      actualTotalDays: actTotalDays,
-      predictedOverdueDays: predOverdueDays,
-      actualOverdueDays: actOverdueDays,
+      predictedTotalDays: freeDays,
+      actualTotalDays: actualTotalDays,
+      predictedOverdueDays: 0,
+      actualOverdueDays: actualOverdueDays,
       tier1Days: actBreakdown.tier1Days,
       tier2Days: actBreakdown.tier2Days,
-      predictedCostUsd: predictedCostUsd,
+      predictedCostUsd: 0,
       actualCostUsd: actualCostUsd,
-      baseAmountUsd: baseAmountUsd,
+      baseAmountUsd: depositUsd,
       differenceUsd: differenceUsd,
-      differenceDays: differenceDays,
+      differenceDays: actualOverdueDays,
       status: status,
       message: message
     };

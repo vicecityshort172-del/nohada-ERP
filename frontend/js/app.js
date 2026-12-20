@@ -649,10 +649,27 @@ async function loadJobCockpit(jobId = 'ABM00240-26') {
     const containerRefEl = document.getElementById('cockpitContainerRefDisplay');
     const carrierLineEl = document.getElementById('cockpitCarrierLineDisplay');
 
-    if (freeDaysDisplayEl) freeDaysDisplayEl.textContent = job.freeDaysRemaining || '10';
-    if (tillDateBadge) tillDateBadge.textContent = cockpitRetDate ? `Return Date: ${cockpitRetDate}` : `Free Days: ${job.freeDaysRemaining || 10} Days`;
+    if (freeDaysDisplayEl) freeDaysDisplayEl.textContent = job.freeDaysRemaining ?? '10';
+    if (tillDateBadge) tillDateBadge.textContent = cockpitRetDate ? `Return Date: ${cockpitRetDate}` : `Free Days: ${job.freeDaysRemaining ?? 10} Days`;
     if (containerRefEl) containerRefEl.textContent = job.containerNumber || 'PENDING';
     if (carrierLineEl) carrierLineEl.textContent = job.shippingLine || 'Maersk Line';
+
+    // Populate interactive Return Date & Demurrage Settlement calculator in Tab 4
+    const cpLineSel = document.getElementById('cpDemLine');
+    if (cpLineSel) {
+      const upLine = String(job.shippingLine || '').toUpperCase();
+      cpLineSel.value = upLine.includes('CMA') ? 'CMA CGM' : upLine.includes('PIL') ? 'PIL' : upLine.includes('AFRICA') ? 'AFRICA SHIPPING AGENCY' : 'MAERSK';
+    }
+    const cpCtrTypeEl = document.getElementById('cpDemCtrType');
+    if (cpCtrTypeEl) cpCtrTypeEl.value = job.containerType || "1*20' GP";
+    if (document.getElementById('cpDemCtrCount')) {
+      document.getElementById('cpDemCtrCount').value = Math.max(1, Number(job.containersCount) || (Array.isArray(job.containers) ? job.containers.length : 1));
+    }
+    if (document.getElementById('cpDemArrivalDate')) document.getElementById('cpDemArrivalDate').value = job.arrivalDate || '';
+    if (document.getElementById('cpDemFreeDays')) document.getElementById('cpDemFreeDays').value = job.freeDaysRemaining ?? 10;
+    if (document.getElementById('cpDemActualReturn')) document.getElementById('cpDemActualReturn').value = job.actualReturnDate || '';
+    if (document.getElementById('cpDemDepositUsd')) document.getElementById('cpDemDepositUsd').value = job.demurrageDepositUsd || '';
+    recalcCockpitDemurrage();
 
     // Populate Deposits & CPO Guarantees sub-table
     renderCockpitDeposits(job.deposits || []);
@@ -678,6 +695,106 @@ async function loadJobCockpit(jobId = 'ABM00240-26') {
 function renderCockpitLinkedModules(job) {
   const container = document.getElementById('cockpitLinkedModules');
   if (container) container.innerHTML = '';
+}
+
+function recalcCockpitDemurrage() {
+  const box = document.getElementById('cpDemSummaryBox');
+  const expEl = document.getElementById('cpDemFreeExpiry');
+  if (!box || typeof window.calculateDemurrage !== 'function') return;
+
+  const line = document.getElementById('cpDemLine')?.value || 'MAERSK';
+  const ctrType = document.getElementById('cpDemCtrType')?.value || "1*20' GP";
+  const ctrCount = Number(document.getElementById('cpDemCtrCount')?.value) || 1;
+  const arrivalDate = document.getElementById('cpDemArrivalDate')?.value || '';
+  const freeDays = document.getElementById('cpDemFreeDays')?.value ?? 10;
+  const actualReturnDate = document.getElementById('cpDemActualReturn')?.value || '';
+  const depositUsd = Number(document.getElementById('cpDemDepositUsd')?.value) || 0;
+
+  if (!arrivalDate) {
+    if (expEl) expEl.value = '';
+    box.innerHTML = `<span class="text-slate-500">Enter Arrival Date and Free Days to auto-calculate Free Expiry Date, overdue days &amp; settlement.</span>`;
+    return;
+  }
+
+  const r = window.calculateDemurrage({
+    shippingLine: line,
+    containerType: ctrType,
+    containerCount: ctrCount,
+    arrivalDate,
+    freeDays,
+    actualReturnDate,
+    depositUsd
+  });
+
+  if (expEl) expEl.value = r.freeExpiryDate || '';
+  const freeDaysDisplayEl = document.getElementById('cockpitFreeDaysDisplay');
+  const tillDateBadge = document.getElementById('cockpitTillDateBadge');
+  if (freeDaysDisplayEl) freeDaysDisplayEl.textContent = r.freeDays;
+  if (tillDateBadge) {
+    tillDateBadge.textContent = actualReturnDate
+      ? `Return Date: ${actualReturnDate}`
+      : (r.freeExpiryDate ? `Free Expiry: ${r.freeExpiryDate}` : `Free Days: ${r.freeDays}`);
+  }
+
+  const badgeCls = r.status === 'REFUND_DUE'
+    ? 'bg-emerald-100 text-emerald-800 border-emerald-300'
+    : r.status === 'EXTRA_PAYABLE'
+      ? 'bg-rose-100 text-rose-800 border-rose-300'
+      : 'bg-slate-100 text-slate-700 border-slate-300';
+
+  box.innerHTML = `
+    <div class="flex flex-wrap items-center gap-4 text-slate-700">
+      <span>Free Expiry: <strong class="text-slate-900">${escapeHtml(r.freeExpiryDate || '—')}</strong></span>
+      <span>Overdue: <strong class="${r.actualOverdueDays > 0 ? 'text-rose-700' : 'text-emerald-700'}">${r.actualOverdueDays}d</strong></span>
+      <span>Tiers: <strong>${r.tier1Days}d (T1) / ${r.tier2Days}d (T2+)</strong></span>
+      <span>Actual Cost: <strong class="text-slate-900">$${r.actualCostUsd.toFixed(2)}</strong></span>
+      ${r.depositUsd > 0 ? `<span>Deposit: <strong>$${r.depositUsd.toFixed(2)}</strong></span>` : ''}
+    </div>
+    <span class="px-2.5 py-0.5 rounded-full border font-bold ${badgeCls}">${escapeHtml(r.message)}</span>
+  `;
+}
+
+async function saveCockpitReturnDemurrage() {
+  if (!activeCockpitJob) return;
+  recalcCockpitDemurrage();
+
+  const shippingLine = document.getElementById('cpDemLine')?.value || 'MAERSK';
+  const containerType = document.getElementById('cpDemCtrType')?.value || "1*20' GP";
+  const arrivalDate = document.getElementById('cpDemArrivalDate')?.value || '';
+  const freeDaysRemaining = Number(document.getElementById('cpDemFreeDays')?.value ?? 10);
+  const freeExpiryDate = document.getElementById('cpDemFreeExpiry')?.value || '';
+  const actualReturnDate = document.getElementById('cpDemActualReturn')?.value || '';
+  const demurrageDepositUsd = Number(document.getElementById('cpDemDepositUsd')?.value) || 0;
+
+  try {
+    const res = await fetch(`/api/jobs/${activeCockpitJob.id}`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        shippingLine,
+        containerType,
+        arrivalDate: arrivalDate || null,
+        freeDaysRemaining,
+        tillDate: freeExpiryDate || null,
+        predictedReturnDate: freeExpiryDate || null,
+        actualReturnDate: actualReturnDate || null,
+        returnDate: actualReturnDate || freeExpiryDate || null,
+        demurrageDepositUsd
+      })
+    });
+    if (res.ok) {
+      showToast('✅ Return Date & Demurrage Settlement saved!', 'success');
+      await loadJobCockpit(activeCockpitJob.id);
+      switchCockpitTab('containers');
+      await loadDashboardData();
+    } else {
+      const err = await res.json().catch(() => ({}));
+      alert(`Error: ${err.error || 'Failed to save return date & demurrage'}`);
+    }
+  } catch (err) {
+    console.error('Error saving cockpit demurrage:', err);
+    alert('Network error while saving return date & demurrage.');
+  }
 }
 
 function renderCockpitContainers(job) {
@@ -6107,7 +6224,7 @@ async function loadShipmentForRef(jobId) {
   setVal('njSeal', job.sealNumber || '');
   setVal('njArrivalDate', job.arrivalDate || '');
   setVal('njFreeDays', job.freeDaysRemaining ?? 10);
-  setVal('njTillDate', job.predictedReturnDate || job.returnDate || job.tillDate || '');
+  setVal('njTillDate', job.tillDate || job.predictedReturnDate || '');
   setVal('njActualReturnDate', job.actualReturnDate || '');
   setVal('njDemurrageDepositUsd', job.demurrageDepositUsd || '');
   setVal('njVessel', job.vesselName || '');
@@ -6131,7 +6248,11 @@ async function loadShipmentForRef(jobId) {
       }
     });
   }
-  updateShipmentDemurragePreview();
+  if (job.arrivalDate) {
+    autoCalcNewJobTillDate();
+  } else {
+    updateShipmentDemurragePreview();
+  }
 }
 
 function updateShipmentDemurragePreview() {
@@ -6142,7 +6263,6 @@ function updateShipmentDemurragePreview() {
     return;
   }
   const arr = document.getElementById('njArrivalDate')?.value || '';
-  const pred = document.getElementById('njTillDate')?.value || '';
   const act = document.getElementById('njActualReturnDate')?.value || '';
   const dep = Number(document.getElementById('njDemurrageDepositUsd')?.value) || 0;
   const freeDays = document.getElementById('njFreeDays')?.value ?? 10;
@@ -6151,8 +6271,8 @@ function updateShipmentDemurragePreview() {
   const extraCount = document.querySelectorAll('#njExtraContainersList .nj-extra-ctr-row').length;
   const containerCount = 1 + extraCount;
 
-  if (!arr || (!pred && !act)) {
-    box.innerHTML = `<div class="bg-slate-50 border border-slate-200 rounded-lg px-3.5 py-2 text-[11px] text-slate-500">Enter Container Arrival Date &amp; Predicted/Actual Return Date to preview tiered demurrage &amp; refund/extra settlement.</div>`;
+  if (!arr) {
+    box.innerHTML = `<div class="bg-slate-50 border border-slate-200 rounded-lg px-3.5 py-2 text-[11px] text-slate-500">Enter Container Arrival Date &amp; Free Days to auto-calculate Free Expiry Date, then enter Actual Return Date for demurrage settlement.</div>`;
     return;
   }
 
@@ -6162,10 +6282,12 @@ function updateShipmentDemurragePreview() {
     containerCount,
     arrivalDate: arr,
     freeDays,
-    predictedReturnDate: pred,
     actualReturnDate: act,
     depositUsd: dep
   });
+
+  const tillEl = document.getElementById('njTillDate');
+  if (tillEl && r.freeExpiryDate) tillEl.value = r.freeExpiryDate;
 
   const badgeCls = r.status === 'REFUND_DUE'
     ? 'bg-emerald-100 text-emerald-800 border-emerald-300'
@@ -6174,14 +6296,14 @@ function updateShipmentDemurragePreview() {
       : 'bg-slate-100 text-slate-700 border-slate-300';
 
   box.innerHTML = `
-    <div class="bg-amber-50/60 border border-amber-200 rounded-lg px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2 text-[11px]">
+    <div class="bg-slate-50 border border-slate-200 rounded-lg px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2 text-[11px]">
       <div class="flex flex-wrap items-center gap-3 text-slate-700">
         <span>Line: <strong class="text-slate-900">${escapeHtml(r.shippingLine)}</strong></span>
-        <span>Pred Overdue: <strong class="text-amber-800">${r.predictedOverdueDays}d ($${r.predictedCostUsd.toFixed(2)})</strong></span>
-        <span>Actual Overdue: <strong class="text-indigo-800">${r.actualOverdueDays}d ($${r.actualCostUsd.toFixed(2)})</strong></span>
+        <span>Free Expiry: <strong class="text-slate-900">${escapeHtml(r.freeExpiryDate || '—')}</strong></span>
+        <span>Overdue: <strong class="${r.actualOverdueDays > 0 ? 'text-rose-700' : 'text-emerald-700'}">${r.actualOverdueDays}d ($${r.actualCostUsd.toFixed(2)})</strong></span>
         ${r.depositUsd > 0 ? `<span>Deposit: <strong>$${r.depositUsd.toFixed(2)}</strong></span>` : ''}
       </div>
-      <span class="px-2.5 py-0.5 rounded-full border font-extrabold ${badgeCls}">${escapeHtml(r.message)}</span>
+      <span class="px-2.5 py-0.5 rounded-full border font-bold ${badgeCls}">${escapeHtml(r.message)}</span>
     </div>
   `;
 }
@@ -6374,22 +6496,22 @@ function renderDjSheetTable() {
       : (Number(dj.customTotalUsd) || 0);
     const customTooltip = customItems.map(r => `${r.label || 'Other'}: $${Number(r.amountUsd || 0).toFixed(2)}`).join(' | ');
 
-    const retDate = job.actualReturnDate || job.predictedReturnDate || job.returnDate || job.tillDate || '';
+    const retDate = job.actualReturnDate || job.returnDate || job.tillDate || '';
+    const freeExpDate = job.tillDate || job.predictedReturnDate || '';
     const isUrgent = job.daysToTillDate !== null && job.daysToTillDate <= 3 && jStatusNotCleared(job);
     const retClass = isUrgent
       ? 'text-rose-700 font-black bg-rose-50 px-2 py-0.5 rounded border border-rose-200'
       : 'text-slate-700 font-semibold';
 
     let demSummary = dj.demurrageSummary || null;
-    if (!demSummary && typeof window.calculateDemurrage === 'function' && job.arrivalDate && (job.predictedReturnDate || job.actualReturnDate || job.returnDate || job.tillDate)) {
+    if (!demSummary && typeof window.calculateDemurrage === 'function' && job.arrivalDate) {
       demSummary = window.calculateDemurrage({
         shippingLine: job.shippingLine || 'MAERSK',
         containerType: job.containerType || "1*20' GP",
         containerCount: Math.max(1, Number(job.containersCount) || (Array.isArray(job.containers) ? job.containers.length : 1)),
         arrivalDate: job.arrivalDate,
         freeDays: job.freeDaysRemaining ?? 10,
-        predictedReturnDate: job.predictedReturnDate || job.returnDate || job.tillDate,
-        actualReturnDate: job.actualReturnDate || job.returnDate || job.tillDate,
+        actualReturnDate: job.actualReturnDate || '',
         depositUsd: Number(job.demurrageDepositUsd) || 0
       });
     }
@@ -6421,7 +6543,10 @@ function renderDjSheetTable() {
         <div class="text-[10px] font-sans font-semibold text-slate-500">${escapeHtml(job.containerType || "1*20' GP")}</div>
       </td>
       <td class="text-slate-600 whitespace-nowrap">${escapeHtml(job.arrivalDate || '—')}</td>
-      <td class="whitespace-nowrap"><span class="${retClass}">${escapeHtml(retDate || ((job.freeDaysRemaining ?? 10) + 'd left'))}</span></td>
+      <td class="whitespace-nowrap">
+        <span class="${retClass}">${escapeHtml(retDate || ((job.freeDaysRemaining ?? 10) + 'd free'))}</span>
+        ${job.actualReturnDate && freeExpDate ? `<div class="text-[9px] text-slate-400 mt-0.5">Free Exp: ${escapeHtml(freeExpDate)}</div>` : ''}
+      </td>
       <td>${diffHtml}</td>
       <td class="text-right tabular-nums">${(Number(dj.declaration) || 0).toFixed(0)}</td>
       <td class="text-right tabular-nums text-rose-700 font-semibold">${(Number(dj.demurrage) || 0).toFixed(0)}</td>
@@ -6462,9 +6587,6 @@ function recalcActiveDjModal() {
 }
 
 function syncDjReturnDateToCalc() {
-  const topRet = document.getElementById('djTillDateInput')?.value || '';
-  const predEl = document.getElementById('djCalcPredReturn');
-  if (predEl && topRet) predEl.value = topRet;
   recalcDjModalDemurrage();
 }
 
@@ -6617,6 +6739,8 @@ function recalcNifanInvoice() {
 
 function recalcDjModalDemurrage() {
   const box = document.getElementById('djCalcSummaryBox');
+  const expEl = document.getElementById('djCalcFreeExpiry');
+  const topExpEl = document.getElementById('djTillDateInput');
   if (!box || typeof window.calculateDemurrage !== 'function') return;
 
   const line = document.getElementById('djCalcLine')?.value || 'MAERSK';
@@ -6624,15 +6748,16 @@ function recalcDjModalDemurrage() {
   const ctrCount = Number(document.getElementById('djCalcCtrCount')?.value) || 1;
   const arrivalDate = document.getElementById('djCalcArrivalDate')?.value || '';
   const freeDays = document.getElementById('djCalcFreeDays')?.value ?? 10;
-  const predictedReturnDate = document.getElementById('djCalcPredReturn')?.value || '';
   const actualReturnDate = document.getElementById('djCalcActualReturn')?.value || '';
   const depositUsd = Number(document.getElementById('djCalcDepositUsd')?.value) || 0;
   const tier1Rate = document.getElementById('djCalcTier1Rate')?.value;
   const tier2Rate = document.getElementById('djCalcTier2Rate')?.value;
 
-  if (!arrivalDate || (!predictedReturnDate && !actualReturnDate)) {
+  if (!arrivalDate) {
     lastDjDemurrageSummary = null;
-    box.innerHTML = `<span class="text-slate-500">Enter Arrival Date and Predicted/Actual Return Dates to calculate tiered demurrage &amp; refund/extra settlement.</span>`;
+    if (expEl) expEl.value = '';
+    if (topExpEl) topExpEl.value = '';
+    box.innerHTML = `<span class="text-slate-500">Enter Arrival Date and Free Days to auto-calculate Free Expiry Date, then enter Actual Return Date for demurrage settlement.</span>`;
     return;
   }
 
@@ -6642,7 +6767,6 @@ function recalcDjModalDemurrage() {
     containerCount: ctrCount,
     arrivalDate,
     freeDays,
-    predictedReturnDate,
     actualReturnDate,
     depositUsd,
     tier1Rate: tier1Rate !== '' ? tier1Rate : null,
@@ -6650,11 +6774,9 @@ function recalcDjModalDemurrage() {
   });
   lastDjDemurrageSummary = res;
 
-  // Keep Case A return date synced with predicted/actual
-  const caseARetEl = document.getElementById('djTillDateInput');
-  if (caseARetEl && (actualReturnDate || predictedReturnDate)) {
-    caseARetEl.value = actualReturnDate || predictedReturnDate;
-  }
+  // Auto-fill Free Expiry Date (Arrival + Free Days)
+  if (expEl) expEl.value = res.freeExpiryDate || '';
+  if (topExpEl) topExpEl.value = res.freeExpiryDate || '';
 
   const badgeCls = res.status === 'REFUND_DUE'
     ? 'bg-emerald-100 text-emerald-800 border-emerald-300'
@@ -6664,12 +6786,13 @@ function recalcDjModalDemurrage() {
 
   box.innerHTML = `
     <div class="flex flex-wrap items-center gap-3 text-slate-700">
-      <span>Pred: <strong class="text-amber-800">${res.predictedOverdueDays}d · $${res.predictedCostUsd.toFixed(2)}</strong></span>
-      <span>Actual: <strong class="text-indigo-800">${res.actualOverdueDays}d · $${res.actualCostUsd.toFixed(2)}</strong></span>
+      <span>Free Expiry: <strong class="text-slate-900">${escapeHtml(res.freeExpiryDate || '—')}</strong></span>
+      <span>Overdue: <strong class="${res.actualOverdueDays > 0 ? 'text-rose-700' : 'text-emerald-700'}">${res.actualOverdueDays}d</strong></span>
       <span>Tiers: <strong>${res.tier1Days}d (T1) / ${res.tier2Days}d (T2+)</strong></span>
+      <span>Actual Cost: <strong class="text-slate-900">$${res.actualCostUsd.toFixed(2)}</strong></span>
       ${res.depositUsd > 0 ? `<span>Deposit: <strong>$${res.depositUsd.toFixed(2)}</strong></span>` : ''}
     </div>
-    <span class="px-2.5 py-0.5 rounded-full border font-extrabold ${badgeCls}">${escapeHtml(res.message)}</span>
+    <span class="px-2.5 py-0.5 rounded-full border font-bold ${badgeCls}">${escapeHtml(res.message)}</span>
   `;
 }
 
@@ -6865,7 +6988,6 @@ function openDjCostsModal(jobId) {
   }
   if (document.getElementById('djCalcArrivalDate')) document.getElementById('djCalcArrivalDate').value = job.arrivalDate || '';
   if (document.getElementById('djCalcFreeDays')) document.getElementById('djCalcFreeDays').value = job.freeDaysRemaining ?? 10;
-  if (document.getElementById('djCalcPredReturn')) document.getElementById('djCalcPredReturn').value = job.predictedReturnDate || job.returnDate || job.tillDate || '';
   if (document.getElementById('djCalcActualReturn')) document.getElementById('djCalcActualReturn').value = job.actualReturnDate || '';
   if (document.getElementById('djCalcDepositUsd')) document.getElementById('djCalcDepositUsd').value = job.demurrageDepositUsd || '';
   if (document.getElementById('djCalcTier1Rate')) document.getElementById('djCalcTier1Rate').value = '';
@@ -6873,7 +6995,7 @@ function openDjCostsModal(jobId) {
   recalcDjModalDemurrage();
 
   // Populate Case A fields
-  document.getElementById('djTillDateInput').value = job.actualReturnDate || job.predictedReturnDate || job.returnDate || job.tillDate || '';
+  document.getElementById('djTillDateInput').value = document.getElementById('djCalcFreeExpiry')?.value || job.tillDate || job.predictedReturnDate || '';
   document.getElementById('djInvDateInput').value = job.djInvDate || '';
   document.getElementById('djRateInput').value = dj.exchangeRate || job.exchangeRate || 161.8102;
   document.getElementById('djTransportEtbInput').value = dj.transportEtb || 0;
@@ -6966,16 +7088,16 @@ async function submitDjCostsModal() {
   const agentVal = document.getElementById('djModalAgentSelect')?.value || 'Alpha';
   const isNifan = String(agentVal || '').toLowerCase() === 'nifan';
 
-  const predRet = document.getElementById('djCalcPredReturn')?.value || document.getElementById('djTillDateInput')?.value || null;
+  const freeExp = document.getElementById('djCalcFreeExpiry')?.value || document.getElementById('djTillDateInput')?.value || null;
   const actRet = document.getElementById('djCalcActualReturn')?.value || null;
-  const effectiveRet = actRet || predRet || document.getElementById('djTillDateInput')?.value || null;
+  const effectiveRet = actRet || freeExp || null;
   const accRaw = (document.getElementById('nifanAccountNo')?.value || '1003552120 • CAC Bank').split('•');
 
   const payload = {
     agentType: agentVal,
     returnDate: effectiveRet,
-    tillDate: predRet || effectiveRet,
-    predictedReturnDate: predRet,
+    tillDate: freeExp || effectiveRet,
+    predictedReturnDate: freeExp,
     actualReturnDate: actRet,
     demurrageDepositUsd: Number(document.getElementById('djCalcDepositUsd')?.value) || 0,
     demurrageSummary: lastDjDemurrageSummary,
