@@ -7,8 +7,12 @@ import { KpiCard } from '@/components/ui/KpiCard';
 import { FilterToolbar } from '@/components/ui/FilterToolbar';
 import { Modal } from '@/components/ui/Modal';
 import { useToast } from '@/components/ui/Toast';
+import { calculateDemurrage, numberToWordsEn } from '@/lib/demurrage';
 
 interface DjCosts {
+  agentTariff?: string;
+  agentType?: string;
+  returnDate?: string;
   tillDate?: string;
   djInvDate?: string;
   exchangeRate?: number;
@@ -28,6 +32,17 @@ interface DjCosts {
   transferCharge?: number;
   officeCharge?: number;
   doct?: number;
+  customItems?: Array<{ id: string; label: string; reference?: string; amountUsd: number }>;
+  nifanInvoice?: {
+    invoiceNo?: string;
+    invoiceDate?: string;
+    freightForwarder?: string;
+    declarationNoEth?: string;
+    djfRate?: number;
+    remarks?: string;
+    accountNo?: string;
+    items?: Array<{ num: number; description: string; reference?: string; amountUsd: number; group?: number }>;
+  };
 }
 
 interface DjRow {
@@ -36,10 +51,15 @@ interface DjRow {
   division: string;
   consigneeName: string;
   containerNumber: string;
+  containerType?: string;
+  arrivalDate?: string;
+  returnDate?: string;
   tillDate?: string;
   daysToTillDate?: number | null;
   totalUsd: number;
   grandTotalEtb: number;
+  djAgent?: string;
+  djAgentOther?: string;
   djCosts?: DjCosts;
 }
 
@@ -69,7 +89,7 @@ export default function DjiboutiCostSheetPage() {
   const [urgentFilter, setUrgentFilter] = useState('ALL');
 
   const [editingRow, setEditingRow] = useState<DjRow | null>(null);
-  const [form, setForm] = useState<DjCosts>({ exchangeRate: 161.8102, transportEtb: 0 });
+  const [form, setForm] = useState<DjCosts>({ agentTariff: 'Alpha', exchangeRate: 161.8102, transportEtb: 0 });
 
   const load = () => {
     apiFetch<DjRow[]>('/api/dj-sheet').then((d) => setRows(Array.isArray(d) ? d : [])).catch(() => {});
@@ -85,7 +105,8 @@ export default function DjiboutiCostSheetPage() {
       !q ||
       (r.fileRefNumber || '').toLowerCase().includes(q) ||
       (r.consigneeName || '').toLowerCase().includes(q) ||
-      (r.containerNumber || '').toLowerCase().includes(q);
+      (r.containerNumber || '').toLowerCase().includes(q) ||
+      (r.containerType || '').toLowerCase().includes(q);
     const matchDiv = divFilter === 'ALL' || r.division === divFilter;
     const isUrgent = r.daysToTillDate !== null && r.daysToTillDate !== undefined && r.daysToTillDate <= 3;
     const matchUrgent = urgentFilter === 'ALL' || (urgentFilter === 'URGENT' ? isUrgent : !isUrgent);
@@ -99,7 +120,9 @@ export default function DjiboutiCostSheetPage() {
   const openModal = (row: DjRow) => {
     setEditingRow(row);
     setForm({
-      tillDate: row.tillDate || row.djCosts?.tillDate || '',
+      agentTariff: row.djCosts?.agentType || row.djCosts?.agentTariff || row.djAgent || 'Alpha',
+      returnDate: row.returnDate || row.tillDate || row.djCosts?.returnDate || row.djCosts?.tillDate || '',
+      tillDate: row.returnDate || row.tillDate || '',
       djInvDate: row.djCosts?.djInvDate || '',
       exchangeRate: row.djCosts?.exchangeRate || 161.8102,
       transportEtb: row.djCosts?.transportEtb || 0,
@@ -117,11 +140,13 @@ export default function DjiboutiCostSheetPage() {
       labour: row.djCosts?.labour || 0,
       transferCharge: row.djCosts?.transferCharge || 0,
       officeCharge: row.djCosts?.officeCharge || 0,
-      doct: row.djCosts?.doct || 0
+      doct: row.djCosts?.doct || 0,
+      customItems: row.djCosts?.customItems || [],
+      nifanInvoice: row.djCosts?.nifanInvoice || undefined
     });
   };
 
-  const modalUsdTotal = USD_FIELDS.reduce((s, f) => s + (Number(form[f.key]) || 0), 0);
+  const modalUsdTotal = USD_FIELDS.reduce((s, f) => s + (Number(form[f.key]) || 0), 0) + ((form.customItems || []).reduce((s, i) => s + (Number(i.amountUsd) || 0), 0));
   const modalEtbTotal = modalUsdTotal * (Number(form.exchangeRate) || 161.8102) + (Number(form.transportEtb) || 0);
 
   const handleSave = async () => {
@@ -129,7 +154,7 @@ export default function DjiboutiCostSheetPage() {
     try {
       await apiFetch(`/api/jobs/${encodeURIComponent(editingRow.jobId)}/dj-costs`, {
         method: 'PUT',
-        body: JSON.stringify(form)
+        body: JSON.stringify({ ...form, tillDate: form.returnDate })
       });
       showToast('Djibouti Cost Sheet saved!', 'success');
       setEditingRow(null);
@@ -143,7 +168,7 @@ export default function DjiboutiCostSheetPage() {
     <div className="space-y-5">
       <div>
         <h1 className="text-2xl font-bold text-slate-900">Djibouti Port &amp; Loading Cost Sheet (ONLY DJ / HALAL)</h1>
-        <p className="text-xs text-slate-500 mt-0.5">Container-level Djibouti USD disbursements, Demurrage Till Date &amp; ETB conversion</p>
+        <p className="text-xs text-slate-500 mt-0.5">Container-level Djibouti USD disbursements, Demurrage Return Date &amp; ETB conversion</p>
       </div>
 
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
@@ -184,43 +209,81 @@ export default function DjiboutiCostSheetPage() {
           <table className="w-full text-left border-collapse text-xs">
             <thead>
               <tr className="bg-slate-50 border-b border-slate-200 text-[11px] font-semibold text-slate-500">
-                <th className="py-3 px-4">File Ref No.</th>
-                <th className="py-3 px-4">Consignee</th>
-                <th className="py-3 px-4">Container</th>
-                <th className="py-3 px-4">Till Date</th>
-                <th className="py-3 px-4 text-right">Total USD</th>
-                <th className="py-3 px-4 text-right">Grand Total (ETB)</th>
-                <th className="py-3 px-4 text-center">Edit Costs</th>
+                <th className="py-3 px-3">Ref / Div</th>
+                <th className="py-3 px-3">Consignee</th>
+                <th className="py-3 px-3">Container &amp; Type</th>
+                <th className="py-3 px-3">Arrival Date</th>
+                <th className="py-3 px-3">Return Date</th>
+                <th className="py-3 px-3">Agent / Tariff</th>
+                <th className="py-3 px-3 text-right">Decl ($)</th>
+                <th className="py-3 px-3 text-right">Dem ($)</th>
+                <th className="py-3 px-3 text-right">Port ($)</th>
+                <th className="py-3 px-3 text-right">Svc ($)</th>
+                <th className="py-3 px-3 text-right">Agent ($)</th>
+                <th className="py-3 px-3 text-right">ECTN/Seal</th>
+                <th className="py-3 px-3 text-right">Transfer/Lab</th>
+                <th className="py-3 px-3 text-right bg-indigo-50 font-bold">Total USD</th>
+                <th className="py-3 px-3 text-right">Rate</th>
+                <th className="py-3 px-3 text-right bg-amber-50 font-bold">Total ETB</th>
+                <th className="py-3 px-3 text-center">Actions</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100">
               {filtered.length === 0 ? (
                 <tr>
-                  <td colSpan={7} className="py-8 text-center text-slate-400">
+                  <td colSpan={17} className="py-8 text-center text-slate-400">
                     No Djibouti cost records found.
                   </td>
                 </tr>
               ) : (
-                filtered.map((r) => (
-                  <tr key={r.jobId} className="hover:bg-slate-50">
-                    <td className="py-3 px-4 font-bold text-[#c68a00]">{r.fileRefNumber}</td>
-                    <td className="py-3 px-4 font-semibold text-slate-900">{r.consigneeName}</td>
-                    <td className="py-3 px-4 font-mono">{r.containerNumber || 'PENDING'}</td>
-                    <td className="py-3 px-4">{r.tillDate || '—'}</td>
-                    <td className="py-3 px-4 text-right font-bold tabular-nums">${Number(r.totalUsd || 0).toFixed(2)}</td>
-                    <td className="py-3 px-4 text-right font-bold tabular-nums">{formatEtb(r.grandTotalEtb)}</td>
-                    <td className="py-3 px-4 text-center">
-                      <button
-                        type="button"
-                        onClick={() => openModal(r)}
-                        className="inline-flex items-center gap-1 px-2.5 py-1 rounded bg-[#fef9ec] border border-amber-200 text-[#c68a00] font-bold cursor-pointer"
-                      >
-                        <Pencil className="w-3 h-3" />
-                        <span>Edit DJ Sheet</span>
-                      </button>
-                    </td>
-                  </tr>
-                ))
+                filtered.map((r) => {
+                  const dj = r.djCosts || {};
+                  const ectnSeal = (Number(dj.ectn) || 0) + (Number(dj.seal) || 0) + (Number(dj.capitainerie) || 0) + (Number(dj.custom) || 0) + (Number(dj.correction) || 0);
+                  const transLab = (Number(dj.transferCharge) || 0) + (Number(dj.labour) || 0) + (Number(dj.offloading) || 0);
+                  const agentLabel = r.djAgent === 'Other' && r.djAgentOther ? r.djAgentOther : (r.djCosts?.agentType || r.djAgent || 'Alpha');
+
+                  return (
+                    <tr key={r.jobId} className="hover:bg-slate-50">
+                      <td className="py-3 px-3 font-bold text-[#c68a00]">{r.fileRefNumber}</td>
+                      <td className="py-3 px-3 font-semibold text-slate-900">{r.consigneeName}</td>
+                      <td className="py-3 px-3 font-mono font-bold text-slate-800">
+                        <div>{r.containerNumber || 'PENDING'}</div>
+                        <span className="font-bold bg-sky-50 text-sky-800 px-1.5 py-0.5 rounded text-[10px] mt-0.5 inline-block">
+                          {r.containerType || "1*20' GP"}
+                        </span>
+                      </td>
+                      <td className="py-3 px-3 font-mono">{r.arrivalDate || '—'}</td>
+                      <td className="py-3 px-3 font-semibold text-slate-800">{r.returnDate || r.tillDate || '—'}</td>
+                      <td className="py-3 px-3">
+                        <span className={`px-2 py-0.5 rounded font-bold text-[10px] ${
+                          agentLabel === 'Nifan' ? 'bg-indigo-100 text-indigo-800' : 'bg-slate-100 text-slate-700'
+                        }`}>
+                          {agentLabel}
+                        </span>
+                      </td>
+                      <td className="py-3 px-3 text-right font-mono">${Number(dj.declaration || 0).toFixed(0)}</td>
+                      <td className="py-3 px-3 text-right font-mono text-rose-700 font-semibold">${Number(dj.demurrage || 0).toFixed(0)}</td>
+                      <td className="py-3 px-3 text-right font-mono">${Number(dj.portCharges || 0).toFixed(0)}</td>
+                      <td className="py-3 px-3 text-right font-mono">${Number(dj.service || 0).toFixed(0)}</td>
+                      <td className="py-3 px-3 text-right font-mono">${Number(dj.agentFee || 0).toFixed(0)}</td>
+                      <td className="py-3 px-3 text-right font-mono">${ectnSeal.toFixed(0)}</td>
+                      <td className="py-3 px-3 text-right font-mono">${transLab.toFixed(0)}</td>
+                      <td className="py-3 px-3 text-right font-bold tabular-nums text-indigo-900 bg-indigo-50/50">${Number(r.totalUsd || 0).toFixed(2)}</td>
+                      <td className="py-3 px-3 text-right font-mono">{Number(dj.exchangeRate || 161.81).toFixed(2)}</td>
+                      <td className="py-3 px-3 text-right font-bold tabular-nums text-amber-900 bg-amber-50/50">{formatEtb(r.grandTotalEtb)}</td>
+                      <td className="py-3 px-3 text-center">
+                        <button
+                          type="button"
+                          onClick={() => openModal(r)}
+                          className="inline-flex items-center gap-1 px-2.5 py-1 rounded bg-[#fef9ec] border border-amber-200 text-[#c68a00] font-bold cursor-pointer"
+                        >
+                          <Pencil className="w-3 h-3" />
+                          <span>Edit DJ Sheet</span>
+                        </button>
+                      </td>
+                    </tr>
+                  );
+                })
               )}
             </tbody>
           </table>
@@ -235,11 +298,11 @@ export default function DjiboutiCostSheetPage() {
         onSubmit={handleSave}
         submitLabel="Save Djibouti Cost Sheet"
       >
-        <div className="space-y-3">
+        <div className="space-y-3 text-xs">
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
             <div>
-              <label className="block font-bold mb-1">Till Date</label>
-              <input type="date" value={form.tillDate || ''} onChange={(e) => setForm({ ...form, tillDate: e.target.value })} className="w-full border border-slate-300 rounded px-2 py-1.5" />
+              <label className="block font-bold mb-1">Return Date</label>
+              <input type="date" value={form.returnDate || form.tillDate || ''} onChange={(e) => setForm({ ...form, returnDate: e.target.value, tillDate: e.target.value })} className="w-full border border-slate-300 rounded px-2 py-1.5" />
             </div>
             <div>
               <label className="block font-bold mb-1">DJ Inv Date</label>

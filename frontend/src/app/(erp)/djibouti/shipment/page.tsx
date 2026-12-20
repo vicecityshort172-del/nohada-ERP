@@ -35,6 +35,9 @@ interface JobShipment {
   sealNumber?: string;
   arrivalDate?: string;
   freeDaysRemaining?: number;
+  returnDate?: string;
+  predictedReturnDate?: string;
+  actualReturnDate?: string;
   tillDate?: string;
   transportDoct?: string;
   containers?: ExtraContainer[];
@@ -68,8 +71,9 @@ export default function ShipmentPage() {
   const [containerType, setContainerType] = useState("1*20' GP");
   const [sealNumber, setSealNumber] = useState('');
   const [arrivalDate, setArrivalDate] = useState('');
-  const [freeDaysRemaining, setFreeDaysRemaining] = useState('14');
-  const [tillDate, setTillDate] = useState('');
+  const [freeDaysRemaining, setFreeDaysRemaining] = useState('10');
+  const [predictedReturnDate, setPredictedReturnDate] = useState('');
+  const [actualReturnDate, setActualReturnDate] = useState('');
   const [transportDoct, setTransportDoct] = useState('');
   const [extraContainers, setExtraContainers] = useState<ExtraContainer[]>([]);
 
@@ -100,38 +104,19 @@ export default function ShipmentPage() {
     setContainerType(j.containerType || "1*20' GP");
     setSealNumber(j.sealNumber || '');
     setArrivalDate(j.arrivalDate || '');
-    setFreeDaysRemaining(String(j.freeDaysRemaining ?? 14));
-    setTillDate(j.tillDate || '');
+    setFreeDaysRemaining(String(j.freeDaysRemaining ?? 10));
+    setPredictedReturnDate(j.predictedReturnDate || j.returnDate || j.tillDate || '');
+    setActualReturnDate(j.actualReturnDate || '');
     setTransportDoct(j.transportDoct || '');
     setExtraContainers(Array.isArray(j.containers) ? j.containers.slice(1) : []);
   };
-
-  const recalcTillDate = (arr: string, days: string) => {
-    if (!arr) return;
-    const d = new Date(arr);
-    if (isNaN(d.getTime())) return;
-    d.setDate(d.getDate() + (Number(days) || 14));
-    setTillDate(d.toISOString().split('T')[0]);
-  };
-
-  const filteredJobs = jobs.filter((j) => {
-    const q = refQuery.toLowerCase().trim();
-    if (!q || (selectedJob && q === `${selectedJob.fileRefNumber} — ${selectedJob.consignee?.name || 'N/A'}`.toLowerCase())) {
-      return true;
-    }
-    return (
-      (j.fileRefNumber || '').toLowerCase().includes(q) ||
-      (j.consignee?.name || '').toLowerCase().includes(q) ||
-      (j.consignee?.tin || '').toLowerCase().includes(q) ||
-      (j.operationPort || '').toLowerCase().includes(q)
-    );
-  });
 
   const handleSave = async () => {
     if (!selectedId) {
       showToast('Please select a File Ref No. first.', 'warning');
       return;
     }
+    const resolvedReturn = actualReturnDate || predictedReturnDate || '';
     try {
       await apiFetch(`/api/jobs/${encodeURIComponent(selectedId)}/shipment`, {
         method: 'PUT',
@@ -153,8 +138,11 @@ export default function ShipmentPage() {
           containerType,
           sealNumber,
           arrivalDate: arrivalDate || null,
-          freeDaysRemaining: Number(freeDaysRemaining) || 14,
-          tillDate: tillDate || null,
+          freeDaysRemaining: Number(freeDaysRemaining) || 10,
+          predictedReturnDate: predictedReturnDate || null,
+          actualReturnDate: actualReturnDate || null,
+          returnDate: resolvedReturn,
+          tillDate: resolvedReturn,
           transportDoct,
           containers: [{ containerNumber, containerType, sealNumber }, ...extraContainers]
         })
@@ -169,7 +157,7 @@ export default function ShipmentPage() {
     <div className="space-y-5 text-xs">
       <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 pb-4">
         <div>
-          <h1 className="text-2xl font-bold text-slate-900">Shipment, Cargo &amp; Container Details</h1>
+          <h1 className="text-2xl font-bold text-slate-900">Shipment &amp; Cargo Details</h1>
           <p className="text-xs text-slate-500 mt-1">Select a File Ref No. opened in New Job File, then enter Bill of Lading, Cargo &amp; Container details</p>
         </div>
         <button
@@ -208,7 +196,7 @@ export default function ShipmentPage() {
           </div>
           {dropdownOpen && (
             <div className="absolute z-40 left-0 right-0 mt-1 bg-white border border-slate-200 rounded-lg shadow-xl max-h-64 overflow-y-auto divide-y divide-slate-100">
-              {filteredJobs.map((j) => (
+              {jobs.map((j) => (
                 <button
                   key={j.id}
                   type="button"
@@ -290,7 +278,7 @@ export default function ShipmentPage() {
       {/* Card 2: Cargo & Containers */}
       <div className="bg-white border border-slate-200 rounded-xl overflow-hidden shadow-xs">
         <div className="px-5 py-3 bg-slate-50 border-b border-slate-200 font-bold text-sm text-slate-800">
-          2. Cargo, Containers &amp; Demurrage Dates
+          2. Cargo, Containers &amp; Return Dates
         </div>
         <div className="p-5 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
           <div className="lg:col-span-2">
@@ -315,9 +303,10 @@ export default function ShipmentPage() {
           </div>
           <div>
             <label className="block font-semibold text-slate-600 mb-1">Container Type</label>
-            <select value={containerType} onChange={(e) => setContainerType(e.target.value)} className="w-full border border-slate-300 rounded-md px-3 py-2 bg-white">
+            <select value={containerType} onChange={(e) => setContainerType(e.target.value)} className="w-full border border-slate-300 rounded-md px-3 py-2 bg-white font-bold">
               <option value="1*20' GP">1×20&apos; GP</option>
               <option value="1*40' HQ">1×40&apos; HQ</option>
+              <option value="45' HC">45&apos; HC (45 Foot High Cube)</option>
               <option value="1*40' GP">1×40&apos; GP</option>
               <option value="42GP">42GP</option>
               <option value="20GP">20GP</option>
@@ -332,10 +321,7 @@ export default function ShipmentPage() {
             <input
               type="date"
               value={arrivalDate}
-              onChange={(e) => {
-                setArrivalDate(e.target.value);
-                recalcTillDate(e.target.value, freeDaysRemaining);
-              }}
+              onChange={(e) => setArrivalDate(e.target.value)}
               className="w-full border border-slate-300 rounded-md px-3 py-2"
             />
           </div>
@@ -344,16 +330,17 @@ export default function ShipmentPage() {
             <input
               type="number"
               value={freeDaysRemaining}
-              onChange={(e) => {
-                setFreeDaysRemaining(e.target.value);
-                recalcTillDate(arrivalDate, e.target.value);
-              }}
-              className="w-full border border-slate-300 rounded-md px-3 py-2"
+              onChange={(e) => setFreeDaysRemaining(e.target.value)}
+              className="w-full border border-slate-300 rounded-md px-3 py-2 font-mono"
             />
           </div>
           <div>
-            <label className="block font-semibold text-slate-600 mb-1">Till Date (Demurrage Expiry)</label>
-            <input type="date" value={tillDate} onChange={(e) => setTillDate(e.target.value)} className="w-full border border-amber-300 bg-amber-50/40 rounded-md px-3 py-2 font-semibold" />
+            <label className="block font-semibold text-slate-600 mb-1">Predicted Return Date</label>
+            <input type="date" value={predictedReturnDate} onChange={(e) => setPredictedReturnDate(e.target.value)} className="w-full border border-slate-300 rounded-md px-3 py-2 font-semibold" />
+          </div>
+          <div>
+            <label className="block font-semibold text-slate-600 mb-1">Actual Return Date</label>
+            <input type="date" value={actualReturnDate} onChange={(e) => setActualReturnDate(e.target.value)} className="w-full border border-slate-300 rounded-md px-3 py-2 font-semibold" />
           </div>
           <div>
             <label className="block font-semibold text-slate-600 mb-1">Transport Doct / Remarks</label>
@@ -390,7 +377,7 @@ export default function ShipmentPage() {
                     copy[idx].containerType = e.target.value;
                     setExtraContainers(copy);
                   }}
-                  placeholder="Type"
+                  placeholder="Type (e.g. 45' HC)"
                   className="border border-slate-300 rounded px-2.5 py-1.5"
                 />
                 <input

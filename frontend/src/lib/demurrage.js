@@ -1,210 +1,133 @@
-// Tiered Container Demurrage Calculation Method ("Demurrage Calculation as per the Shipper")
-// Rates directly from Nohada Trading PLC reference sheet:
-// - CMA CGM (10 days free): 11-18 ($10/$20), 19-26 ($20/$40), 27-34 ($25/$50), 35+ ($30/$60)
-// - MAERSK (10 days free): 11-17 ($25/$45), 18+ ($35/$90)
-// - PIL (7-10 days free): 11-17 ($20-$55 / $40-$110), 18-24 ($35-$75 / $70-$150), 25+ ($100/$200)
-// - AFRICA SHIPPING AGENCY (20th-35th): custom editable rate
+/**
+ * Shared Demurrage Calculation & Utilities Helper
+ */
 
-export const DEMURRAGE_SCALES = {
-  'CMA CGM': {
-    label: 'CMA CGM',
-    defaultFreeDays: 10,
-    tiers: [
-      { from: 11, to: 18, rate20: 10, rate40: 20, label: '11th–18th Day' },
-      { from: 19, to: 26, rate20: 20, rate40: 40, label: '19th–26th Day' },
-      { from: 27, to: 34, rate20: 25, rate40: 50, label: '27th–34th Day' },
-      { from: 35, to: Infinity, rate20: 30, rate40: 60, label: '35th+ Day' }
-    ]
-  },
-  MAERSK: {
-    label: 'Maersk',
-    defaultFreeDays: 10,
-    tiers: [
-      { from: 11, to: 17, rate20: 25, rate40: 45, label: '11th–17th Day (First 7 Days)' },
-      { from: 18, to: Infinity, rate20: 35, rate40: 90, label: '18th+ Day (Day 8 Onwards)' }
-    ]
-  },
-  PIL: {
-    label: 'PIL',
-    defaultFreeDays: 10,
-    tiers: [
-      { from: 11, to: 17, rate20: 20, rate40: 40, note20: '$20–$55', note40: '$40–$110', label: '11th–17th Day (First 7 Days)' },
-      { from: 18, to: 24, rate20: 35, rate40: 70, note20: '$35–$75', note40: '$70–$150', label: '18th–24th Day (Next 7 Days)' },
-      { from: 25, to: Infinity, rate20: 100, rate40: 200, label: '25th+ Day' }
-    ]
-  },
-  'AFRICA SHIPPING AGENCY': {
-    label: 'Africa Shipping Agency',
-    defaultFreeDays: 10,
-    tiers: [
-      { from: 20, to: 35, rate20: 20, rate40: 40, label: '20th–35th Day (Custom Rate)' }
-    ]
-  }
-};
+export function calculateDemurrage(params = {}) {
+  const line = (params.shippingLine || 'MAERSK').toUpperCase();
+  const ctrType = params.containerType || "1*20' GP";
+  const is40ft = ctrType.includes('40') || ctrType.includes('45') || ctrType.includes('42');
+  const count = Number(params.containerCount) || 1;
+  const freeDays = Number(params.freeDays) || (line.includes('MAERSK') || line.includes('CMA') ? 10 : 7);
 
-export function normalizeShippingLineKey(line) {
-  const s = String(line || '').toUpperCase();
-  if (s.includes('MAERSK')) return 'MAERSK';
-  if (s.includes('PIL')) return 'PIL';
-  if (s.includes('AFRICA')) return 'AFRICA SHIPPING AGENCY';
-  return 'CMA CGM';
-}
+  const arrStr = params.arrivalDate;
+  const predStr = params.predictedReturnDate || params.returnDate || params.tillDate;
+  const actStr = params.actualReturnDate || predStr;
 
-export function detectContainerSize(containerType) {
-  const s = String(containerType || '').toUpperCase();
-  if (s.includes('40') || s.includes('HQ') || s.includes('HC')) return '40';
-  return '20';
-}
-
-function diffDays(fromDateStr, toDateStr) {
-  if (!fromDateStr || !toDateStr) return null;
-  const a = new Date(fromDateStr);
-  const b = new Date(toDateStr);
-  if (isNaN(a.getTime()) || isNaN(b.getTime())) return null;
-  const ms = b.setHours(0, 0, 0, 0) - a.setHours(0, 0, 0, 0);
-  return Math.round(ms / 86400000);
-}
-
-export function addDays(dateStr, days) {
-  if (!dateStr) return '';
-  const d = new Date(dateStr);
-  if (isNaN(d.getTime())) return '';
-  d.setDate(d.getDate() + (Number(days) || 0));
-  return d.toISOString().split('T')[0];
-}
-
-function computeTieredAmount(totalDaysHeld, freeDays, tiers, sizeKey, customTier1Rate, customTier2Rate) {
-  if (totalDaysHeld === null || totalDaysHeld <= freeDays) {
-    return { chargeableDays: 0, totalUsd: 0, breakdown: [] };
+  function calcDaysForDate(targetDateStr) {
+    if (!arrStr || !targetDateStr) return 0;
+    const arr = new Date(arrStr);
+    const target = new Date(targetDateStr);
+    if (isNaN(arr.getTime()) || isNaN(target.getTime())) return 0;
+    arr.setHours(0, 0, 0, 0);
+    target.setHours(0, 0, 0, 0);
+    const totalDays = Math.max(0, Math.ceil((target.getTime() - arr.getTime()) / (1000 * 60 * 60 * 24)));
+    return Math.max(0, totalDays - freeDays);
   }
 
-  let totalUsd = 0;
-  const breakdown = [];
-  const chargeableDays = totalDaysHeld - freeDays;
+  function calcCostForOverdueDays(days) {
+    if (days <= 0) return 0;
+    let costPerCtr = 0;
 
-  tiers.forEach((tier, idx) => {
-    const start = Math.max(tier.from, freeDays + 1);
-    const end = Math.min(tier.to, totalDaysHeld);
-    if (end >= start) {
-      const days = end - start + 1;
-      let rate = sizeKey === '40' ? tier.rate40 : tier.rate20;
-      if (idx === 0 && customTier1Rate !== undefined && customTier1Rate !== '' && Number(customTier1Rate) >= 0) {
-        rate = Number(customTier1Rate);
-      } else if (idx === 1 && customTier2Rate !== undefined && customTier2Rate !== '' && Number(customTier2Rate) >= 0) {
-        rate = Number(customTier2Rate);
-      }
-      const subtotal = days * rate;
-      totalUsd += subtotal;
-      breakdown.push({ label: tier.label, days, rate, subtotal });
+    if (line.includes('CMA')) {
+      // CMA CGM: Days 1-8 ($10/20', $20/40'), Days 9-16 ($20/20', $40/40'), Days 17-24 ($25/20', $50/40'), Day 25+ ($30/20', $60/40')
+      const t1 = Math.min(days, 8);
+      const t2 = Math.min(Math.max(0, days - 8), 8);
+      const t3 = Math.min(Math.max(0, days - 16), 8);
+      const t4 = Math.max(0, days - 24);
+      costPerCtr = (t1 * (is40ft ? 20 : 10)) + (t2 * (is40ft ? 40 : 20)) + (t3 * (is40ft ? 50 : 25)) + (t4 * (is40ft ? 60 : 30));
+    } else if (line.includes('MAERSK')) {
+      // MAERSK: Days 1-7 ($25/20', $45/40'), Day 8+ ($35/20', $90/40')
+      const t1 = Math.min(days, 7);
+      const t2 = Math.max(0, days - 7);
+      costPerCtr = (t1 * (is40ft ? 45 : 25)) + (t2 * (is40ft ? 90 : 35));
+    } else if (line.includes('PIL')) {
+      // PIL: Days 1-7 ($25/20', $50/40'), Days 8-14 ($45/20', $90/40'), Day 15+ ($100/20', $200/40')
+      const t1 = Math.min(days, 7);
+      const t2 = Math.min(Math.max(0, days - 7), 7);
+      const t3 = Math.max(0, days - 14);
+      costPerCtr = (t1 * (is40ft ? 50 : 25)) + (t2 * (is40ft ? 90 : 45)) + (t3 * (is40ft ? 200 : 100));
+    } else {
+      // Default / Africa Shipping Agency
+      const rate1 = params.tier1Rate ? Number(params.tier1Rate) : (is40ft ? 40 : 20);
+      const rate2 = params.tier2Rate ? Number(params.tier2Rate) : (is40ft ? 80 : 40);
+      const t1 = Math.min(days, 7);
+      const t2 = Math.max(0, days - 7);
+      costPerCtr = (t1 * rate1) + (t2 * rate2);
     }
-  });
 
-  // Fallback for Africa Shipping Agency or days after last defined tier
-  const lastDefinedTo = tiers.length > 0 ? tiers[tiers.length - 1].to : freeDays;
-  if (totalDaysHeld > lastDefinedTo && isFinite(lastDefinedTo)) {
-    const extraDays = totalDaysHeld - lastDefinedTo;
-    const rate = sizeKey === '40' ? tiers[tiers.length - 1].rate40 : tiers[tiers.length - 1].rate20;
-    const subtotal = extraDays * rate;
-    totalUsd += subtotal;
-    breakdown.push({ label: `${lastDefinedTo + 1}th+ Day`, days: extraDays, rate, subtotal });
+    return costPerCtr * count;
+  }
+
+  const predOverdueDays = calcDaysForDate(predStr);
+  const actOverdueDays = calcDaysForDate(actStr);
+
+  const predictedCostUsd = calcCostForOverdueDays(predOverdueDays);
+  const actualCostUsd = calcCostForOverdueDays(actOverdueDays);
+
+  const differenceUsd = predictedCostUsd - actualCostUsd;
+  const differenceDays = predOverdueDays - actOverdueDays;
+
+  let status = 'SETTLED';
+  let message = 'Demurrage Fully Settled ($0)';
+  if (differenceUsd > 0) {
+    status = 'REFUND_DUE';
+    message = `🟢 REFUND DUE TO CLIENT: $${differenceUsd.toFixed(2)}`;
+  } else if (differenceUsd < 0) {
+    status = 'EXTRA_PAYABLE';
+    message = `🔴 EXTRA PAYMENT DUE: $${Math.abs(differenceUsd).toFixed(2)}`;
   }
 
   return {
-    chargeableDays,
-    totalUsd: Number(totalUsd.toFixed(2)),
-    breakdown
+    shippingLine: line,
+    freeDays,
+    predictedOverdueDays: predOverdueDays,
+    actualOverdueDays: actOverdueDays,
+    predictedCostUsd,
+    actualCostUsd,
+    differenceUsd,
+    differenceDays,
+    status,
+    message
   };
 }
 
-export function calculateDemurrage({
-  shippingLine,
-  containerType,
-  arrivalDate,
-  freeDays = 10,
-  predictedReturnDate,
-  actualReturnDate,
-  depositUsd = 0,
-  customTier1Rate,
-  customTier2Rate
-}) {
-  const lineKey = normalizeShippingLineKey(shippingLine);
-  const scale = DEMURRAGE_SCALES[lineKey] || DEMURRAGE_SCALES['CMA CGM'];
-  const sizeKey = detectContainerSize(containerType);
-  const resolvedFreeDays = Number(freeDays) >= 0 ? Number(freeDays) : scale.defaultFreeDays;
-  const freeDetentionEndDate = arrivalDate ? addDays(arrivalDate, resolvedFreeDays) : '';
+export function numberToWordsEn(num) {
+  if (num === null || num === undefined || isNaN(num)) return 'ZERO DOLLARS ONLY';
+  const n = Math.floor(Math.abs(Number(num)));
+  if (n === 0) return 'ZERO DOLLARS ONLY';
 
-  const predictedDaysHeld = diffDays(arrivalDate, predictedReturnDate);
-  const actualDaysHeld = diffDays(arrivalDate, actualReturnDate);
-  const dayDifference = diffDays(predictedReturnDate, actualReturnDate);
-
-  const predicted = computeTieredAmount(predictedDaysHeld, resolvedFreeDays, scale.tiers, sizeKey, customTier1Rate, customTier2Rate);
-  const actual = actualReturnDate
-    ? computeTieredAmount(actualDaysHeld, resolvedFreeDays, scale.tiers, sizeKey, customTier1Rate, customTier2Rate)
-    : null;
-
-  const baseDeposit = Number(depositUsd) > 0 ? Number(depositUsd) : predicted.totalUsd;
-  const diffUsd = actual ? Number((actual.totalUsd - baseDeposit).toFixed(2)) : 0;
-
-  let settlementStatus = 'PENDING';
-  if (actual) {
-    if (diffUsd < 0) settlementStatus = 'REFUND_DUE';
-    else if (diffUsd > 0) settlementStatus = 'EXTRA_PAYMENT_DUE';
-    else settlementStatus = 'SETTLED';
-  }
-
-  return {
-    lineKey,
-    lineLabel: scale.label,
-    sizeKey,
-    freeDays: resolvedFreeDays,
-    freeDetentionEndDate,
-    tiers: scale.tiers,
-    predictedDaysHeld,
-    actualDaysHeld,
-    dayDifference,
-    predicted,
-    actual,
-    baseDepositUsd: Number(baseDeposit.toFixed(2)),
-    diffUsd,
-    refundUsd: diffUsd < 0 ? Number(Math.abs(diffUsd).toFixed(2)) : 0,
-    extraPayableUsd: diffUsd > 0 ? Number(diffUsd.toFixed(2)) : 0,
-    settlementStatus
-  };
-}
-
-// Convert USD amount to English words (for NIFAN invoice footer)
-export function numberToWordsUsd(amount) {
-  const num = Number(amount || 0);
-  if (!isFinite(num) || num <= 0) return 'ZERO USD';
-
-  const ones = ['', 'ONE', 'TWO', 'THREE', 'FOUR', 'FIVE', 'SIX', 'SEVEN', 'EIGHT', 'NINE',
-    'TEN', 'ELEVEN', 'TWELVE', 'THIRTEEN', 'FOURTEEN', 'FIFTEEN', 'SIXTEEN', 'SEVENTEEN', 'EIGHTEEN', 'NINETEEN'];
+  const units = ['', 'ONE', 'TWO', 'THREE', 'FOUR', 'FIVE', 'SIX', 'SEVEN', 'EIGHT', 'NINE', 'TEN',
+    'ELEVEN', 'TWELVE', 'THIRTEEN', 'FOURTEEN', 'FIFTEEN', 'SIXTEEN', 'SEVENTEEN', 'EIGHTEEN', 'NINETEEN'];
   const tens = ['', '', 'TWENTY', 'THIRTY', 'FORTY', 'FIFTY', 'SIXTY', 'SEVENTY', 'EIGHTY', 'NINETY'];
 
-  function belowThousand(n) {
-    if (n === 0) return '';
-    if (n < 20) return ones[n];
-    if (n < 100) return tens[Math.floor(n / 10)] + (n % 10 ? ' ' + ones[n % 10] : '');
-    return ones[Math.floor(n / 100)] + ' HUNDRED' + (n % 100 ? ' ' + belowThousand(n % 100) : '');
+  function convertChunk(val) {
+    let str = '';
+    if (val >= 100) {
+      str += units[Math.floor(val / 100)] + ' HUNDRED ';
+      val %= 100;
+    }
+    if (val >= 20) {
+      str += tens[Math.floor(val / 10)] + (val % 10 > 0 ? '-' + units[val % 10] : '') + ' ';
+    } else if (val > 0) {
+      str += units[val] + ' ';
+    }
+    return str;
   }
 
-  function convert(n) {
-    if (n === 0) return 'ZERO';
-    const billions = Math.floor(n / 1e9);
-    const millions = Math.floor((n % 1e9) / 1e6);
-    const thousands = Math.floor((n % 1e6) / 1000);
-    const rest = n % 1000;
-    const parts = [];
-    if (billions) parts.push(belowThousand(billions) + ' BILLION');
-    if (millions) parts.push(belowThousand(millions) + ' MILLION');
-    if (thousands) parts.push(belowThousand(thousands) + ' THOUSAND');
-    if (rest) parts.push(belowThousand(rest));
-    return parts.join(' ');
+  let words = '';
+  if (Math.floor(n / 1000000) > 0) {
+    words += convertChunk(Math.floor(n / 1000000)) + 'MILLION ';
+  }
+  if (Math.floor((n % 1000000) / 1000) > 0) {
+    words += convertChunk(Math.floor((n % 1000000) / 1000)) + 'THOUSAND ';
+  }
+  words += convertChunk(n % 1000);
+
+  const cents = Math.round((Number(num) - n) * 100);
+  let centsStr = '';
+  if (cents > 0) {
+    centsStr = ` AND ${cents}/100 CENTS`;
   }
 
-  const dollars = Math.floor(num);
-  const cents = Math.round((num - dollars) * 100);
-  return cents > 0
-    ? `${convert(dollars)} AND ${convert(cents)} CENTS USD`
-    : `${convert(dollars)} USD`;
+  return (words.trim() + ' DOLLARS' + centsStr + ' ONLY').toUpperCase();
 }
