@@ -1,12 +1,90 @@
 const { readDB, writeDB } = require('../config/db');
 
-function listTransports(req, res) {
-  const { status, search } = req.query;
-  const db = readDB();
-  let dispatches = db.transportDispatches || [];
+function computePaymentCountdown(d) {
+  const baseRaw = d.docReceivingDate || d.dispatchDate || (d.createdAt ? String(d.createdAt).slice(0, 10) : '');
+  const paymentStatus = (d.paymentStatus || (Number(d.advancePaidEtb) >= Number(d.totalFreightEtb) && Number(d.totalFreightEtb) > 0 ? 'PAID' : 'UNPAID')).toUpperCase();
+  const checklist = d.docsChecklist && typeof d.docsChecklist === 'object' ? d.docsChecklist : {};
+  const docsCount = ['truckWayBill', 'freightOrder', 'galafyPaper', 'interchange', 'librayCopy', 'receipt']
+    .filter(k => Boolean(checklist[k])).length;
 
+  let paymentDueDate = '';
+  let daysRemaining = null;
+  if (baseRaw) {
+    const dt = new Date(String(baseRaw).slice(0, 10) + 'T00:00:00');
+    if (!isNaN(dt.getTime())) {
+      dt.setDate(dt.getDate() + 30);
+      paymentDueDate = dt.toISOString().split('T')[0];
+      const today = new Date();
+      today.setHours(0, 0, 0, 0);
+      daysRemaining = Math.ceil((dt.getTime() - today.getTime()) / 86400000);
+    }
+  }
+
+  let alertLevel = 'GREEN';
+  if (paymentStatus === 'PAID') {
+    alertLevel = 'PAID';
+  } else if (daysRemaining !== null && daysRemaining <= 0) {
+    alertLevel = 'RED';
+  } else if (daysRemaining !== null && daysRemaining <= 10) {
+    alertLevel = 'YELLOW';
+  }
+
+  return {
+    paymentStatus,
+    paymentDueDate,
+    daysRemaining,
+    alertLevel,
+    docsCount
+  };
+}
+
+function listTransports(req, res) {
+  const { status, search, paymentFilter } = req.query;
+  const db = readDB();
+  const allRaw = db.transportDispatches || [];
+
+  const enrichedAll = allRaw.map(d => ({
+    ...d,
+    ...computePaymentCountdown(d)
+  }));
+
+  let totalFreightEtb = 0;
+  let unpaidFreightEtb = 0;
+  let paidFreightEtb = 0;
+  let inTransitCount = 0;
+  let deliveredCount = 0;
+  let unpaidCount = 0;
+  let paidCount = 0;
+  let dueSoonCount = 0;
+  let overdueCount = 0;
+
+  enrichedAll.forEach(d => {
+    const freight = Number(d.totalFreightEtb || 0);
+    totalFreightEtb += freight;
+    if (d.paymentStatus === 'PAID') {
+      paidFreightEtb += freight;
+      paidCount++;
+    } else {
+      unpaidFreightEtb += freight;
+      unpaidCount++;
+      if (d.alertLevel === 'RED') overdueCount++;
+      else if (d.alertLevel === 'YELLOW') dueSoonCount++;
+    }
+    const st = (d.status || '').toUpperCase();
+    if (st === 'IN_TRANSIT' || st === 'DISPATCHED') inTransitCount++;
+    else if (st === 'DELIVERED') deliveredCount++;
+  });
+
+  let dispatches = [...enrichedAll];
   if (status && status !== 'ALL') {
     dispatches = dispatches.filter(d => (d.status || '').toUpperCase() === status.toUpperCase());
+  }
+  if (paymentFilter && paymentFilter !== 'ALL') {
+    const pf = paymentFilter.toUpperCase();
+    if (pf === 'PAID') dispatches = dispatches.filter(d => d.paymentStatus === 'PAID');
+    else if (pf === 'UNPAID') dispatches = dispatches.filter(d => d.paymentStatus !== 'PAID');
+    else if (pf === 'DUE_SOON') dispatches = dispatches.filter(d => d.alertLevel === 'YELLOW');
+    else if (pf === 'OVERDUE') dispatches = dispatches.filter(d => d.alertLevel === 'RED');
   }
   if (search) {
     const q = search.toLowerCase();
@@ -16,35 +94,32 @@ function listTransports(req, res) {
       (d.waybillNo && d.waybillNo.toLowerCase().includes(q)) ||
       (d.truckPlate && d.truckPlate.toLowerCase().includes(q)) ||
       (d.driverName && d.driverName.toLowerCase().includes(q)) ||
+      (d.ownerName && d.ownerName.toLowerCase().includes(q)) ||
+      (d.placeOfDelivery && d.placeOfDelivery.toLowerCase().includes(q)) ||
+      (d.docReceivedBy && d.docReceivedBy.toLowerCase().includes(q)) ||
+      (d.accountNumber1 && d.accountNumber1.toLowerCase().includes(q)) ||
+      (d.accountNumber2 && d.accountNumber2.toLowerCase().includes(q)) ||
       (d.route && d.route.toLowerCase().includes(q)) ||
       (d.paidBy && d.paidBy.toLowerCase().includes(q))
     );
   }
 
-  const allDispatches = db.transportDispatches || [];
-  let totalFreightEtb = 0;
-  let totalAdvanceEtb = 0;
-  let inTransitCount = 0;
-  let deliveredCount = 0;
-
-  allDispatches.forEach(d => {
-    totalFreightEtb += Number(d.totalFreightEtb || 0);
-    totalAdvanceEtb += Number(d.advancePaidEtb || 0);
-    const st = (d.status || '').toUpperCase();
-    if (st === 'IN_TRANSIT' || st === 'DISPATCHED') inTransitCount++;
-    else if (st === 'DELIVERED') deliveredCount++;
-  });
-
-  dispatches = [...dispatches].sort((a, b) => new Date(b.dispatchDate || b.createdAt || 0) - new Date(a.dispatchDate || a.createdAt || 0));
+  dispatches.sort((a, b) => new Date(b.docReceivingDate || b.dispatchDate || b.createdAt || 0) - new Date(a.docReceivingDate || a.dispatchDate || a.createdAt || 0));
 
   res.json({
     summary: {
-      totalDispatches: allDispatches.length,
+      totalDispatches: enrichedAll.length,
       inTransitCount,
       deliveredCount,
+      unpaidCount,
+      paidCount,
+      dueSoonCount,
+      overdueCount,
       totalFreightEtb,
-      totalAdvanceEtb,
-      balanceDueEtb: totalFreightEtb - totalAdvanceEtb
+      unpaidFreightEtb,
+      paidFreightEtb,
+      totalAdvanceEtb: paidFreightEtb,
+      balanceDueEtb: unpaidFreightEtb
     },
     dispatches
   });
@@ -53,12 +128,15 @@ function listTransports(req, res) {
 function createTransport(req, res) {
   const {
     jobId, fileRef, containerNumber, waybillNo, truckPlate, driverName, driverPhone,
-    route, dispatchDate, deliveryDate, totalFreightEtb, advancePaidEtb, paidBy,
-    status, remarks, attachment, syncToJobExpenses
+    ownerName, ownerPhone, placeOfDelivery, docReceivingDate, accountNumber1, accountNumber2,
+    docReceivedBy, docReceiverPhone, docsChecklist,
+    quintals, ratePerQuintal, retentionEtb,
+    route, dispatchDate, deliveryDate, totalFreightEtb, paidBy,
+    paymentStatus, paidDate, status, remarks, attachment, syncToJobExpenses
   } = req.body;
 
   if (!truckPlate && !waybillNo) {
-    return res.status(400).json({ error: 'Truck Plate or Waybill / Transport Doct # is required' });
+    return res.status(400).json({ error: 'Plate No or Waybill # is required' });
   }
 
   const db = readDB();
@@ -73,9 +151,25 @@ function createTransport(req, res) {
     ))
   );
 
-  const freight = Number(totalFreightEtb || 0);
-  const advance = Number(advancePaidEtb || 0);
+  const qntNum = Number(quintals || 0);
+  const rateNum = Number(ratePerQuintal || 0);
+  const retNum = Number(retentionEtb || 0);
+  const computedFreight = (qntNum * rateNum) + retNum;
+  const freight = totalFreightEtb !== undefined && Number(totalFreightEtb) > 0
+    ? Number(totalFreightEtb)
+    : computedFreight;
   const cleanDispatchDate = dispatchDate || new Date().toISOString().split('T')[0];
+  const cleanDocRecDate = docReceivingDate || cleanDispatchDate;
+  const cleanPayStatus = (paymentStatus || 'UNPAID').toUpperCase();
+
+  const normalizedChecklist = {
+    truckWayBill: Boolean(docsChecklist?.truckWayBill),
+    freightOrder: Boolean(docsChecklist?.freightOrder),
+    galafyPaper: Boolean(docsChecklist?.galafyPaper),
+    interchange: Boolean(docsChecklist?.interchange),
+    librayCopy: Boolean(docsChecklist?.librayCopy),
+    receipt: Boolean(docsChecklist?.receipt)
+  };
 
   const newDispatch = {
     id: `tr-${Date.now()}`,
@@ -84,14 +178,28 @@ function createTransport(req, res) {
     containerNumber: (containerNumber || '').trim(),
     waybillNo: (waybillNo || '').trim(),
     truckPlate: (truckPlate || '').trim(),
-    driverName: (driverName || '').trim(),
-    driverPhone: (driverPhone || '').trim(),
-    route: (route || 'Djibouti -> Mojo').trim(),
+    driverName: (driverName || ownerName || '').trim(),
+    driverPhone: (driverPhone || ownerPhone || '').trim(),
+    ownerName: (ownerName || '').trim(),
+    ownerPhone: (ownerPhone || '').trim(),
+    placeOfDelivery: (placeOfDelivery || '').trim(),
+    docReceivingDate: cleanDocRecDate,
+    accountNumber1: (accountNumber1 || '').trim(),
+    accountNumber2: (accountNumber2 || '').trim(),
+    docReceivedBy: (docReceivedBy || '').trim(),
+    docReceiverPhone: (docReceiverPhone || '').trim(),
+    docsChecklist: normalizedChecklist,
+    quintals: qntNum,
+    ratePerQuintal: rateNum,
+    retentionEtb: retNum,
+    route: (route || (placeOfDelivery ? `Djibouti -> ${placeOfDelivery}` : 'Djibouti -> Mojo')).trim(),
     dispatchDate: cleanDispatchDate,
     deliveryDate: deliveryDate || '',
     totalFreightEtb: freight,
-    advancePaidEtb: advance,
+    advancePaidEtb: 0,
     paidBy: (paidBy || '').trim(),
+    paymentStatus: cleanPayStatus,
+    paidDate: cleanPayStatus === 'PAID' ? (paidDate || new Date().toISOString().split('T')[0]) : '',
     status: (status || 'IN_TRANSIT').toUpperCase(),
     remarks: (remarks || '').trim(),
     attachment: attachment || null,
@@ -101,20 +209,19 @@ function createTransport(req, res) {
   db.transportDispatches.push(newDispatch);
 
   let syncedExpense = null;
-  if (syncToJobExpenses && matchedJob && (advance > 0 || freight > 0)) {
+  if (syncToJobExpenses && matchedJob && freight > 0) {
     if (!matchedJob.expenses) matchedJob.expenses = [];
-    const syncAmount = advance > 0 ? advance : freight;
     syncedExpense = {
       id: `exp-tr-${newDispatch.id}`,
-      date: cleanDispatchDate,
+      date: cleanDocRecDate,
       category: 'Transport',
-      description: `Inland Freight (${newDispatch.waybillNo || 'No WB'} / ${newDispatch.truckPlate || 'No Plate'}) - ${newDispatch.route}`,
+      description: `Inland Freight (${newDispatch.truckPlate || 'No Plate'}${newDispatch.ownerName ? ' / ' + newDispatch.ownerName : ''}) - ${qntNum} Qnt × ${rateNum} + ${retNum} Ret.`,
       currency: 'ETB',
-      originalAmount: syncAmount,
+      originalAmount: freight,
       exchangeRate: 1,
-      amount: syncAmount,
-      paidTo: newDispatch.paidBy || newDispatch.driverName || 'Transport Driver',
-      receiptNo: newDispatch.waybillNo || '',
+      amount: freight,
+      paidTo: newDispatch.ownerName || newDispatch.driverName || 'Transport Owner',
+      receiptNo: newDispatch.waybillNo || newDispatch.truckPlate || '',
       containerRef: newDispatch.containerNumber || '',
       attachment: attachment || null
     };
@@ -122,7 +229,10 @@ function createTransport(req, res) {
   }
 
   writeDB(db);
-  res.status(201).json({ dispatch: newDispatch, syncedExpense });
+  res.status(201).json({
+    dispatch: { ...newDispatch, ...computePaymentCountdown(newDispatch) },
+    syncedExpense
+  });
 }
 
 function updateTransport(req, res) {
@@ -132,12 +242,33 @@ function updateTransport(req, res) {
   if (idx === -1) return res.status(404).json({ error: 'Dispatch record not found' });
 
   const existing = db.transportDispatches[idx];
+  const nextQuintals = req.body.quintals !== undefined ? Number(req.body.quintals) : Number(existing.quintals || 0);
+  const nextRate = req.body.ratePerQuintal !== undefined ? Number(req.body.ratePerQuintal) : Number(existing.ratePerQuintal || 0);
+  const nextRetention = req.body.retentionEtb !== undefined ? Number(req.body.retentionEtb) : Number(existing.retentionEtb || 0);
+  const nextFreight = req.body.totalFreightEtb !== undefined
+    ? Number(req.body.totalFreightEtb)
+    : ((nextQuintals * nextRate) + nextRetention) || Number(existing.totalFreightEtb || 0);
+  const nextPayStatus = req.body.paymentStatus ? req.body.paymentStatus.toUpperCase() : (existing.paymentStatus || 'UNPAID').toUpperCase();
+
   const updated = {
     ...existing,
     ...req.body,
     id: existing.id,
-    totalFreightEtb: req.body.totalFreightEtb !== undefined ? Number(req.body.totalFreightEtb) : existing.totalFreightEtb,
-    advancePaidEtb: req.body.advancePaidEtb !== undefined ? Number(req.body.advancePaidEtb) : existing.advancePaidEtb,
+    quintals: nextQuintals,
+    ratePerQuintal: nextRate,
+    retentionEtb: nextRetention,
+    totalFreightEtb: nextFreight,
+    advancePaidEtb: 0,
+    paymentStatus: nextPayStatus,
+    paidDate: nextPayStatus === 'PAID' ? (req.body.paidDate || existing.paidDate || new Date().toISOString().split('T')[0]) : '',
+    docsChecklist: req.body.docsChecklist ? {
+      truckWayBill: Boolean(req.body.docsChecklist.truckWayBill),
+      freightOrder: Boolean(req.body.docsChecklist.freightOrder),
+      galafyPaper: Boolean(req.body.docsChecklist.galafyPaper),
+      interchange: Boolean(req.body.docsChecklist.interchange),
+      librayCopy: Boolean(req.body.docsChecklist.librayCopy),
+      receipt: Boolean(req.body.docsChecklist.receipt)
+    } : existing.docsChecklist,
     status: req.body.status ? req.body.status.toUpperCase() : existing.status
   };
 
@@ -156,18 +287,17 @@ function updateTransport(req, res) {
       e.id === `exp-tr-${updated.id}` ||
       (e.category === 'Transport' && updated.waybillNo && e.receiptNo === updated.waybillNo)
     );
-    const paidAmt = Number(updated.advancePaidEtb || 0) > 0 ? Number(updated.advancePaidEtb) : Number(updated.totalFreightEtb || 0);
-    if (syncExp && paidAmt > 0) {
-      syncExp.amount = paidAmt;
-      syncExp.originalAmount = paidAmt;
-      syncExp.paidTo = updated.paidBy || updated.driverName || syncExp.paidTo;
-      syncExp.description = `Inland Freight (${updated.waybillNo || 'No WB'} / ${updated.truckPlate || 'No Plate'}) - ${updated.route}`;
+    if (syncExp && nextFreight > 0) {
+      syncExp.amount = nextFreight;
+      syncExp.originalAmount = nextFreight;
+      syncExp.paidTo = updated.ownerName || updated.driverName || syncExp.paidTo;
+      syncExp.description = `Inland Freight (${updated.truckPlate || 'No Plate'}${updated.ownerName ? ' / ' + updated.ownerName : ''}) - ${nextQuintals} Qnt × ${nextRate} + ${nextRetention} Ret.`;
       if (updated.attachment) syncExp.attachment = updated.attachment;
     }
   }
 
   writeDB(db);
-  res.json(updated);
+  res.json({ ...updated, ...computePaymentCountdown(updated) });
 }
 
 function deleteTransport(req, res) {

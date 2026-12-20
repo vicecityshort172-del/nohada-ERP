@@ -5,7 +5,7 @@ const { findJobByIdOrRef } = require('../services/jobs.service');
 // 5. Add Deposit / CPO
 function addCpoDeposit(req, res) {
   const db = readDB();
-  const { jobId, amount, type, bank, category, purpose, remarks, attachment } = req.body;
+  const { jobId, amount, type, bank, category, depositedBy, purpose, remarks, attachment } = req.body;
 
   const job = db.jobs.find(j => j.id === jobId || j.fileRefNumber === jobId);
   if (!job) {
@@ -19,6 +19,7 @@ function addCpoDeposit(req, res) {
     type: type || 'CPO Guarantee',
     bank: bank || 'Bank of Abyssinia (BOA)',
     category: category || 'GUARANTEE_CPO',
+    depositedBy: (depositedBy || 'By Nohada').trim(),
     purpose: purpose || 'Container Guarantee',
     status: category === 'GUARANTEE_CPO' ? 'HELD' : 'ACTIVE',
     returnedTo: null,
