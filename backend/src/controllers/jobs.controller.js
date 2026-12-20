@@ -128,7 +128,7 @@ function getAlerts(req, res) {
 // 3. Get all jobs (with search & filter)
 function listJobs(req, res) {
   const db = readDB();
-  const { search, port, status, djAgent, division, finalisedYear } = req.query;
+  const { search, port, status, djAgent, division, finalisedYear, modeOfOperation, assignedStaff, depositStatus } = req.query;
 
   let jobs = db.jobs.map(job => {
     const totalDeposits = (job.deposits || []).reduce((sum, d) => sum + (Number(d.amount) || 0), 0);
@@ -166,8 +166,14 @@ function listJobs(req, res) {
     jobs = jobs.filter(j =>
       j.fileRefNumber.toLowerCase().includes(q) ||
       (j.consignee?.name || '').toLowerCase().includes(q) ||
+      (j.clientName || '').toLowerCase().includes(q) ||
       (j.customerName || '').toLowerCase().includes(q) ||
       (j.consignee?.tin || '').toLowerCase().includes(q) ||
+      (j.consignee?.phone || '').toLowerCase().includes(q) ||
+      (j.consignee?.address || '').toLowerCase().includes(q) ||
+      (j.assignedStaff || '').toLowerCase().includes(q) ||
+      (j.modeOfOperation || '').toLowerCase().includes(q) ||
+      (j.mark || '').toLowerCase().includes(q) ||
       (j.blNumber || '').toLowerCase().includes(q) ||
       (j.permitNo || '').toLowerCase().includes(q) ||
       (j.containerOpeningNo || '').toLowerCase().includes(q) ||
@@ -193,6 +199,22 @@ function listJobs(req, res) {
 
   if (division && division !== 'ALL') {
     jobs = jobs.filter(j => (j.division || 'ABM').toUpperCase() === division.toUpperCase());
+  }
+
+  if (modeOfOperation && modeOfOperation !== 'ALL') {
+    jobs = jobs.filter(j => (j.modeOfOperation || 'Unimodal').toLowerCase() === modeOfOperation.toLowerCase());
+  }
+
+  if (assignedStaff && assignedStaff !== 'ALL') {
+    jobs = jobs.filter(j => (j.assignedStaff || '').toLowerCase().includes(assignedStaff.toLowerCase()));
+  }
+
+  if (depositStatus && depositStatus !== 'ALL') {
+    if (depositStatus === 'WITH_DEPOSIT') {
+      jobs = jobs.filter(j => (j.deposits && j.deposits.length > 0) || Number(j.totalDeposits || 0) > 0);
+    } else if (depositStatus === 'NO_DEPOSIT') {
+      jobs = jobs.filter(j => (!j.deposits || j.deposits.length === 0) && Number(j.totalDeposits || 0) === 0);
+    }
   }
 
   if (finalisedYear && finalisedYear !== 'ALL') {

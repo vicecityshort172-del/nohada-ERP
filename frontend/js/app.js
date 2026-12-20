@@ -446,63 +446,79 @@ function renderJobsTable(jobs) {
 
     // Net Balance formatting
     const netBal = Number(job.netBalance || 0);
-    const balanceColor = netBal < 0 ? 'text-red-600 font-bold' : netBal > 0 ? 'text-emerald-600 font-bold' : 'text-slate-500';
+    const balanceColor = netBal < 0 ? 'text-rose-600 font-bold' : netBal > 0 ? 'text-emerald-600 font-bold' : 'text-slate-500';
     const balanceText = `${netBal < 0 ? '' : '+'}${netBal.toLocaleString()} ETB`;
 
-    // Multi-container display
-    const ctrCount = Array.isArray(job.containers) && job.containers.length > 0 ? job.containers.length : 1;
-    const ctrBadge = ctrCount > 1
-      ? `<span class="ml-1 inline-block text-[10px] font-bold bg-sky-100 text-sky-800 px-1.5 py-0.5 rounded">${ctrCount}×Ctr</span>`
-      : '';
     const decNo = job.declaration?.decNumber || 'Pending Dec';
     const decBadgeClass = decNo && decNo !== 'Pending Dec' ? 'bg-emerald-50 text-emerald-800 border-emerald-200' : 'bg-slate-100 text-slate-500 border-slate-200';
-    const openingLine = job.containerOpeningNo
-      ? `<div class="text-[10px] font-mono text-amber-700 font-semibold">Open #: ${job.containerOpeningNo}</div>`
-      : '';
     const divLabel = job.division || (job.fileRefNumber?.toUpperCase().startsWith('HALAL') ? 'HALAL' : 'ABM');
     const divBadge = divLabel === 'HALAL'
       ? `<span class="ml-1 text-[9px] font-black bg-purple-100 text-purple-800 px-1.5 py-0.5 rounded">HALAL</span>`
-      : '';
-    const tillBadge = job.tillDate
-      ? `<div class="text-[10px] font-bold ${job.daysToTillDate !== null && job.daysToTillDate <= 3 && job.status !== 'Cleared' ? 'text-rose-600' : 'text-slate-500'}">Till: ${job.tillDate}</div>`
-      : '';
+      : `<span class="ml-1 text-[9px] font-bold bg-sky-100 text-sky-800 px-1.5 py-0.5 rounded">ABM</span>`;
+
+    const mode = job.modeOfOperation || 'Unimodal';
+    const modeBadgeClass = mode === 'Multimodal' ? 'bg-amber-100 text-amber-800' : mode === 'Intermodal' ? 'bg-indigo-100 text-indigo-800' : 'bg-slate-100 text-slate-700';
+
+    // Initial Deposit info
+    const depositsList = job.deposits || [];
+    const firstDep = depositsList.length > 0 ? depositsList[0] : null;
+    const depAmt = Number(job.initialDepositAmount || firstDep?.amount || 0);
+    const depType = job.initialDepositType || firstDep?.type || 'Cash';
+    const depDate = job.initialDepositDate || firstDep?.date || '';
+    const depAttachment = firstDep?.attachment || job.initialDepositAttachment || null;
+
+    let depositDisplay = '<span class="text-slate-400 text-[11px]">— No Deposit —</span>';
+    if (depAmt > 0) {
+      depositDisplay = `
+        <div class="font-bold text-slate-900 text-xs">${depAmt.toLocaleString()} ETB</div>
+        <div class="text-[10px] text-slate-500">${escapeHtml(depType)} ${depDate ? '• ' + depDate : ''}</div>
+        ${depAttachment ? `<button onclick="viewReceiptImage('${escapeHtml(job.fileRefNumber)}', '${escapeHtml(depAttachment.url || depAttachment)}', event)" class="mt-0.5 inline-flex items-center gap-1 text-[10px] font-bold text-sky-700 bg-sky-50 px-1.5 py-0.5 rounded border border-sky-200 hover:bg-sky-100">📷 Receipt</button>` : ''}
+      `;
+    }
 
     tr.innerHTML = `
       <td class="text-center font-bold text-slate-400 text-xs">${startIndex + index + 1}</td>
       <td>
-        <div class="font-extrabold text-sky-800 text-xs tracking-tight flex items-center">${job.fileRefNumber}${divBadge}</div>
-        <div class="mt-0.5"><span class="inline-block text-[10px] font-mono font-bold px-1.5 py-0.5 rounded border ${decBadgeClass}">Dec: ${decNo}</span></div>
+        <div class="font-extrabold text-sky-800 text-xs tracking-tight flex items-center">${escapeHtml(job.fileRefNumber)}${divBadge}</div>
+        <div class="text-[10px] text-slate-400 mt-0.5">Opened: ${job.openingDate || 'N/A'}</div>
       </td>
       <td>
-        <div class="font-bold text-slate-900 text-xs">${job.consignee?.name || 'N/A'}</div>
-        <div class="text-[10px] text-slate-500">${job.customerName && job.customerName !== job.consignee?.name ? 'Cust: ' + job.customerName + ' • ' : ''}${job.consignee?.tin ? 'TIN: ' + job.consignee.tin : (job.consignee?.phone || '')}</div>
+        <div class="font-bold text-slate-900 text-xs">${escapeHtml(job.consignee?.name || job.consigneeName || 'N/A')}</div>
+        <div class="text-[11px] text-sky-700 font-semibold">${escapeHtml(job.clientName || job.customerName || '')}</div>
       </td>
-      <td><span class="font-mono text-xs text-slate-700">${job.blNumber}</span></td>
       <td>
-        <div class="text-xs font-semibold text-slate-700">${job.djAgent || '—'}</div>
-        <div class="text-[10px] font-mono text-slate-400">${job.permitNo || 'No Permit'}</div>
+        <div class="text-xs font-semibold text-slate-700 max-w-[140px] truncate" title="${escapeHtml(job.assignedStaff || '')}">${escapeHtml(job.assignedStaff || 'Imran (Operations)')}</div>
       </td>
-      <td><span class="font-bold text-xs bg-slate-100 px-2 py-0.5 rounded text-slate-700">${job.operationPort}</span></td>
       <td>
-        <div class="text-xs font-semibold text-slate-800 flex items-center">${job.containerNumber}${ctrBadge}</div>
-        <div class="text-[10px] text-slate-400">${job.containerType || ''}</div>
-        ${openingLine}
-        ${tillBadge}
+        <span class="inline-block text-[10px] font-bold px-2 py-0.5 rounded ${modeBadgeClass}">${escapeHtml(mode)}</span>
+        <div class="text-[10px] font-mono text-slate-500 mt-0.5">${escapeHtml(job.mark || 'CY/TO CY')}</div>
       </td>
-      <td><span class="text-xs text-slate-600">${(job.assignedStaff || '').split(' ')[0]}</span></td>
+      <td>
+        <div class="font-mono text-xs text-slate-800">${escapeHtml(job.consignee?.tin || job.consigneeTin || '—')}</div>
+        <div class="text-[10px] text-slate-500">${escapeHtml(job.consignee?.phone || job.consigneePhone || '')}</div>
+      </td>
+      <td>
+        <div class="font-bold text-xs text-slate-800">${escapeHtml(job.operationPort || 'MOJ')}</div>
+        <div class="text-[10px] text-slate-500">${escapeHtml(job.djAgent || '—')}</div>
+      </td>
+      <td>
+        <div class="font-mono text-xs text-slate-800 font-bold">${escapeHtml(decNo)}</div>
+        <div class="text-[10px] font-mono text-slate-500">BL: ${escapeHtml(job.blNumber || 'PENDING')}</div>
+      </td>
+      <td>${depositDisplay}</td>
       <td>${statusBadge}</td>
-      <td>${cpoBadge}</td>
       <td class="text-right ${balanceColor} text-xs tabular-nums">${balanceText}</td>
       <td class="text-center">
-        <div class="flex items-center justify-center gap-1.5">
+        <div class="flex items-center justify-center gap-1">
+          <button onclick="openJobFullDetailsModal('${job.id}')" class="btn-card-action bg-sky-50 text-sky-700 border-sky-200 hover:bg-sky-100" title="Full Folder Summary">
+            <i data-lucide="info" class="w-3.5 h-3.5"></i>
+            <span>Full Info</span>
+          </button>
           <button onclick="loadJobCockpit('${job.id}')" class="btn-card-action" title="Open Master Cockpit">
             <i data-lucide="eye" class="w-3.5 h-3.5"></i>
             <span>Cockpit</span>
           </button>
-          <button onclick="openPrintStatementForJob('${job.id}')" class="btn-icon-edit" title="Print Statement">
-            <i data-lucide="printer" class="w-3.5 h-3.5"></i>
-          </button>
-          <button onclick="deleteJob('${job.id}')" class="p-1 rounded text-slate-400 hover:text-red-600 hover:bg-red-50 transition" title="Delete File">
+          <button onclick="deleteJob('${job.id}')" class="p-1 rounded text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition" title="Delete File">
             <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
           </button>
         </div>
@@ -6772,35 +6788,41 @@ function filterTab(tab) {
 }
 
 function applyFilters() {
-  const consignee = document.getElementById('filterConsignee').value.trim();
-  const tin = document.getElementById('filterTin').value.trim();
-  const bl = document.getElementById('filterBl').value.trim();
-  const port = document.getElementById('filterPort').value;
+  const consignee = document.getElementById('filterConsignee')?.value.trim() || '';
+  const tin = document.getElementById('filterTin')?.value.trim() || '';
+  const bl = document.getElementById('filterBl')?.value.trim() || '';
+  const port = document.getElementById('filterPort')?.value || 'ALL';
   const djAgent = document.getElementById('filterDjAgent')?.value || 'ALL';
   const division = document.getElementById('filterDivision')?.value || 'ALL';
+  const modeOfOperation = document.getElementById('filterModeOperation')?.value || 'ALL';
+  const assignedStaff = document.getElementById('filterStaff')?.value || 'ALL';
+  const depositStatus = document.getElementById('filterDepositStatus')?.value || 'ALL';
 
   const search = consignee || tin || bl;
   let query = '?';
   if (search) query += `search=${encodeURIComponent(search)}&`;
-  if (port) query += `port=${encodeURIComponent(port)}&`;
+  if (port && port !== 'ALL') query += `port=${encodeURIComponent(port)}&`;
   if (djAgent && djAgent !== 'ALL') query += `djAgent=${encodeURIComponent(djAgent)}&`;
-  if (division && division !== 'ALL') query += `division=${encodeURIComponent(division)}`;
+  if (division && division !== 'ALL') query += `division=${encodeURIComponent(division)}&`;
+  if (modeOfOperation && modeOfOperation !== 'ALL') query += `modeOfOperation=${encodeURIComponent(modeOfOperation)}&`;
+  if (assignedStaff && assignedStaff !== 'ALL') query += `assignedStaff=${encodeURIComponent(assignedStaff)}&`;
+  if (depositStatus && depositStatus !== 'ALL') query += `depositStatus=${encodeURIComponent(depositStatus)}`;
 
   jobsCurrentPage = 1;
   loadJobsTable(query);
 }
 
 function resetFilters() {
-  document.getElementById('filterConsignee').value = '';
-  document.getElementById('filterTin').value = '';
-  document.getElementById('filterBl').value = '';
-  document.getElementById('filterPort').value = 'ALL';
-  const djSelect = document.getElementById('filterDjAgent');
-  if (djSelect) djSelect.value = 'ALL';
-  const divSelect = document.getElementById('filterDivision');
-  if (divSelect) divSelect.value = 'ALL';
-  const quickSearch = document.getElementById('tableQuickSearch');
-  if (quickSearch) quickSearch.value = '';
+  if (document.getElementById('filterConsignee')) document.getElementById('filterConsignee').value = '';
+  if (document.getElementById('filterTin')) document.getElementById('filterTin').value = '';
+  if (document.getElementById('filterBl')) document.getElementById('filterBl').value = '';
+  if (document.getElementById('filterPort')) document.getElementById('filterPort').value = 'ALL';
+  if (document.getElementById('filterDjAgent')) document.getElementById('filterDjAgent').value = 'ALL';
+  if (document.getElementById('filterDivision')) document.getElementById('filterDivision').value = 'ALL';
+  if (document.getElementById('filterModeOperation')) document.getElementById('filterModeOperation').value = 'ALL';
+  if (document.getElementById('filterStaff')) document.getElementById('filterStaff').value = 'ALL';
+  if (document.getElementById('filterDepositStatus')) document.getElementById('filterDepositStatus').value = 'ALL';
+  if (document.getElementById('tableQuickSearch')) document.getElementById('tableQuickSearch').value = '';
   jobsCurrentPage = 1;
   loadJobsTable();
 }
@@ -6835,6 +6857,152 @@ function escapeHtml(str) {
 
 function openNewJobModal() {
   switchView('newjob');
+}
+
+function viewReceiptImage(fileRef, url, e) {
+  if (e) e.stopPropagation();
+  const imgEl = document.getElementById('viewAttachmentImg');
+  const titleEl = document.getElementById('viewAttachmentTitle');
+  const modal = document.getElementById('modalViewAttachment');
+  if (imgEl && titleEl && modal) {
+    imgEl.src = url;
+    titleEl.textContent = `Bank Receipt / Payment Screenshot (${fileRef})`;
+    modal.classList.remove('hidden');
+    refreshIcons();
+  }
+}
+
+function openJobFullDetailsModal(jobId) {
+  const job = (currentJobs || []).find(j => j.id === jobId || j.fileRefNumber === jobId);
+  if (!job) {
+    alert('Job file details not found.');
+    return;
+  }
+
+  const titleEl = document.getElementById('fullJobDetailTitle');
+  const subEl = document.getElementById('fullJobDetailSub');
+  const contentEl = document.getElementById('fullJobDetailContent');
+  const cockpitLinkEl = document.getElementById('fullJobCockpitLink');
+
+  if (titleEl) titleEl.textContent = `Blue Job File Jacket — Full Summary`;
+  if (subEl) subEl.textContent = `File Ref No: ${job.fileRefNumber} (${job.division || 'ABM'})`;
+
+  const consigneeName = job.consignee?.name || job.consigneeName || 'N/A';
+  const clientName = job.clientName || job.customerName || consigneeName;
+  const tin = job.consignee?.tin || job.consigneeTin || 'N/A';
+  const phone = job.consignee?.phone || job.consigneePhone || 'N/A';
+  const address = job.consignee?.address || job.consigneeAddress || 'N/A';
+  const rep = job.consignee?.customerRep || job.consigneeRep || 'N/A';
+  const assignedStaff = job.assignedStaff || 'Imran (Operations)';
+  const mode = job.modeOfOperation || 'Unimodal';
+  const mark = job.mark || 'CY/TO CY';
+  const port = job.operationPort || 'MOJ';
+  const djAgent = job.djAgent || 'DJIBODDA TRANSIT';
+  const decNo = job.declaration?.decNumber || 'Pending Dec';
+  const blNo = job.blNumber || 'PENDING';
+  const openingDate = job.openingDate || 'N/A';
+
+  const depositsList = job.deposits || [];
+  const firstDep = depositsList.length > 0 ? depositsList[0] : null;
+  const depAmt = Number(job.initialDepositAmount || firstDep?.amount || 0);
+  const depType = job.initialDepositType || firstDep?.type || 'Cash';
+  const depBank = job.initialDepositBank || firstDep?.bank || 'Bank of Abyssinia (BOA)';
+  const depCategory = job.initialDepositCategory || firstDep?.category || (depType === 'CPO Guarantee' ? 'GUARANTEE_CPO' : 'OPERATIONAL_CASH');
+  const depDate = job.initialDepositDate || firstDep?.date || openingDate;
+  const depAttachment = firstDep?.attachment || job.initialDepositAttachment || null;
+
+  const totalCash = Number(job.totalDeposits || job.operatingCash || 0);
+  const totalExp = Number(job.totalExpenses || 0);
+  const netBal = Number(job.netBalance || 0);
+
+  if (contentEl) {
+    contentEl.innerHTML = `
+      <!-- Card 1: Consignee & Client Details -->
+      <div class="bg-slate-50 border border-slate-200 rounded-xl p-4 space-y-3">
+        <div class="font-extrabold text-sm text-[#0284c7] flex items-center gap-2 border-b border-slate-200 pb-2">
+          <i data-lucide="user-check" class="w-4 h-4"></i>
+          <span>Consignee &amp; Client Details</span>
+        </div>
+        <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3 text-xs">
+          <div><span class="font-bold text-slate-500 block">Consignee Name:</span> <span class="font-bold text-slate-900 text-sm">${escapeHtml(consigneeName)}</span></div>
+          <div><span class="font-bold text-slate-500 block">Client Name:</span> <span class="font-bold text-sky-800 text-sm">${escapeHtml(clientName)}</span></div>
+          <div><span class="font-bold text-slate-500 block">TIN Number:</span> <span class="font-mono font-bold text-slate-800">${escapeHtml(tin)}</span></div>
+          <div><span class="font-bold text-slate-500 block">Phone Number:</span> <span class="font-mono text-slate-800">${escapeHtml(phone)}</span></div>
+          <div><span class="font-bold text-slate-500 block">Client Address:</span> <span class="text-slate-800">${escapeHtml(address)}</span></div>
+          <div><span class="font-bold text-slate-500 block">Customer Representative:</span> <span class="text-slate-800">${escapeHtml(rep)}</span></div>
+        </div>
+      </div>
+
+      <!-- Card 2: File & Assignment Details -->
+      <div class="bg-slate-50 border border-slate-200 rounded-xl p-4 space-y-3">
+        <div class="font-extrabold text-sm text-[#0284c7] flex items-center gap-2 border-b border-slate-200 pb-2">
+          <i data-lucide="folder-check" class="w-4 h-4"></i>
+          <span>File &amp; Staff Assignment</span>
+        </div>
+        <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3 text-xs">
+          <div><span class="font-bold text-slate-500 block">Company File Ref No:</span> <span class="font-mono font-extrabold text-sky-800 text-sm">${escapeHtml(job.fileRefNumber)}</span></div>
+          <div><span class="font-bold text-slate-500 block">Division / Prefix:</span> <span class="font-bold text-purple-800 bg-purple-100 px-2 py-0.5 rounded text-xs">${escapeHtml(job.division || 'ABM')}</span></div>
+          <div><span class="font-bold text-slate-500 block">Assigned Staff:</span> <span class="font-bold text-slate-900 bg-sky-100 text-sky-900 px-2 py-0.5 rounded text-xs">${escapeHtml(assignedStaff)}</span></div>
+          <div><span class="font-bold text-slate-500 block">Mode of Operation:</span> <span class="font-bold text-indigo-800 bg-indigo-100 px-2 py-0.5 rounded text-xs">${escapeHtml(mode)}</span></div>
+          <div><span class="font-bold text-slate-500 block">Mark (የዕቃ ምልክት):</span> <span class="font-mono text-slate-800 font-bold">${escapeHtml(mark)}</span></div>
+          <div><span class="font-bold text-slate-500 block">Opening Date:</span> <span class="text-slate-800 font-semibold">${escapeHtml(openingDate)}</span></div>
+        </div>
+      </div>
+
+      <!-- Card 3: Customs & Logistics -->
+      <div class="bg-slate-50 border border-slate-200 rounded-xl p-4 space-y-3">
+        <div class="font-extrabold text-sm text-[#0284c7] flex items-center gap-2 border-b border-slate-200 pb-2">
+          <i data-lucide="truck" class="w-4 h-4"></i>
+          <span>Customs &amp; Dry Port Details</span>
+        </div>
+        <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3 text-xs">
+          <div><span class="font-bold text-slate-500 block">Operation Port:</span> <span class="font-bold text-slate-900 bg-slate-200 px-2 py-0.5 rounded text-xs">${escapeHtml(port)}</span></div>
+          <div><span class="font-bold text-slate-500 block">Djibouti Agent:</span> <span class="font-semibold text-slate-800">${escapeHtml(djAgent)}</span></div>
+          <div><span class="font-bold text-slate-500 block">Customs Dec No:</span> <span class="font-mono font-bold text-emerald-800 bg-emerald-100 px-2 py-0.5 rounded text-xs">${escapeHtml(decNo)}</span></div>
+          <div><span class="font-bold text-slate-500 block">Bill of Lading (B/L):</span> <span class="font-mono text-slate-800">${escapeHtml(blNo)}</span></div>
+          <div><span class="font-bold text-slate-500 block">Primary Container:</span> <span class="font-mono text-slate-800">${escapeHtml(job.containerNumber || 'PENDING')}</span></div>
+          <div><span class="font-bold text-slate-500 block">Status:</span> <span class="font-bold text-amber-800 bg-amber-100 px-2 py-0.5 rounded text-xs">${escapeHtml(job.status || 'In Transit')}</span></div>
+        </div>
+      </div>
+
+      <!-- Card 4: Initial Deposit Details -->
+      <div class="bg-slate-50 border border-slate-200 rounded-xl p-4 space-y-3">
+        <div class="font-extrabold text-sm text-[#0284c7] flex items-center gap-2 border-b border-slate-200 pb-2">
+          <i data-lucide="shield-check" class="w-4 h-4"></i>
+          <span>Initial Deposit Information</span>
+        </div>
+        <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3 text-xs">
+          <div><span class="font-bold text-slate-500 block">Deposit Amount:</span> <span class="font-extrabold text-emerald-700 text-sm">${depAmt > 0 ? depAmt.toLocaleString() + ' ETB' : 'No Deposit Registered'}</span></div>
+          <div><span class="font-bold text-slate-500 block">Payment Type:</span> <span class="font-bold text-slate-800">${escapeHtml(depType)}</span></div>
+          <div><span class="font-bold text-slate-500 block">Deposit Date:</span> <span class="text-slate-800">${escapeHtml(depDate || 'N/A')}</span></div>
+          <div><span class="font-bold text-slate-500 block">Bank Account:</span> <span class="text-slate-800 font-semibold">${escapeHtml(depBank)}</span></div>
+          <div><span class="font-bold text-slate-500 block">Deposit Category:</span> <span class="text-slate-800">${escapeHtml(depCategory)}</span></div>
+          <div>
+            <span class="font-bold text-slate-500 block mb-1">Bank Receipt Screenshot:</span>
+            ${depAttachment ? `
+              <div class="flex items-center gap-2">
+                <img src="${escapeHtml(depAttachment.url || depAttachment)}" alt="Receipt" class="w-12 h-12 object-cover rounded border border-slate-300 cursor-pointer" onclick="viewReceiptImage('${escapeHtml(job.fileRefNumber)}', '${escapeHtml(depAttachment.url || depAttachment)}')">
+                <button type="button" onclick="viewReceiptImage('${escapeHtml(job.fileRefNumber)}', '${escapeHtml(depAttachment.url || depAttachment)}')" class="text-xs font-bold text-sky-700 hover:underline">
+                  View Full Screenshot 🔍
+                </button>
+              </div>
+            ` : '<span class="text-slate-400 font-normal">No attachment uploaded</span>'}
+          </div>
+        </div>
+      </div>
+    `;
+  }
+
+  if (cockpitLinkEl) {
+    cockpitLinkEl.innerHTML = `
+      <button onclick="closeModal('modalJobFullDetails'); loadJobCockpit('${job.id}');" class="bg-[#0284c7] hover:bg-[#0369a1] text-white px-5 py-2 rounded-lg font-bold text-xs flex items-center gap-1.5 shadow-sm transition">
+        <i data-lucide="eye" class="w-4 h-4"></i>
+        <span>Open Master Cockpit (${escapeHtml(job.fileRefNumber)})</span>
+      </button>
+    `;
+  }
+
+  openModal('modalJobFullDetails');
 }
 
 async function submitNewJobFile() {

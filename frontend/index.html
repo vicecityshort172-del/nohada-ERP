@@ -1217,18 +1217,38 @@
             <i data-lucide="search" class="w-4 h-4 text-sky-600"></i>
             <span>File & Consignee Quick Search</span>
           </div>
-          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
+          <div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3">
             <div>
-              <label class="text-[11px] font-bold text-slate-600 uppercase">Consignee / Customer</label>
-              <input type="text" id="filterConsignee" placeholder="e.g. Bilal Sadik, Alemu..." class="w-full mt-1 px-3 py-2 text-xs border border-slate-300 rounded-lg focus:outline-none focus:ring-1 focus:ring-sky-500">
+              <label class="text-[11px] font-bold text-slate-600 uppercase">Consignee / Client Name</label>
+              <input type="text" id="filterConsignee" placeholder="e.g. Abemhut, NOHA..." class="w-full mt-1 px-3 py-2 text-xs border border-slate-300 rounded-lg focus:outline-none focus:ring-1 focus:ring-sky-500">
             </div>
             <div>
-              <label class="text-[11px] font-bold text-slate-600 uppercase">TIN Number</label>
-              <input type="text" id="filterTin" placeholder="e.g. 0107735519..." class="w-full mt-1 px-3 py-2 text-xs border border-slate-300 rounded-lg focus:outline-none focus:ring-1 focus:ring-sky-500">
+              <label class="text-[11px] font-bold text-slate-600 uppercase">TIN / Phone Number</label>
+              <input type="text" id="filterTin" placeholder="e.g. 0107735519, 0951448385..." class="w-full mt-1 px-3 py-2 text-xs border border-slate-300 rounded-lg focus:outline-none focus:ring-1 focus:ring-sky-500">
             </div>
             <div>
               <label class="text-[11px] font-bold text-slate-600 uppercase">Dec #, B/L, Permit or Container</label>
               <input type="text" id="filterBl" placeholder="e.g. 4-006380, ZSN0899, SEKU..." class="w-full mt-1 px-3 py-2 text-xs border border-slate-300 rounded-lg focus:outline-none focus:ring-1 focus:ring-sky-500">
+            </div>
+            <div>
+              <label class="text-[11px] font-bold text-slate-600 uppercase">Mode of Operation</label>
+              <select id="filterModeOperation" class="w-full mt-1 px-3 py-2 text-xs border border-slate-300 rounded-lg focus:outline-none focus:ring-1 focus:ring-sky-500 bg-white">
+                <option value="ALL">All Modes (Unimodal, Multimodal, Intermodal)</option>
+                <option value="Unimodal">Unimodal</option>
+                <option value="Multimodal">Multimodal</option>
+                <option value="Intermodal">Intermodal</option>
+              </select>
+            </div>
+            <div>
+              <label class="text-[11px] font-bold text-slate-600 uppercase">Assigned Staff</label>
+              <select id="filterStaff" class="w-full mt-1 px-3 py-2 text-xs border border-slate-300 rounded-lg focus:outline-none focus:ring-1 focus:ring-sky-500 bg-white">
+                <option value="ALL">All Operations Staff</option>
+                <option value="Imran">Imran (Operations)</option>
+                <option value="Sofia">Sofia (Clearing)</option>
+                <option value="Tofik">Tofik (Transit)</option>
+                <option value="Abera">Abera (Customs)</option>
+                <option value="Kibrom">Kibrom (Finance)</option>
+              </select>
             </div>
             <div>
               <label class="text-[11px] font-bold text-slate-600 uppercase">Dry Port / Customs</label>
@@ -1241,20 +1261,19 @@
               </select>
             </div>
             <div>
-              <label class="text-[11px] font-bold text-slate-600 uppercase">Djibouti Agent</label>
-              <select id="filterDjAgent" class="w-full mt-1 px-3 py-2 text-xs border border-slate-300 rounded-lg focus:outline-none focus:ring-1 focus:ring-sky-500 bg-white">
-                <option value="ALL">All Agents</option>
-                <option value="DJIBODDA TRANSIT">DJIBODDA TRANSIT</option>
-                <option value="NIFAN">NIFAN</option>
-                <option value="MULTI MODAL">MULTI MODAL</option>
-              </select>
-            </div>
-            <div>
               <label class="text-[11px] font-bold text-slate-600 uppercase">Division / Prefix</label>
               <select id="filterDivision" class="w-full mt-1 px-3 py-2 text-xs border border-slate-300 rounded-lg focus:outline-none focus:ring-1 focus:ring-sky-500 bg-white">
                 <option value="ALL">All (ABM &amp; HALAL)</option>
                 <option value="ABM">ABM Operations</option>
                 <option value="HALAL">HALAL Follow-up</option>
+              </select>
+            </div>
+            <div>
+              <label class="text-[11px] font-bold text-slate-600 uppercase">Initial Deposit Status</label>
+              <select id="filterDepositStatus" class="w-full mt-1 px-3 py-2 text-xs border border-slate-300 rounded-lg focus:outline-none focus:ring-1 focus:ring-sky-500 bg-white">
+                <option value="ALL">All Deposit Statuses</option>
+                <option value="WITH_DEPOSIT">Deposit Received</option>
+                <option value="NO_DEPOSIT">No Deposit</option>
               </select>
             </div>
           </div>
@@ -1299,7 +1318,7 @@
             <!-- Right: Search input -->
             <div class="flex items-center gap-2">
               <span class="text-xs text-slate-500 font-semibold">Search:</span>
-              <input type="text" id="tableQuickSearch" onkeyup="handleQuickSearch(event)" placeholder="File Ref, Customs Dec #, B/L..." class="border border-slate-300 rounded px-3 py-1.5 text-xs focus:outline-none focus:ring-1 focus:ring-sky-500 w-56">
+              <input type="text" id="tableQuickSearch" onkeyup="handleQuickSearch(event)" placeholder="Search File Ref, Consignee, Client, TIN..." class="border border-slate-300 rounded px-3 py-1.5 text-xs focus:outline-none focus:ring-1 focus:ring-sky-500 w-64">
             </div>
           </div>
 
@@ -1309,15 +1328,15 @@
               <thead>
                 <tr>
                   <th class="w-12 text-center">NO</th>
-                  <th>FILE REF ↔ CUSTOMS DEC #</th>
-                  <th>CONSIGNEE (አስመጪ)</th>
-                  <th>BILL OF LADING</th>
-                  <th>DJ AGENT / PERMIT</th>
-                  <th>PORT</th>
-                  <th>CONTAINER(S)</th>
-                  <th>STAFF</th>
+                  <th>FILE REF &amp; DIVISION</th>
+                  <th>CONSIGNEE &amp; CLIENT NAME</th>
+                  <th>ASSIGNED STAFF</th>
+                  <th>MODE &amp; MARK</th>
+                  <th>TIN &amp; PHONE</th>
+                  <th>PORT &amp; DJ AGENT</th>
+                  <th>CUSTOMS DEC # / B/L</th>
+                  <th>INITIAL DEPOSIT</th>
                   <th>STATUS</th>
-                  <th>CPO STATUS</th>
                   <th class="text-right">BALANCE (ETB)</th>
                   <th class="text-center w-36">ACTIONS</th>
                 </tr>
@@ -4871,6 +4890,42 @@
             Save Assessment
           </button>
         </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ========================================================================= -->
+  <!-- MODAL: FULL JOB FILE INFORMATION FOLDER SUMMARY -->
+  <!-- ========================================================================= -->
+  <div id="modalJobFullDetails" class="modal-overlay hidden">
+    <div class="modal-content max-w-4xl w-full bg-white rounded-2xl shadow-2xl overflow-hidden border border-slate-200">
+      <!-- Modal Header -->
+      <div class="bg-gradient-to-r from-sky-700 via-sky-800 to-slate-900 px-6 py-4 text-white flex items-center justify-between">
+        <div class="flex items-center gap-3">
+          <div class="w-9 h-9 rounded-xl bg-white/10 flex items-center justify-center font-bold text-sky-200">
+            <i data-lucide="folder-open" class="w-5 h-5"></i>
+          </div>
+          <div>
+            <h3 class="font-extrabold text-base tracking-tight" id="fullJobDetailTitle">Blue Job File Jacket — Full Summary</h3>
+            <p class="text-xs text-sky-200" id="fullJobDetailSub">File Ref No: ABM00250/26</p>
+          </div>
+        </div>
+        <button onclick="closeModal('modalJobFullDetails')" class="w-8 h-8 rounded-full bg-white/10 hover:bg-white/20 flex items-center justify-center text-white font-bold transition">
+          ×
+        </button>
+      </div>
+
+      <!-- Modal Body -->
+      <div class="p-6 max-h-[75vh] overflow-y-auto space-y-5 text-xs text-slate-700" id="fullJobDetailContent">
+        <!-- Loaded dynamically via JS -->
+      </div>
+
+      <!-- Modal Footer -->
+      <div class="px-6 py-3.5 bg-slate-50 border-t border-slate-200 flex items-center justify-between">
+        <div id="fullJobCockpitLink"></div>
+        <button onclick="closeModal('modalJobFullDetails')" class="px-5 py-2 rounded-lg border border-slate-300 bg-white hover:bg-slate-100 font-bold text-slate-700 transition">
+          Close
+        </button>
       </div>
     </div>
   </div>
