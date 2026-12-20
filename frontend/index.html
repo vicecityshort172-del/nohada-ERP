@@ -2963,96 +2963,152 @@
             <h2 class="text-2xl font-bold text-[#0f172a] tracking-tight">File Ref No. Finance Desk</h2>
             <p id="finSelectedJobBar" class="text-xs text-[#64748b] mt-0.5">Select a File Ref No. to manage Client Deposits, Job Expenses, Service Charge &amp; Official Receipt</p>
           </div>
-          <div class="relative min-w-[280px] sm:min-w-[340px]" id="finRefComboboxWrap">
-            <input type="hidden" id="finJobRefSelect" value="">
-            <i data-lucide="search" class="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"></i>
-            <input type="text" id="finRefSearchInput" autocomplete="off"
-              onclick="openFinRefDropdown(true)" onfocus="openFinRefDropdown(true)" oninput="filterFinRefDropdown(false)"
-              placeholder="Search File Ref No. or Consignee..."
-              class="w-full border border-slate-300 rounded-lg pl-9 pr-8 py-2 text-xs font-bold text-slate-800 bg-white focus:outline-none focus:border-[#0284c7] focus:ring-1 focus:ring-[#0284c7]">
-            <button type="button" onclick="toggleFinRefDropdown()" class="absolute right-2 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700 p-1 cursor-pointer">
-              <i data-lucide="chevron-down" class="w-4 h-4"></i>
+          <div class="flex flex-wrap items-center gap-2">
+            <div class="relative min-w-[260px] sm:min-w-[320px]" id="finRefComboboxWrap">
+              <input type="hidden" id="finJobRefSelect" value="">
+              <i data-lucide="search" class="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"></i>
+              <input type="text" id="finRefSearchInput" autocomplete="off"
+                onclick="openFinRefDropdown(true)" onfocus="openFinRefDropdown(true)" oninput="filterFinRefDropdown(false)"
+                placeholder="Search File Ref No. or Consignee..."
+                class="w-full border border-slate-300 rounded-lg pl-9 pr-8 py-2 text-xs font-bold text-slate-800 bg-white focus:outline-none focus:border-[#0284c7] focus:ring-1 focus:ring-[#0284c7]">
+              <button type="button" onclick="toggleFinRefDropdown()" class="absolute right-2 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700 p-1 cursor-pointer">
+                <i data-lucide="chevron-down" class="w-4 h-4"></i>
+              </button>
+              <div id="finRefDropdown" class="hidden absolute z-50 left-0 right-0 mt-1 bg-white border border-slate-200 rounded-lg shadow-xl max-h-64 overflow-y-auto divide-y divide-slate-100"></div>
+            </div>
+            <button type="button" onclick="const jid=document.getElementById('finJobRefSelect')?.value; if(jid) loadJobCockpit(jid); else alert('Please select a File Ref No. first.');" class="px-3.5 py-2 bg-white border border-slate-300 hover:bg-slate-50 text-slate-700 rounded-lg text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer shadow-2xs">
+              <i data-lucide="sliders-horizontal" class="w-3.5 h-3.5 text-[#0284c7]"></i>
+              <span>Open Cockpit</span>
             </button>
-            <div id="finRefDropdown" class="hidden absolute z-50 left-0 right-0 mt-1 bg-white border border-slate-200 rounded-lg shadow-xl max-h-64 overflow-y-auto divide-y divide-slate-100"></div>
           </div>
         </div>
 
-        <!-- Selected File 3 Summary Cards (Matching Overview Style) -->
-        <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
-          <div class="bg-white border border-slate-200 rounded-xl p-5 shadow-2xs flex items-center justify-between">
-            <div>
-              <span class="text-xs font-medium text-slate-500 block">Total Operating Deposit</span>
-              <strong id="finDeskCash" class="text-2xl font-bold text-slate-900 mt-1 block tabular-nums">0.00 ETB</strong>
+        <!-- Selected File 4 Matching KPI Summary Cards (100% Parity with Cockpit) -->
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+          <div class="bg-white border border-slate-200 rounded-xl p-5 shadow-2xs flex items-center justify-between gap-2">
+            <div class="min-w-0">
+              <span class="text-xs font-medium text-slate-500 block">Total Deposits</span>
+              <strong id="finDeskCash" class="text-xl font-bold text-slate-900 mt-1 block tabular-nums">0.00 ETB</strong>
+              <span id="finDeskCashSub" class="text-[10px] text-slate-400 mt-0.5 block">Op. Cash + CPO Guarantee</span>
             </div>
-            <div class="w-10 h-10 rounded-xl bg-sky-50 text-[#0284c7] flex items-center justify-center font-bold">
+            <div class="w-10 h-10 rounded-xl bg-sky-50 text-[#0284c7] flex items-center justify-center font-bold shrink-0">
               <i data-lucide="wallet" class="w-5 h-5"></i>
             </div>
           </div>
 
-          <div class="bg-white border border-slate-200 rounded-xl p-5 shadow-2xs flex items-center justify-between">
-            <div>
-              <span class="text-xs font-medium text-slate-500 block">Total Disbursed Expense</span>
-              <strong id="finDeskExp" class="text-2xl font-bold text-rose-700 mt-1 block tabular-nums">0.00 ETB</strong>
+          <div class="bg-white border border-slate-200 rounded-xl p-5 shadow-2xs flex items-center justify-between gap-2">
+            <div class="min-w-0">
+              <span class="text-xs font-medium text-slate-500 block">Total Disbursed + Fees</span>
+              <strong id="finDeskExp" class="text-xl font-bold text-rose-700 mt-1 block tabular-nums">0.00 ETB</strong>
+              <span id="finDeskExpSub" class="text-[10px] text-slate-400 mt-0.5 block">Expenses + S. Charge + Office</span>
             </div>
-            <div class="w-10 h-10 rounded-xl bg-rose-50 text-rose-600 flex items-center justify-center font-bold">
+            <div class="w-10 h-10 rounded-xl bg-rose-50 text-rose-600 flex items-center justify-center font-bold shrink-0">
               <i data-lucide="receipt" class="w-5 h-5"></i>
             </div>
           </div>
 
-          <div class="bg-white border border-slate-200 rounded-xl p-5 shadow-2xs flex items-center justify-between">
-            <div>
-              <span class="text-xs font-medium text-slate-500 block">Net Reconciled Balance</span>
-              <strong id="finDeskBal" class="text-2xl font-bold text-[#0284c7] mt-1 block tabular-nums">0.00 ETB</strong>
+          <div id="finDeskBalCard" class="bg-white border border-slate-200 rounded-xl p-5 shadow-2xs flex flex-col justify-between gap-1.5">
+            <div class="flex items-center justify-between gap-2">
+              <span class="text-xs font-medium text-slate-600">Net Reconciled Balance</span>
+              <span id="finDeskBalStatus" class="badge-pill badge-paid text-[10px]">SETTLED</span>
             </div>
-            <div class="w-10 h-10 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center font-bold">
-              <i data-lucide="scale" class="w-5 h-5"></i>
+            <strong id="finDeskBal" class="text-xl font-bold text-[#0284c7] block tabular-nums">0.00 ETB</strong>
+            <span id="finDeskBalHint" class="text-[10px] text-slate-400 block">All balances reconciled</span>
+          </div>
+
+          <div class="bg-white border border-slate-200 rounded-xl p-5 shadow-2xs flex items-center justify-between gap-2">
+            <div class="min-w-0">
+              <span class="text-xs font-medium text-slate-500 block">Held CPO Guarantees</span>
+              <strong id="finDeskCpo" class="text-xl font-bold text-amber-700 mt-1 block tabular-nums">0.00 ETB</strong>
+              <span id="finDeskCpoSub" class="text-[10px] text-slate-400 mt-0.5 block">0 Held · 0 Returned</span>
+            </div>
+            <div class="w-10 h-10 rounded-xl bg-amber-50 text-amber-600 flex items-center justify-center font-bold shrink-0">
+              <i data-lucide="shield-check" class="w-5 h-5"></i>
             </div>
           </div>
         </div>
 
-        <!-- 1. TOP SECTION: CLIENT DEPOSITS & CPO GUARANTEES -->
+        <!-- 1. TOP SECTION: CLIENT DEPOSITS & CPO GUARANTEES (FULL 8 COLUMNS MATCHING COCKPIT) -->
         <div class="bg-white border border-slate-200 rounded-xl shadow-2xs overflow-hidden">
-          <div class="px-5 py-3.5 bg-slate-50 border-b border-slate-200 flex items-center justify-between">
+          <div class="px-5 py-3.5 bg-slate-50 border-b border-slate-200 flex items-center justify-between gap-3">
             <div>
               <h3 class="text-sm font-bold text-slate-900">1. Client Deposits &amp; CPO Guarantees</h3>
-              <p class="text-[11px] text-slate-500">Operational cash advances and bank security CPOs received on this File Ref No.</p>
+              <p class="text-[11px] text-slate-500">Operational cash advances and bank security CPOs received on this File Ref No. (synced live with Cockpit)</p>
             </div>
-            <button type="button" onclick="finDeskAction('deposit')" class="px-4 py-2 bg-[#0284c7] hover:bg-[#0369a1] text-white rounded-lg text-xs font-bold cursor-pointer">+ Add Deposit / CPO</button>
+            <button type="button" onclick="finDeskAction('deposit')" class="px-4 py-2 bg-[#0284c7] hover:bg-[#0369a1] text-white rounded-lg text-xs font-bold cursor-pointer whitespace-nowrap">+ Add Deposit / CPO</button>
           </div>
           <div class="overflow-x-auto">
             <table class="w-full text-left border-collapse text-xs">
-              <thead><tr class="bg-slate-50 border-b border-slate-200 text-[10px] font-bold uppercase text-slate-500"><th class="py-2.5 px-4">Date / Bank</th><th class="py-2.5 px-4">Category</th><th class="py-2.5 px-4 text-right">Amount</th><th class="py-2.5 px-4 text-center">Status</th></tr></thead>
-              <tbody id="finDeskDepositsBody" class="divide-y divide-slate-100"><tr><td colspan="4" class="py-6 text-center text-slate-400">Select a File Ref No. above</td></tr></tbody>
+              <thead>
+                <tr class="bg-slate-50 border-b border-slate-200 text-[10px] font-bold uppercase text-slate-500">
+                  <th class="py-2.5 px-3">Date</th>
+                  <th class="py-2.5 px-3">Type</th>
+                  <th class="py-2.5 px-3">Bank &amp; Deposited By</th>
+                  <th class="py-2.5 px-3 text-right">Amount (ETB)</th>
+                  <th class="py-2.5 px-3">Purpose &amp; Receipt</th>
+                  <th class="py-2.5 px-3">Status</th>
+                  <th class="py-2.5 px-3">Return Details</th>
+                  <th class="py-2.5 px-3 text-center">Action</th>
+                </tr>
+              </thead>
+              <tbody id="finDeskDepositsBody" class="divide-y divide-slate-100"><tr><td colspan="8" class="py-6 text-center text-slate-400">Select a File Ref No. above</td></tr></tbody>
             </table>
           </div>
         </div>
 
-        <!-- 2. MIDDLE SECTION: DISBURSED JOB EXPENSES -->
+        <!-- 2. MIDDLE SECTION: DISBURSED JOB EXPENSES (FULL 7 COLUMNS MATCHING COCKPIT) -->
         <div class="bg-white border border-slate-200 rounded-xl shadow-2xs overflow-hidden">
-          <div class="px-5 py-3.5 bg-slate-50 border-b border-slate-200 flex items-center justify-between">
+          <div class="px-5 py-3.5 bg-slate-50 border-b border-slate-200 flex items-center justify-between gap-3">
             <div>
               <h3 class="text-sm font-bold text-slate-900">2. Disbursed Job Expenses</h3>
-              <p class="text-[11px] text-slate-500">Port charges, clearing commissions, delivery order &amp; customs expenses</p>
+              <p class="text-[11px] text-slate-500">Port charges, clearing commissions, delivery order, transport, customs expenses &amp; billed fees</p>
             </div>
-            <button type="button" onclick="finDeskAction('expense')" class="px-4 py-2 bg-[#0284c7] hover:bg-[#0369a1] text-white rounded-lg text-xs font-bold cursor-pointer">+ Add Job Expense</button>
+            <button type="button" onclick="finDeskAction('expense')" class="px-4 py-2 bg-[#0284c7] hover:bg-[#0369a1] text-white rounded-lg text-xs font-bold cursor-pointer whitespace-nowrap">+ Add Job Expense</button>
           </div>
           <div class="overflow-x-auto">
             <table class="w-full text-left border-collapse text-xs">
-              <thead><tr class="bg-slate-50 border-b border-slate-200 text-[10px] font-bold uppercase text-slate-500"><th class="py-2.5 px-4">Date / Category</th><th class="py-2.5 px-4">Description</th><th class="py-2.5 px-4 text-right">Amount (ETB)</th></tr></thead>
-              <tbody id="finDeskExpensesBody" class="divide-y divide-slate-100"><tr><td colspan="3" class="py-6 text-center text-slate-400">Select a File Ref No. above</td></tr></tbody>
+              <thead>
+                <tr class="bg-slate-50 border-b border-slate-200 text-[10px] font-bold uppercase text-slate-500">
+                  <th class="py-2.5 px-3">Date</th>
+                  <th class="py-2.5 px-3">Category</th>
+                  <th class="py-2.5 px-3">Description &amp; Receipt</th>
+                  <th class="py-2.5 px-3">Container Ref</th>
+                  <th class="py-2.5 px-3">Paid To / Receipt #</th>
+                  <th class="py-2.5 px-3">Currency / FX</th>
+                  <th class="py-2.5 px-3 text-right">Amount (ETB)</th>
+                </tr>
+              </thead>
+              <tbody id="finDeskExpensesBody" class="divide-y divide-slate-100"><tr><td colspan="7" class="py-6 text-center text-slate-400">Select a File Ref No. above</td></tr></tbody>
             </table>
           </div>
         </div>
 
-        <!-- 3. BOTTOM SECTION: IMPORT TAX, SERVICE CHARGE & OFFICIAL RECEIPT -->
-        <div class="bg-white border border-slate-200 rounded-xl p-5 shadow-2xs flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-          <div>
-            <h3 class="text-sm font-bold text-slate-900">3. Service Charge, Import Tax &amp; Official Settlement Receipt</h3>
-            <p class="text-xs text-slate-500 mt-0.5">Service Charge &amp; Import Tax are billed as expenses against the File Ref No. before printing the final Proforma/Receipt.</p>
+        <!-- 3. BOTTOM SECTION: CUSTOMS TAX, SERVICE CHARGE & OFFICIAL RECEIPT -->
+        <div class="bg-white border border-slate-200 rounded-xl p-5 shadow-2xs space-y-4">
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
+            <div class="bg-slate-50 border border-slate-200 rounded-lg px-3.5 py-2.5 flex items-center justify-between">
+              <span class="text-slate-500 font-semibold">Customs Tax (Cash)</span>
+              <strong id="finDeskCustomsTax" class="text-slate-900 font-extrabold tabular-nums">0.00 ETB</strong>
+            </div>
+            <div class="bg-slate-50 border border-slate-200 rounded-lg px-3.5 py-2.5 flex items-center justify-between">
+              <span class="text-slate-500 font-semibold">Service Charge (S. Charge)</span>
+              <strong id="finDeskServiceCharge" class="text-slate-900 font-extrabold tabular-nums">0.00 ETB</strong>
+            </div>
+            <div class="bg-slate-50 border border-slate-200 rounded-lg px-3.5 py-2.5 flex items-center justify-between">
+              <span class="text-slate-500 font-semibold">Office Charge</span>
+              <strong id="finDeskOfficeCharge" class="text-slate-900 font-extrabold tabular-nums">0.00 ETB</strong>
+            </div>
           </div>
-          <div class="flex flex-wrap items-center gap-2.5">
-            <button type="button" onclick="finDeskAction('billing')" class="px-4 py-2.5 bg-white border border-slate-300 hover:bg-slate-50 text-slate-800 rounded-lg text-xs font-bold cursor-pointer">Service Charge / Invoice</button>
-            <button type="button" onclick="finDeskAction('print')" class="px-5 py-2.5 bg-[#0284c7] hover:bg-[#0369a1] text-white rounded-lg text-xs font-bold cursor-pointer inline-flex items-center gap-1.5"><i data-lucide="printer" class="w-4 h-4"></i> Print Official Receipt</button>
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-t border-slate-100 pt-3">
+            <div>
+              <h3 class="text-sm font-bold text-slate-900">3. Service Charge, Import Tax &amp; Official Settlement Receipt</h3>
+              <p class="text-xs text-slate-500 mt-0.5">All edits sync instantly with Cockpit, CPO Registry, Client Balances &amp; Official Statement.</p>
+            </div>
+            <div class="flex flex-wrap items-center gap-2.5">
+              <button type="button" onclick="finDeskAction('tax')" class="px-4 py-2.5 bg-white border border-slate-300 hover:bg-slate-50 text-slate-800 rounded-lg text-xs font-bold cursor-pointer">Edit Customs Tax</button>
+              <button type="button" onclick="finDeskAction('billing')" class="px-4 py-2.5 bg-white border border-slate-300 hover:bg-slate-50 text-slate-800 rounded-lg text-xs font-bold cursor-pointer">Service Charge / Invoice</button>
+              <button type="button" onclick="finDeskAction('print')" class="px-5 py-2.5 bg-[#0284c7] hover:bg-[#0369a1] text-white rounded-lg text-xs font-bold cursor-pointer inline-flex items-center gap-1.5"><i data-lucide="printer" class="w-4 h-4"></i> Print Official Receipt</button>
+            </div>
           </div>
         </div>
       </div>

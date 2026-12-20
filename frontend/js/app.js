@@ -753,6 +753,7 @@ async function loadJobCockpit(jobId) {
 
     const job = await res.json();
     activeCockpitJob = job;
+    selectedFinDeskJobId = job.id;
 
     // Switch view
     switchView('cockpit');
@@ -1811,6 +1812,9 @@ async function submitAssessmentUpdate() {
       closeModal('modalEditAssessment');
       renderCockpitTaxAssessment(activeCockpitJob);
       renderCockpitStepper(activeCockpitJob);
+      if (!document.getElementById('view-finance-desk')?.classList.contains('hidden')) {
+        await selectFinJobRef(activeCockpitJob.id, true);
+      }
       alert('✅ Customs Assessment Notice updated successfully!');
     }
   } catch (e) {
@@ -1935,10 +1939,8 @@ async function confirmReturnCpo() {
     if (res.ok) {
       closeModal('modalReturnCpo');
       showToast(`✅ CPO Guarantee successfully recorded as RETURNED to ${returnedTo}!`, 'success');
-      if (activeCockpitJob) {
-        await loadJobCockpit(activeCockpitJob.id);
-      }
-      await loadDashboardData();
+      const targetJobId = activeCockpitJob?.id || selectedFinDeskJobId;
+      await refreshActiveFinanceViews(targetJobId);
       await loadCpoTable();
     } else {
       showToast('Failed to update CPO status.', 'error');
@@ -2112,7 +2114,14 @@ async function submitNewExpense() {
     return;
   }
 
-  const jobId = activeCockpitJob ? activeCockpitJob.id : 'ABM00240-26';
+  const finVisible = !document.getElementById('view-finance-desk')?.classList.contains('hidden');
+  const jobId = finVisible
+    ? (document.getElementById('finJobRefSelect')?.value || activeCockpitJob?.id || '')
+    : (activeCockpitJob?.id || document.getElementById('finJobRefSelect')?.value || '');
+  if (!jobId) {
+    alert('Please select a File Ref No. first.');
+    return;
+  }
   isSubmittingExpense = true;
 
   try {
@@ -2136,10 +2145,7 @@ async function submitNewExpense() {
       clearAttachment('expense');
       closeModal('modalAddExpense');
       showToast('✅ Job Expense successfully added! Net balance automatically updated.', 'success');
-      if (activeCockpitJob) {
-        await loadJobCockpit(activeCockpitJob.id);
-      }
-      await loadDashboardData();
+      await refreshActiveFinanceViews(jobId);
     }
   } catch (err) {
     console.error('Error adding expense:', err);
@@ -2211,7 +2217,10 @@ async function submitNewDeposit() {
     return;
   }
 
-  const jobId = activeCockpitJob?.id || document.getElementById('finJobRefSelect')?.value || '';
+  const finVisible = !document.getElementById('view-finance-desk')?.classList.contains('hidden');
+  const jobId = finVisible
+    ? (document.getElementById('finJobRefSelect')?.value || activeCockpitJob?.id || '')
+    : (activeCockpitJob?.id || document.getElementById('finJobRefSelect')?.value || '');
   if (!jobId) {
     alert('Please select a File Ref No. first.');
     return;
@@ -2232,13 +2241,7 @@ async function submitNewDeposit() {
       clearAttachment('deposit');
       closeModal('modalAddDeposit');
       showToast(`✅ Client Deposit (${depositedBy}) successfully registered!`, 'success');
-      const finViewVisible = !document.getElementById('view-finance-desk')?.classList.contains('hidden');
-      if (finViewVisible) {
-        await selectFinJobRef(jobId, true);
-      } else {
-        await loadJobCockpit(jobId);
-      }
-      await loadDashboardData();
+      await refreshActiveFinanceViews(jobId);
     }
   } catch (err) {
     console.error('Error adding deposit:', err);
@@ -2909,6 +2912,63 @@ function filterFinRefDropdown(forceAll = false) {
   if (!forceAll) dd.classList.remove('hidden');
 }
 
+function computeJobFinancials(job) {
+  const depositsList = job?.deposits || [];
+  const expensesList = job?.expenses || [];
+
+  const totalDeposits = depositsList.reduce((s, d) => s + (Number(d.amount) || 0), 0);
+  const operatingCash = depositsList
+    .filter(d => d.category === 'OPERATIONAL_CASH')
+    .reduce((s, d) => s + (Number(d.amount) || 0), 0);
+  const cpos = depositsList.filter(d => d.category === 'GUARANTEE_CPO');
+  const heldCpos = cpos.filter(d => d.status !== 'RETURNED');
+  const returnedCpos = cpos.filter(d => d.status === 'RETURNED');
+  const heldCpoTotal = heldCpos.reduce((s, d) => s + (Number(d.amount) || 0), 0);
+
+  const expSum = expensesList.reduce((s, e) => s + (Number(e.amount) || 0), 0);
+  const serviceCharge = Number(job?.billing?.serviceChargeEtb || 0);
+  const officeCharge = Number(job?.billing?.officeChargeEtb || 0);
+  const totalDisbursed = expSum + serviceCharge + officeCharge;
+  const netBalance = totalDeposits - totalDisbursed;
+
+  let customsTax = Number(job?.declaration?.taxBreakdown?.totalTaxPaid || job?.declaration?.customsTaxTotal || 0);
+  if (!customsTax) {
+    customsTax = expensesList
+      .filter(e => (e.category || '').toLowerCase().includes('customs'))
+      .reduce((s, e) => s + (Number(e.amount) || 0), 0);
+  }
+
+  return {
+    depositsList,
+    expensesList,
+    totalDeposits,
+    operatingCash,
+    cpos,
+    heldCpoTotal,
+    heldCpoCount: heldCpos.length,
+    returnedCpoCount: returnedCpos.length,
+    expSum,
+    serviceCharge,
+    officeCharge,
+    totalDisbursed,
+    netBalance,
+    customsTax
+  };
+}
+
+async function refreshActiveFinanceViews(jobId) {
+  const finVisible = !document.getElementById('view-finance-desk')?.classList.contains('hidden');
+  const cockpitVisible = !document.getElementById('view-cockpit')?.classList.contains('hidden');
+  if (jobId) {
+    if (finVisible) await selectFinJobRef(jobId, true);
+    else if (cockpitVisible) await loadJobCockpit(jobId);
+  }
+  await loadDashboardData();
+  if (!document.getElementById('view-cpo')?.classList.contains('hidden')) await loadCpoTable();
+  if (!document.getElementById('view-clients')?.classList.contains('hidden')) await loadClientsSummary();
+  if (!document.getElementById('view-invoices')?.classList.contains('hidden')) await loadInvoicesView();
+}
+
 async function selectFinJobRef(jobId, closeDd = true) {
   selectedFinDeskJobId = jobId;
   const hidden = document.getElementById('finJobRefSelect');
@@ -2927,50 +2987,161 @@ async function selectFinJobRef(jobId, closeDd = true) {
     if (inp) inp.value = selectedFinDeskLabel;
 
     const fmt = (v) => `${Number(v || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} ETB`;
-    const fs = job.financialSummary || {};
-    const cash = Number(fs.totalOperatingCash || 0);
-    const exp = Number(fs.totalBilled ?? fs.totalExpenses ?? 0);
-    const bal = cash - exp;
-    const cpo = (job.deposits || []).filter(d => d.category === 'GUARANTEE_CPO' && d.status !== 'RETURNED').reduce((s, d) => s + Number(d.amount || 0), 0);
+    const f = computeJobFinancials(job);
 
     const bar = document.getElementById('finSelectedJobBar');
-    if (bar) bar.innerHTML = `Active File: <strong class="text-[#0284c7]">${escapeHtml(job.fileRefNumber)}</strong> · Consignee: <strong>${escapeHtml(job.consignee?.name || 'N/A')}</strong> · B/L: ${escapeHtml(job.blNumber || 'PENDING')}`;
-    if (document.getElementById('finDeskCash')) document.getElementById('finDeskCash').textContent = fmt(cash);
-    if (document.getElementById('finDeskExp')) document.getElementById('finDeskExp').textContent = fmt(exp);
-    if (document.getElementById('finDeskBal')) document.getElementById('finDeskBal').textContent = `${bal > 0 ? '+' : ''}${fmt(bal)}`;
-    if (document.getElementById('finDeskCpo')) document.getElementById('finDeskCpo').textContent = fmt(cpo);
+    if (bar) {
+      bar.innerHTML = `Active File: <strong class="text-[#0284c7]">${escapeHtml(job.fileRefNumber)}</strong> · Consignee: <strong>${escapeHtml(job.consignee?.name || 'N/A')}</strong> · B/L: ${escapeHtml(job.blNumber || 'PENDING')} · Port: ${escapeHtml(job.operationPort || 'MOJ')}`;
+    }
 
+    // 4 Matching KPI Summary Cards (100% Parity with Cockpit)
+    if (document.getElementById('finDeskCash')) document.getElementById('finDeskCash').textContent = fmt(f.totalDeposits);
+    if (document.getElementById('finDeskCashSub')) document.getElementById('finDeskCashSub').textContent = `Op. Cash: ${f.operatingCash.toLocaleString('en-US')} · CPO: ${f.cpos.reduce((s, d) => s + (Number(d.amount) || 0), 0).toLocaleString('en-US')} ETB`;
+    if (document.getElementById('finDeskExp')) document.getElementById('finDeskExp').textContent = fmt(f.totalDisbursed);
+    if (document.getElementById('finDeskExpSub')) document.getElementById('finDeskExpSub').textContent = `Exp: ${f.expSum.toLocaleString('en-US')} · Fees: ${(f.serviceCharge + f.officeCharge).toLocaleString('en-US')} ETB`;
+    if (document.getElementById('finDeskBal')) document.getElementById('finDeskBal').textContent = `${f.netBalance > 0 ? '+' : ''}${fmt(f.netBalance)}`;
+    if (document.getElementById('finDeskCpo')) document.getElementById('finDeskCpo').textContent = fmt(f.heldCpoTotal);
+    if (document.getElementById('finDeskCpoSub')) document.getElementById('finDeskCpoSub').textContent = `${f.heldCpoCount} Held · ${f.returnedCpoCount} Returned`;
+
+    const balStatusEl = document.getElementById('finDeskBalStatus');
+    const balCardEl = document.getElementById('finDeskBalCard');
+    const balHintEl = document.getElementById('finDeskBalHint');
+    if (f.netBalance < 0) {
+      if (balStatusEl) { balStatusEl.textContent = 'CLIENT OWES NOHADA'; balStatusEl.className = 'badge-pill badge-due text-[10px]'; }
+      if (balCardEl) balCardEl.className = 'bg-white border-2 border-red-300 rounded-xl p-5 shadow-2xs flex flex-col justify-between gap-1.5 bg-red-50/40';
+      if (balHintEl) balHintEl.textContent = `Client must settle ${Math.abs(f.netBalance).toLocaleString()} ETB to close file`;
+    } else if (f.netBalance > 0) {
+      if (balStatusEl) { balStatusEl.textContent = 'REFUNDABLE TO CLIENT'; balStatusEl.className = 'badge-pill badge-credit text-[10px]'; }
+      if (balCardEl) balCardEl.className = 'bg-white border-2 border-sky-300 rounded-xl p-5 shadow-2xs flex flex-col justify-between gap-1.5 bg-sky-50/40';
+      if (balHintEl) balHintEl.textContent = `Client has ${f.netBalance.toLocaleString()} ETB credit balance`;
+    } else {
+      if (balStatusEl) { balStatusEl.textContent = 'SETTLED'; balStatusEl.className = 'badge-pill badge-paid text-[10px]'; }
+      if (balCardEl) balCardEl.className = 'bg-white border border-slate-200 rounded-xl p-5 shadow-2xs flex flex-col justify-between gap-1.5';
+      if (balHintEl) balHintEl.textContent = 'All balances reconciled';
+    }
+
+    // Bottom Summary Strip (Customs Tax, Service Charge, Office Charge)
+    if (document.getElementById('finDeskCustomsTax')) document.getElementById('finDeskCustomsTax').textContent = fmt(f.customsTax);
+    if (document.getElementById('finDeskServiceCharge')) document.getElementById('finDeskServiceCharge').textContent = fmt(f.serviceCharge);
+    if (document.getElementById('finDeskOfficeCharge')) document.getElementById('finDeskOfficeCharge').textContent = fmt(f.officeCharge);
+
+    // 1. Full 8-Column Deposits & CPO Table (Identical to Cockpit)
     const depBody = document.getElementById('finDeskDepositsBody');
     if (depBody) {
-      const deps = job.deposits || [];
-      depBody.innerHTML = deps.length === 0
-        ? `<tr><td colspan="4" class="py-5 text-center text-slate-400">No deposits or CPOs recorded for this file.</td></tr>`
-        : deps.map(dep => `
-          <tr class="hover:bg-slate-50">
-            <td class="py-2 px-3">
-              <div class="font-semibold text-slate-800">${escapeHtml(dep.bank || 'Bank')}</div>
-              <div class="text-[10px] text-slate-400">${dep.date || '—'} · <span class="font-semibold text-sky-700">${escapeHtml(dep.depositedBy || 'By Nohada')}</span></div>
-            </td>
-            <td class="py-2 px-3">${dep.category === 'GUARANTEE_CPO' ? '<span class="px-1.5 py-0.5 rounded bg-amber-50 text-amber-700 font-bold text-[10px]">CPO</span>' : '<span class="px-1.5 py-0.5 rounded bg-emerald-50 text-emerald-700 font-bold text-[10px]">CASH</span>'}</td>
-            <td class="py-2 px-3 text-right font-bold tabular-nums">${fmt(dep.amount)}</td>
-            <td class="py-2 px-3 text-center">${dep.status || 'HELD'}</td>
-          </tr>
-        `).join('');
+      depBody.innerHTML = f.depositsList.length === 0
+        ? `<tr><td colspan="8" class="py-6 text-center text-slate-400 italic">No deposit or CPO records for this file.</td></tr>`
+        : f.depositsList.map(dep => {
+          const isHeld = dep.status === 'HELD';
+          const statusBadge = isHeld
+            ? '<span class="badge-pill badge-held">🟡 HELD AT BANK</span>'
+            : (dep.category === 'GUARANTEE_CPO'
+              ? '<span class="badge-pill badge-paid">🟢 RETURNED TO CLIENT</span>'
+              : '<span class="badge-pill badge-paid">ACTIVE</span>');
+          const actionBtn = isHeld && dep.category === 'GUARANTEE_CPO'
+            ? `<button type="button" onclick="openReturnCpoModalByCpoId('${dep.id}')" class="bg-amber-600 hover:bg-amber-700 text-white font-bold text-xs px-2.5 py-1 rounded shadow-xs inline-flex items-center gap-1 cursor-pointer">
+                <i data-lucide="corner-up-left" class="w-3 h-3"></i>
+                <span>Return CPO</span>
+              </button>`
+            : `<span class="text-[11px] text-slate-400 font-semibold">Settled</span>`;
+          const returnDetails = dep.returnedTo
+            ? `<div class="text-[11px] text-emerald-800 font-bold">To: ${escapeHtml(dep.returnedTo)}</div>
+               <div class="text-[10px] text-slate-500">Date: ${escapeHtml(dep.returnDate || '')}</div>`
+            : `<span class="text-[11px] text-slate-400 italic">${dep.category === 'GUARANTEE_CPO' ? 'Held in Vault' : '—'}</span>`;
+          const depAttachBtn = dep.attachment?.dataUrl
+            ? `<button type="button" onclick="openViewAttachmentModal('deposit', '${dep.id}')" class="mt-1 inline-flex items-center gap-1 text-[10px] font-bold text-sky-700 bg-sky-50 hover:bg-sky-100 border border-sky-200 px-2 py-0.5 rounded transition cursor-pointer">
+                 <i data-lucide="image" class="w-3 h-3"></i>
+                 <span>View Receipt</span>
+               </button>`
+            : '';
+
+          return `
+            <tr class="hover:bg-slate-50">
+              <td class="py-2.5 px-3 font-semibold text-slate-700 text-xs whitespace-nowrap">${escapeHtml(dep.date || '—')}</td>
+              <td class="py-2.5 px-3"><span class="font-bold text-xs ${dep.category === 'GUARANTEE_CPO' ? 'text-amber-800' : 'text-sky-800'}">${escapeHtml(dep.type || (dep.category === 'GUARANTEE_CPO' ? 'CPO' : 'CASH'))}</span></td>
+              <td class="py-2.5 px-3">
+                <span class="bg-slate-100 text-slate-800 px-2 py-0.5 rounded text-xs font-semibold">${escapeHtml(dep.bank || 'Bank')}</span>
+                <div class="text-[10px] font-semibold text-sky-700 mt-0.5">${escapeHtml(dep.depositedBy || 'By Nohada')}</div>
+              </td>
+              <td class="py-2.5 px-3 text-right font-black text-slate-900 text-xs tabular-nums whitespace-nowrap">${fmt(dep.amount)}</td>
+              <td class="py-2.5 px-3">
+                <div class="text-xs text-slate-600">${escapeHtml(dep.purpose || '—')}</div>
+                ${depAttachBtn}
+              </td>
+              <td class="py-2.5 px-3 whitespace-nowrap">${statusBadge}</td>
+              <td class="py-2.5 px-3">${returnDetails}</td>
+              <td class="py-2.5 px-3 text-center whitespace-nowrap">${actionBtn}</td>
+            </tr>
+          `;
+        }).join('');
     }
 
+    // 2. Full 7-Column Disbursed Job Expenses Table (+ Service / Office Charge rows)
     const expBody = document.getElementById('finDeskExpensesBody');
     if (expBody) {
-      const exps = job.expenses || [];
-      expBody.innerHTML = exps.length === 0
-        ? `<tr><td colspan="3" class="py-5 text-center text-slate-400">No job expenses recorded for this file.</td></tr>`
-        : exps.map(e => `
+      const rows = f.expensesList.map(e => {
+        const cur = e.currency || 'ETB';
+        const fxInfo = cur !== 'ETB'
+          ? `<div class="text-[11px] font-bold text-indigo-700">${Number(e.originalAmount || 0).toLocaleString()} ${escapeHtml(cur)}</div>
+             <div class="text-[10px] text-slate-400">Rate: ${Number(e.exchangeRate || 1)}</div>`
+          : `<span class="text-[11px] text-slate-400">ETB</span>`;
+        const attachBtn = e.attachment?.dataUrl
+          ? `<button type="button" onclick="openViewAttachmentModal('expense', '${e.id}')" class="mt-1 inline-flex items-center gap-1 text-[10px] font-bold text-sky-700 bg-sky-50 hover:bg-sky-100 border border-sky-200 px-2 py-0.5 rounded transition cursor-pointer">
+               <i data-lucide="image" class="w-3 h-3"></i>
+               <span>View Receipt</span>
+             </button>`
+          : '';
+        return `
           <tr class="hover:bg-slate-50">
-            <td class="py-2 px-3"><div class="font-semibold text-slate-800">${escapeHtml(e.category || 'Expense')}</div><div class="text-[10px] text-slate-400">${e.date || '—'}</div></td>
-            <td class="py-2 px-3 text-slate-600">${escapeHtml(e.description || '—')}</td>
-            <td class="py-2 px-3 text-right font-bold text-rose-700 tabular-nums">${fmt(e.amount)}</td>
+            <td class="py-2.5 px-3 font-semibold text-slate-700 whitespace-nowrap">${escapeHtml(e.date || '—')}</td>
+            <td class="py-2.5 px-3"><span class="px-2 py-0.5 rounded bg-slate-100 text-slate-800 text-[10px] font-bold">${escapeHtml(e.category || 'Expense')}</span></td>
+            <td class="py-2.5 px-3">
+              <div class="text-xs text-slate-700">${escapeHtml(e.description || '—')}</div>
+              ${attachBtn}
+            </td>
+            <td class="py-2.5 px-3 font-mono text-[11px] text-slate-600">${escapeHtml(e.containerRef || '—')}</td>
+            <td class="py-2.5 px-3">
+              <div class="text-xs font-semibold text-slate-700">${escapeHtml(e.paidTo || '—')}</div>
+              ${e.receiptNo ? `<div class="text-[10px] font-mono text-slate-400">${escapeHtml(e.receiptNo)}</div>` : ''}
+            </td>
+            <td class="py-2.5 px-3">${fxInfo}</td>
+            <td class="py-2.5 px-3 text-right font-bold text-rose-700 tabular-nums whitespace-nowrap">${fmt(e.amount)}</td>
           </tr>
-        `).join('');
+        `;
+      });
+
+      if (f.serviceCharge > 0) {
+        rows.push(`
+          <tr class="bg-sky-50/40">
+            <td class="py-2 px-3 text-slate-500">${escapeHtml(job.billing?.invoiceDate || '—')}</td>
+            <td class="py-2 px-3"><span class="px-2 py-0.5 rounded bg-sky-100 text-[#0284c7] text-[10px] font-bold">Service Charge</span></td>
+            <td class="py-2 px-3 font-semibold text-slate-700">Nohada Agency Service Charge (S. Charge)</td>
+            <td class="py-2 px-3 text-slate-400">—</td>
+            <td class="py-2 px-3 text-slate-500 font-mono text-[10px]">${escapeHtml(job.billing?.invoiceNo || 'Invoice')}</td>
+            <td class="py-2 px-3 text-slate-400 text-[11px]">ETB</td>
+            <td class="py-2 px-3 text-right font-bold text-rose-700 tabular-nums whitespace-nowrap">${fmt(f.serviceCharge)}</td>
+          </tr>
+        `);
+      }
+      if (f.officeCharge > 0) {
+        rows.push(`
+          <tr class="bg-sky-50/40">
+            <td class="py-2 px-3 text-slate-500">${escapeHtml(job.billing?.invoiceDate || '—')}</td>
+            <td class="py-2 px-3"><span class="px-2 py-0.5 rounded bg-sky-100 text-[#0284c7] text-[10px] font-bold">Office Charge</span></td>
+            <td class="py-2 px-3 font-semibold text-slate-700">Office Documentation &amp; Processing Charge</td>
+            <td class="py-2 px-3 text-slate-400">—</td>
+            <td class="py-2 px-3 text-slate-500 font-mono text-[10px]">${escapeHtml(job.billing?.invoiceNo || 'Invoice')}</td>
+            <td class="py-2 px-3 text-slate-400 text-[11px]">ETB</td>
+            <td class="py-2 px-3 text-right font-bold text-rose-700 tabular-nums whitespace-nowrap">${fmt(f.officeCharge)}</td>
+          </tr>
+        `);
+      }
+
+      expBody.innerHTML = rows.length === 0
+        ? `<tr><td colspan="7" class="py-6 text-center text-slate-400 italic">No job expenses recorded for this file.</td></tr>`
+        : rows.join('');
     }
+
+    refreshIcons();
   } catch (err) {
     console.error('Error loading selected fin job:', err);
   }
@@ -2990,6 +3161,7 @@ async function finDeskAction(action) {
   }
   if (action === 'deposit') openDepositModal();
   else if (action === 'expense') openExpenseModal();
+  else if (action === 'tax') openEditAssessmentModal();
   else if (action === 'billing') {
     if (typeof openJobBillingModal === 'function') openJobBillingModal(jobId);
   } else if (action === 'print') {
@@ -5587,12 +5759,7 @@ async function submitJobBilling() {
     if (!res.ok) throw new Error('Failed to save billing');
 
     closeModal('modalJobBilling');
-    if (activeCockpitJob && activeCockpitJob.id === jobId) {
-      await loadJobCockpit(jobId);
-    }
-    if (!document.getElementById('view-invoices')?.classList.contains('hidden')) {
-      await loadInvoicesView();
-    }
+    await refreshActiveFinanceViews(jobId);
     alert('✅ Service Charge & Invoice updated!');
   } catch (err) {
     console.error(err);

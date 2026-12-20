@@ -236,15 +236,22 @@ function getJobById(req, res) {
     return res.status(404).json({ error: 'Job file not found' });
   }
 
-  const guaranteeCpos = (job.deposits || []).filter(d => d.category === 'GUARANTEE_CPO');
-  const operatingCash = (job.deposits || [])
+  const depositsList = job.deposits || [];
+  const expensesList = job.expenses || [];
+  const guaranteeCpos = depositsList.filter(d => d.category === 'GUARANTEE_CPO');
+  const heldCpoTotal = guaranteeCpos
+    .filter(d => d.status !== 'RETURNED')
+    .reduce((sum, d) => sum + (Number(d.amount) || 0), 0);
+  const totalGuaranteeCpo = guaranteeCpos.reduce((sum, d) => sum + (Number(d.amount) || 0), 0);
+  const operatingCash = depositsList
     .filter(d => d.category === 'OPERATIONAL_CASH')
     .reduce((sum, d) => sum + (Number(d.amount) || 0), 0);
-  const totalExpenses = (job.expenses || []).reduce((sum, e) => sum + (Number(e.amount) || 0), 0);
+  const totalDeposits = depositsList.reduce((sum, d) => sum + (Number(d.amount) || 0), 0);
+  const totalExpenses = expensesList.reduce((sum, e) => sum + (Number(e.amount) || 0), 0);
   const serviceChargeEtb = Number(job.billing?.serviceChargeEtb || 0);
   const officeChargeEtb = Number(job.billing?.officeChargeEtb || 0);
   const totalBilled = totalExpenses + serviceChargeEtb + officeChargeEtb;
-  const netBalance = operatingCash - totalBilled;
+  const netBalance = totalDeposits - totalBilled;
 
   const jobRefNorm = (job.fileRefNumber || '').trim().toLowerCase();
   const linkedPettyCash = (db.pettyCash || []).filter(p =>
@@ -260,7 +267,9 @@ function getJobById(req, res) {
     linkedPettyCash,
     linkedTransport,
     financialSummary: {
-      totalGuaranteeCpo: guaranteeCpos.reduce((sum, d) => sum + (Number(d.amount) || 0), 0),
+      totalDeposits,
+      totalGuaranteeCpo,
+      heldCpoTotal,
       totalOperatingCash: operatingCash,
       totalExpenses,
       serviceChargeEtb,
