@@ -668,9 +668,72 @@ async function loadJobCockpit(jobId = 'ABM00240-26') {
     // Populate Dynamic Customs Assessment & Tax Breakdown
     renderCockpitTaxAssessment(job);
 
+    // Recalculate 2-Tier Overdue Demurrage
+    recalcTieredDemurrage();
+
     refreshIcons();
   } catch (err) {
     console.error('Error loading cockpit:', err);
+  }
+}
+
+function recalcTieredDemurrage() {
+  if (!activeCockpitJob) return;
+  const returnDateStr = activeCockpitJob.returnDate || activeCockpitJob.tillDate;
+  const ctrCount = activeCockpitJob.containersCount || (activeCockpitJob.containers?.length) || 1;
+  const rate = Number(activeCockpitJob.exchangeRate) || 161.81;
+
+  let overdueDays = 0;
+  if (returnDateStr) {
+    const today = new Date();
+    today.setHours(0,0,0,0);
+    const retDate = new Date(returnDateStr);
+    if (!isNaN(retDate.getTime())) {
+      retDate.setHours(0,0,0,0);
+      const diffMs = today.getTime() - retDate.getTime();
+      overdueDays = Math.max(0, Math.ceil(diffMs / (1000 * 60 * 60 * 24)));
+    }
+  }
+
+  const tier1Rate = Number(document.getElementById('cockpitTier1Rate')?.value) || 25;
+  const tier2Rate = Number(document.getElementById('cockpitTier2Rate')?.value) || 50;
+
+  let tier1Days = 0;
+  let tier2Days = 0;
+
+  if (overdueDays <= 7) {
+    tier1Days = overdueDays;
+    tier2Days = 0;
+  } else {
+    tier1Days = 7;
+    tier2Days = overdueDays - 7;
+  }
+
+  const tier1AmountUsd = tier1Days * tier1Rate * ctrCount;
+  const tier2AmountUsd = tier2Days * tier2Rate * ctrCount;
+  const totalUsd = tier1AmountUsd + tier2AmountUsd;
+  const totalEtb = totalUsd * rate;
+
+  const badgeEl = document.getElementById('cockpitOverdueDaysBadge');
+  const usdEl = document.getElementById('cockpitTieredDemurrageUsd');
+  const etbEl = document.getElementById('cockpitTieredDemurrageEtb');
+  const formulaEl = document.getElementById('cockpitTieredFormulaBreakdown');
+
+  if (badgeEl) {
+    if (overdueDays > 0) {
+      badgeEl.textContent = `Overdue by ${overdueDays} Days!`;
+      badgeEl.className = 'text-[10px] font-bold px-2.5 py-0.5 rounded-full bg-rose-100 text-rose-800';
+    } else {
+      badgeEl.textContent = 'On Time (0 Days Overdue)';
+      badgeEl.className = 'text-[10px] font-bold px-2.5 py-0.5 rounded-full bg-emerald-100 text-emerald-800';
+    }
+  }
+
+  if (usdEl) usdEl.textContent = `$${totalUsd.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} USD`;
+  if (etbEl) etbEl.textContent = `${totalEtb.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} ETB`;
+
+  if (formulaEl) {
+    formulaEl.textContent = `Formula: Tier 1 (${tier1Days} days × $${tier1Rate}) + Tier 2 (${tier2Days} days × $${tier2Rate}) × ${ctrCount} Container(s) = $${totalUsd.toFixed(2)} USD (${Math.round(totalEtb).toLocaleString()} ETB)`;
   }
 }
 
@@ -2273,7 +2336,7 @@ function switchView(viewName) {
     breadcrumb.textContent = 'Job Files Registry (Blue Jackets)';
     loadJobsTable();
   } else if (viewName === 'shipment') {
-    breadcrumb.textContent = 'Shipment, Cargo & Container Details';
+    breadcrumb.textContent = 'Shipment & Cargo Details';
     loadShipmentView();
   } else if (viewName === 'dj') {
     breadcrumb.textContent = 'Djibouti Port & Loading Cost Sheet (ONLY DJ)';
@@ -6378,6 +6441,9 @@ function openDjCostsModal(jobId) {
     if (el) el.value = val || 0;
   });
 
+  const actualDem = document.getElementById('djActualDemurrageInput');
+  if (actualDem) actualDem.value = dj.actualDemurrageUsd !== undefined ? dj.actualDemurrageUsd : (dj.demurrage || 0);
+
   recalcDjModalTotals();
   document.getElementById('modalDjCosts').classList.remove('hidden');
   refreshIcons();
@@ -6391,6 +6457,35 @@ function recalcDjModalTotals() {
   const rate = Number(document.getElementById('djRateInput')?.value) || 161.8102;
   const trans = Number(document.getElementById('djTransportEtbInput')?.value) || 0;
   const totalEtb = (totalUsd * rate) + trans;
+
+  const estDem = Number(document.getElementById('djDemurrageInput')?.value) || 0;
+  const actDem = Number(document.getElementById('djActualDemurrageInput')?.value) || 0;
+  const diffUsd = estDem - actDem;
+  const diffEtb = diffUsd * rate;
+
+  const statusBadge = document.getElementById('djModalDemurrageStatusBadge');
+  const diffText = document.getElementById('djModalDemurrageDiffText');
+
+  if (diffText && statusBadge) {
+    if (diffUsd > 0) {
+      diffText.textContent = `💚 Refund Due to Client: $${diffUsd.toFixed(2)} (${Math.round(diffEtb).toLocaleString()} ETB ተመላሽ)`;
+      diffText.className = 'font-extrabold text-xs block pt-2 text-emerald-700';
+      statusBadge.textContent = 'Refund Due (ተመላሽ)';
+      statusBadge.className = 'text-[10px] font-bold px-2 py-0.5 rounded bg-emerald-100 text-emerald-800';
+    } else if (diffUsd < 0) {
+      const shortfallUsd = Math.abs(diffUsd);
+      const shortfallEtb = Math.abs(diffEtb);
+      diffText.textContent = `🔴 Additional Payment Due: $${shortfallUsd.toFixed(2)} (${Math.round(shortfallEtb).toLocaleString()} ETB የሚከፈል)`;
+      diffText.className = 'font-extrabold text-xs block pt-2 text-rose-700';
+      statusBadge.textContent = 'Shortfall Due (ሚከፈል)';
+      statusBadge.className = 'text-[10px] font-bold px-2 py-0.5 rounded bg-rose-100 text-rose-800';
+    } else {
+      diffText.textContent = 'Fully Settled ($0.00 Difference)';
+      diffText.className = 'font-extrabold text-xs block pt-2 text-slate-700';
+      statusBadge.textContent = 'Settled';
+      statusBadge.className = 'text-[10px] font-bold px-2 py-0.5 rounded bg-slate-100 text-slate-700';
+    }
+  }
 
   document.getElementById('djModalTotalUsd').textContent = `$${totalUsd.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
   document.getElementById('djModalTotalEtb').textContent = `${totalEtb.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} ETB`;
@@ -6407,6 +6502,7 @@ async function submitDjCostsModal() {
     transportEtb: Number(document.getElementById('djTransportEtbInput')?.value) || 0,
     declaration: Number(document.getElementById('djDeclInput')?.value) || 0,
     demurrage: Number(document.getElementById('djDemurrageInput')?.value) || 0,
+    actualDemurrageUsd: Number(document.getElementById('djActualDemurrageInput')?.value) || 0,
     service: Number(document.getElementById('djServiceInput')?.value) || 0,
     portCharges: Number(document.getElementById('djPortInput')?.value) || 0,
     agentFee: Number(document.getElementById('djAgentInput')?.value) || 0,

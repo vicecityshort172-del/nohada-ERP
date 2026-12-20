@@ -86,7 +86,7 @@ export default function ShipmentCargoPage() {
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-2xl font-extrabold text-slate-900 tracking-tight">Shipment, Cargo &amp; Container Details</h1>
+        <h1 className="text-2xl font-extrabold text-slate-900 tracking-tight">Shipment &amp; Cargo Details</h1>
         <p className="text-xs sm:text-sm text-slate-500 mt-1">Select a File Ref No. to attach Bill of Lading, vessel, cargo &amp; container information.</p>
       </div>
 

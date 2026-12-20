@@ -72,6 +72,10 @@ export default function CockpitPage() {
   const [expDesc, setExpDesc] = useState('');
   const [expAmount, setExpAmount] = useState('');
 
+  // Tiered Demurrage Rates
+  const [tier1Rate, setTier1Rate] = useState(25);
+  const [tier2Rate, setTier2Rate] = useState(50);
+
   const loadJob = async (id: string) => {
     try {
       const detail = await apiFetch<JobDetail>(`/api/jobs/${encodeURIComponent(id)}`);
@@ -190,6 +194,24 @@ export default function CockpitPage() {
   const actDemurrageEtb = actDemurrageUsd * rate;
   const demurrageDiffUsd = estDemurrageUsd - actDemurrageUsd;
   const demurrageDiffEtb = estDemurrageEtb - actDemurrageEtb;
+
+  // Overdue Tiered Demurrage calculation
+  const retDateStr = job?.returnDate || job?.tillDate;
+  let overdueDays = 0;
+  if (retDateStr) {
+    const today = new Date();
+    today.setHours(0,0,0,0);
+    const rDate = new Date(retDateStr);
+    if (!isNaN(rDate.getTime())) {
+      rDate.setHours(0,0,0,0);
+      overdueDays = Math.max(0, Math.ceil((today.getTime() - rDate.getTime()) / (1000 * 60 * 60 * 24)));
+    }
+  }
+  const ctrCount = job?.containers?.length || 1;
+  const tier1Days = Math.min(overdueDays, 7);
+  const tier2Days = Math.max(0, overdueDays - 7);
+  const totalTierUsd = (tier1Days * tier1Rate + tier2Days * tier2Rate) * ctrCount;
+  const totalTierEtb = totalTierUsd * rate;
 
   return (
     <div className="space-y-5">
@@ -392,9 +414,61 @@ export default function CockpitPage() {
           )}
 
           {tab === 'containers' && (
-            <div className="bg-white border border-slate-200 rounded-xl p-5 text-xs space-y-2">
-              <div className="font-bold">Primary Container: {job.containerNumber || 'PENDING'} ({job.containerType || ''})</div>
-              <div>Return Date: <strong>{job.returnDate || job.tillDate || 'Not Set'}</strong></div>
+            <div className="space-y-4 text-xs">
+              <div className="bg-white border border-slate-200 rounded-xl p-5 space-y-2">
+                <div className="font-bold text-sm">Primary Container: {job.containerNumber || 'PENDING'} ({job.containerType || ''})</div>
+                <div>Return Date: <strong>{job.returnDate || job.tillDate || 'Not Set'}</strong></div>
+              </div>
+
+              {/* TWO-TIER OVERDUE DEMURRAGE CALCULATOR */}
+              <div className="bg-slate-50 border border-slate-200 rounded-xl p-5 space-y-3">
+                <div className="flex items-center justify-between border-b border-slate-200 pb-2">
+                  <div className="flex items-center gap-2">
+                    <Calculator className="w-4 h-4 text-amber-700" />
+                    <h4 className="font-extrabold text-xs text-slate-800 uppercase tracking-wider">Two-Tier Overdue Demurrage Calculator (ከ Return Date በሁዋላ ያለ ከላስቲክ ስሌት)</h4>
+                  </div>
+                  <span className={`text-[10px] font-bold px-2.5 py-0.5 rounded-full ${
+                    overdueDays > 0 ? 'bg-rose-100 text-rose-800' : 'bg-emerald-100 text-emerald-800'
+                  }`}>
+                    {overdueDays > 0 ? `Overdue by ${overdueDays} Days!` : 'On Time (0 Days Overdue)'}
+                  </span>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+                  <div>
+                    <label className="block font-bold text-slate-600 mb-1">Tier 1 Daily Rate ($ / Day / Ctr)</label>
+                    <input
+                      type="number"
+                      value={tier1Rate}
+                      onChange={(e) => setTier1Rate(Number(e.target.value) || 0)}
+                      className="w-full border border-slate-300 rounded px-2.5 py-1 font-mono font-bold bg-white"
+                    />
+                    <span className="text-[10px] text-slate-400 block mt-0.5">First 7 overdue days (Days 1 to 7)</span>
+                  </div>
+                  <div>
+                    <label className="block font-bold text-slate-600 mb-1">Tier 2 Daily Rate ($ / Day / Ctr)</label>
+                    <input
+                      type="number"
+                      value={tier2Rate}
+                      onChange={(e) => setTier2Rate(Number(e.target.value) || 0)}
+                      className="w-full border border-slate-300 rounded px-2.5 py-1 font-mono font-bold bg-white"
+                    />
+                    <span className="text-[10px] text-slate-400 block mt-0.5">After 7 overdue days (Day 8+)</span>
+                  </div>
+                  <div>
+                    <label className="block font-bold text-slate-600 mb-1">Total Overdue Demurrage ($)</label>
+                    <span className="font-extrabold text-amber-900 text-sm block pt-1">${totalTierUsd.toFixed(2)} USD</span>
+                  </div>
+                  <div>
+                    <label className="block font-bold text-slate-600 mb-1">Total Overdue Demurrage (ETB)</label>
+                    <span className="font-extrabold text-emerald-800 text-sm block pt-1">{formatEtb(totalTierEtb)}</span>
+                  </div>
+                </div>
+
+                <div className="text-[11px] text-slate-600 bg-white p-2.5 rounded border border-slate-200 font-mono">
+                  Formula: Tier 1 ({tier1Days} days × ${tier1Rate}) + Tier 2 ({tier2Days} days × ${tier2Rate}) × {ctrCount} Container(s) = ${totalTierUsd.toFixed(2)} USD ({Math.round(totalTierEtb).toLocaleString()} ETB)
+                </div>
+              </div>
             </div>
           )}
         </>
