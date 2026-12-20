@@ -8157,24 +8157,3 @@ async function submitNewJobFromPage() {
     alert('Network error. Please check the server connection.');
   }
 }
-        initialDepositCategory: depositAmtNum > 0 ? (initialDepositCategory || (initialDepositType === 'CPO Guarantee' ? 'GUARANTEE_CPO' : 'OPERATIONAL_CASH')) : '',
-        initialDepositAttachment: pendingAttachments.newjobDeposit || null
-      })
-    });
-
-    if (res.ok) {
-      const data = await res.json();
-      clearAttachment('newjobDeposit');
-      resetNewJobForm();
-      alert(`✅ Blue File Jacket "${data.job.fileRefNumber}" opened successfully!\n\nConsignee: ${consigneeName}\nPort: ${operationPort}\n\nNext: Djibouti & Customs can now enter Shipment, Cargo & Container details using File Ref No. "${data.job.fileRefNumber}".`);
-      await loadDashboardData();
-      await loadJobCockpit(data.job.id);
-    } else {
-      const err = await res.json();
-      alert(`Error: ${err.error || 'Failed to open job file'}`);
-    }
-  } catch (err) {
-    console.error('Error opening new job file:', err);
-    alert('Network error. Please check the server connection.');
-  }
-}
