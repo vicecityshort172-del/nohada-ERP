@@ -1,5 +1,5 @@
 const { readDB, writeDB } = require('../config/db');
-const { ensureHrCollections } = require('../services/hr.service');
+const { ensureHrCollections, generateStationCode } = require('../services/hr.service');
 const { calcEthiopianIncomeTax } = require('../lib/tax');
 const { DEFAULT_STAFF_USERS } = require('../lib/constants');
 
@@ -140,6 +140,8 @@ function getMyPortalData(req, res) {
     }
   });
 
+  const todayAttendance = db.hr.attendance.find(a => isSameEmp(a) && a.date === ethNow.dateStr) || null;
+
   res.json({
     success: true,
     linked: true,
@@ -154,6 +156,10 @@ function getMyPortalData(req, res) {
       bankAccount: emp.bankAccount
     },
     month,
+    todayDate: ethNow.dateStr,
+    todayAttendance,
+    registeredDevice: emp.registeredDevice || null,
+    requireDeviceLock: db.hr.attendanceStation?.requireDeviceLock !== false,
     attendanceSummary,
     attendanceLogs: monthLogs,
     leaveBalance,
@@ -772,23 +778,196 @@ function deleteAllowance(req, res) {
   res.json({ success: true });
 }
 
-// Attendance + Barcode Scanner Terminal
+// Office Master Attendance Station (QR / Barcode) & Device Lock
+function getAttendanceStation(req, res) {
+  const db = readDB();
+  const hadStation = Boolean(db.hr?.attendanceStation?.stationCode);
+  ensureHrCollections(db);
+  if (!hadStation) writeDB(db);
+  res.json({ success: true, station: db.hr.attendanceStation });
+}
+
+function regenerateAttendanceStation(req, res) {
+  const db = readDB();
+  ensureHrCollections(db);
+  const { keepCode, stationName, requireDeviceLock, updatedBy } = req.body || {};
+  const st = db.hr.attendanceStation;
+  if (!keepCode) st.stationCode = generateStationCode();
+  if (stationName !== undefined && String(stationName).trim()) st.stationName = String(stationName).trim();
+  if (requireDeviceLock !== undefined) st.requireDeviceLock = Boolean(requireDeviceLock);
+  st.updatedAt = new Date().toISOString();
+  st.updatedBy = String(updatedBy || req.user?.displayName || req.user?.username || 'HR / Admin').trim();
+  writeDB(db);
+  res.json({ success: true, station: st });
+}
+
+function resetEmployeeDevice(req, res) {
+  const db = readDB();
+  ensureHrCollections(db);
+  const emp = db.hr.employees.find(e => e.id === req.params.id);
+  if (!emp) return res.status(404).json({ error: 'Employee not found' });
+  emp.registeredDevice = null;
+  writeDB(db);
+  res.json({ success: true, message: `Device lock reset for ${emp.fullName}. They can bind a new phone on their next scan.` });
+}
+
+function selfScanAttendance(req, res) {
+  const db = readDB();
+  ensureHrCollections(db);
+  const b = req.body || {};
+  const username = b.username || req.user?.username;
+  const displayName = b.displayName || req.user?.displayName;
+  const employeeId = b.employeeId || req.user?.employeeId;
+
+  const emp = resolveEmployeeForUser(db, username, displayName, employeeId);
+  if (!emp) {
+    return res.status(404).json({ error: 'Your login account is not linked to an HR Employee profile.' });
+  }
+
+  const submittedCode = String(b.stationCode || '').trim().toUpperCase();
+  const activeCode = String(db.hr.attendanceStation?.stationCode || '').trim().toUpperCase();
+  if (!submittedCode || submittedCode !== activeCode) {
+    return res.status(400).json({ error: 'Invalid or expired Office Attendance Code. Please scan the current poster in the office.' });
+  }
+
+  const deviceId = String(b.deviceId || '').trim();
+  const deviceFingerprint = String(b.deviceFingerprint || '').trim();
+  const deviceLabel = String(b.deviceLabel || 'Mobile Browser').trim();
+  if (!deviceId) {
+    return res.status(400).json({ error: 'Device ID could not be detected. Please refresh and allow browser storage.' });
+  }
+
+  const requireLock = db.hr.attendanceStation?.requireDeviceLock !== false;
+  if (requireLock) {
+    const otherOwner = db.hr.employees.find(other =>
+      other.id !== emp.id &&
+      other.registeredDevice?.deviceId &&
+      other.registeredDevice.deviceId === deviceId
+    );
+    if (otherOwner) {
+      return res.status(403).json({
+        error: `This device (${deviceId}) is already registered to ${otherOwner.fullName}. You cannot sign attendance using another employee's phone.`
+      });
+    }
+
+    if (!emp.registeredDevice || !emp.registeredDevice.deviceId) {
+      emp.registeredDevice = {
+        deviceId,
+        deviceFingerprint,
+        deviceLabel,
+        registeredAt: new Date().toISOString()
+      };
+    } else if (emp.registeredDevice.deviceId !== deviceId) {
+      return res.status(403).json({
+        error: `Device mismatch! Your account is locked to ${emp.registeredDevice.deviceLabel || 'your registered phone'} (${emp.registeredDevice.deviceId}). Please use your own phone or ask HR to reset your device.`
+      });
+    }
+  }
+
+  const ethNow = getEthiopiaNow();
+  const today = ethNow.dateStr;
+  const timeStr = ethNow.timeStr;
+  const existing = db.hr.attendance.find(a =>
+    a.date === today && ((a.employeeId && a.employeeId === emp.id) || (a.employeeName || '').toLowerCase() === (emp.fullName || '').toLowerCase())
+  );
+
+  if (!existing) {
+    const lateMinutes = calcLateMinutes(timeStr, 9, 0);
+    const rec = {
+      id: `att-${Date.now()}`,
+      employeeId: emp.id,
+      employeeCode: emp.employeeCode || '',
+      employeeName: emp.fullName,
+      date: today,
+      status: lateMinutes > 0 ? 'LATE' : 'PRESENT',
+      checkIn: timeStr,
+      checkOut: '',
+      lateMinutes,
+      workedHours: 0,
+      checkInMethod: 'SELF_SCAN',
+      deviceId,
+      deviceLabel,
+      signedBy: emp.fullName,
+      location: db.hr.attendanceStation.stationName || 'Addis Head Office',
+      portLocation: db.hr.attendanceStation.stationName || 'Addis Head Office',
+      notes: `Self Check-In via Office Code (${deviceId})`
+    };
+    db.hr.attendance.unshift(rec);
+    writeDB(db);
+    return res.json({
+      success: true,
+      action: 'CHECK_IN',
+      time: timeStr,
+      record: rec,
+      registeredDevice: emp.registeredDevice || null,
+      message: `Checked IN at ${timeStr} (${rec.status === 'LATE' ? `${lateMinutes}m late` : 'On Time'})`
+    });
+  }
+
+  if (!existing.checkOut) {
+    existing.checkOut = timeStr;
+    existing.workedHours = calcWorkedHours(existing.checkIn, timeStr);
+    existing.checkOutDeviceId = deviceId;
+    existing.employeeCode = existing.employeeCode || emp.employeeCode || '';
+    if (!existing.employeeId) existing.employeeId = emp.id;
+    writeDB(db);
+    return res.json({
+      success: true,
+      action: 'CHECK_OUT',
+      time: timeStr,
+      record: existing,
+      registeredDevice: emp.registeredDevice || null,
+      message: `Checked OUT at ${timeStr} (${existing.workedHours} hrs worked)`
+    });
+  }
+
+  return res.json({
+    success: true,
+    alreadyCompleted: true,
+    record: existing,
+    registeredDevice: emp.registeredDevice || null,
+    message: `You already checked in at ${existing.checkIn} and checked out at ${existing.checkOut} today.`
+  });
+}
+
+// Attendance + HR Quick Sign-In (By Employee Name or Employee Number)
 function scanAttendance(req, res) {
   const db = readDB();
   ensureHrCollections(db);
-  const code = String(req.body?.code || '').trim();
-  if (!code) return res.status(400).json({ error: 'Scan code or Employee Code is required' });
+  const rawQuery = String(req.body?.query || req.body?.code || '').trim();
+  const targetEmpId = String(req.body?.employeeId || '').trim();
+  if (!rawQuery && !targetEmpId) {
+    return res.status(400).json({ error: 'Employee Name or Employee Number is required' });
+  }
 
-  const emp = db.hr.employees.find(e =>
-    (e.employeeCode || '').toLowerCase() === code.toLowerCase() ||
-    (e.fullName || '').toLowerCase() === code.toLowerCase() ||
-    e.id === code
-  );
-  if (!emp) return res.status(404).json({ error: `No employee found matching code "${code}"` });
+  const qLower = rawQuery.toLowerCase();
+  let emp = null;
+  if (targetEmpId) {
+    emp = db.hr.employees.find(e => e.id === targetEmpId);
+  }
+  if (!emp && rawQuery) {
+    emp = db.hr.employees.find(e =>
+      (e.employeeCode || '').toLowerCase() === qLower ||
+      (e.fullName || '').toLowerCase() === qLower ||
+      e.id === rawQuery
+    );
+  }
+  if (!emp && rawQuery) {
+    const partial = db.hr.employees.filter(e =>
+      (e.fullName || '').toLowerCase().includes(qLower) ||
+      (e.employeeCode || '').toLowerCase().includes(qLower)
+    );
+    if (partial.length === 1) emp = partial[0];
+    else if (partial.length > 1) {
+      return res.status(400).json({ error: `Multiple employees match "${rawQuery}". Please pick one from the dropdown.` });
+    }
+  }
+  if (!emp) return res.status(404).json({ error: `No employee found matching "${rawQuery || targetEmpId}"` });
 
   const ethNow = getEthiopiaNow();
   const today = req.body?.ethiopiaDate || ethNow.dateStr;
   const timeStr = req.body?.time24 || ethNow.timeStr;
+  const signedBy = String(req.body?.signedBy || req.user?.displayName || req.user?.username || 'HR').trim();
   const existing = db.hr.attendance.find(a =>
     a.date === today && ((a.employeeId && a.employeeId === emp.id) || (a.employeeName || '').toLowerCase() === (emp.fullName || '').toLowerCase())
   );
@@ -808,9 +987,13 @@ function scanAttendance(req, res) {
       checkOut: '',
       lateMinutes,
       workedHours: 0,
+      checkInMethod: 'HR_MANUAL',
+      deviceId: '',
+      deviceLabel: 'HR Terminal',
+      signedBy,
       location: emp.department || 'Addis Office',
       portLocation: emp.department || 'Addis Office',
-      notes: 'Barcode Scanner Check-In (GMT+3)'
+      notes: `Signed by ${signedBy} (GMT+3)`
     };
     db.hr.attendance.unshift(rec);
     logRec = rec;
@@ -820,6 +1003,7 @@ function scanAttendance(req, res) {
     existing.workedHours = calcWorkedHours(existing.checkIn, timeStr);
     existing.employeeCode = existing.employeeCode || emp.employeeCode || '';
     if (!existing.employeeId) existing.employeeId = emp.id;
+    existing.signedBy = existing.signedBy || signedBy;
     logRec = existing;
   }
 
@@ -2076,8 +2260,10 @@ module.exports = {
   createEmployee,
   updateEmployee,
   createEmployeeLogin,
+  resetEmployeeDevice,
   deleteEmployee,
   getMyPortalData,
+  selfScanAttendance,
   createMyLeave,
   cancelMyLeave,
   createContract,
@@ -2090,6 +2276,8 @@ module.exports = {
   createAllowance,
   updateAllowance,
   deleteAllowance,
+  getAttendanceStation,
+  regenerateAttendanceStation,
   scanAttendance,
   bulkRecordAttendance,
   recordAttendance,

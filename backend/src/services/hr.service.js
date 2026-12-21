@@ -7,6 +7,13 @@ const CORE_SYSTEM_DEPARTMENTS = [
   { id: 'dep-sys-trn', code: 'TRN', name: 'Transport', headName: '', location: 'Djibouti–Addis Corridor', description: 'Inland Fleet Dispatch & Waybills', isSystem: true }
 ];
 
+function generateStationCode() {
+  const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+  let suffix = '';
+  for (let i = 0; i < 8; i++) suffix += chars[Math.floor(Math.random() * chars.length)];
+  return `NOHADA-ATT-${suffix}`;
+}
+
 function ensureHrCollections(db) {
   if (!db.hr) db.hr = {};
   if (!Array.isArray(db.hr.employees)) db.hr.employees = [];
@@ -46,6 +53,15 @@ function ensureHrCollections(db) {
   if (!Array.isArray(db.hr.recruitment)) db.hr.recruitment = [];
   if (!Array.isArray(db.hr.payrollRuns)) db.hr.payrollRuns = [];
   if (!Array.isArray(db.hr.individualPayouts)) db.hr.individualPayouts = [];
+  if (!db.hr.attendanceStation || !db.hr.attendanceStation.stationCode) {
+    db.hr.attendanceStation = {
+      stationCode: generateStationCode(),
+      stationName: 'Nohada Trading PLC — Addis Head Office',
+      requireDeviceLock: true,
+      updatedAt: new Date().toISOString(),
+      updatedBy: 'system'
+    };
+  }
 }
 
-module.exports = { ensureHrCollections };
+module.exports = { ensureHrCollections, generateStationCode, CORE_SYSTEM_DEPARTMENTS };

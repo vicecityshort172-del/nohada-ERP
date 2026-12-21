@@ -4933,6 +4933,56 @@ async function loadMyPortalView() {
     if (document.getElementById('myPortalEmpName')) document.getElementById('myPortalEmpName').textContent = `${emp.fullName} (${emp.employeeCode || 'EMP'})`;
     if (document.getElementById('myPortalEmpMeta')) document.getElementById('myPortalEmpMeta').textContent = `${emp.roleTitle || 'Staff'} · ${emp.department || '—'} · Personal Attendance, Leave & Payslips`;
 
+    // Today's Self-Service Attendance Status & Device ID Badge
+    try {
+      const dev = await getAttendanceDeviceIdentity();
+      const todayRec = data.todayAttendance || null;
+      const stBadge = document.getElementById('myTodayStatusBadge');
+      const timesEl = document.getElementById('myTodayTimesLabel');
+      const devBadge = document.getElementById('myDeviceIdBadge');
+      const lockEl = document.getElementById('myDeviceLockStatus');
+      if (stBadge) {
+        if (!todayRec) {
+          stBadge.textContent = 'Not Checked In';
+          stBadge.className = 'px-2 py-0.5 rounded border text-[10px] font-bold bg-slate-100 border-slate-200 text-slate-600';
+        } else if (todayRec.checkOut) {
+          stBadge.textContent = 'Checked Out';
+          stBadge.className = 'px-2 py-0.5 rounded border text-[10px] font-bold bg-emerald-50 border-emerald-200 text-emerald-700';
+        } else if ((todayRec.status || '').toUpperCase() === 'LATE') {
+          stBadge.textContent = `Checked In (Late ${todayRec.lateMinutes || 0}m)`;
+          stBadge.className = 'px-2 py-0.5 rounded border text-[10px] font-bold bg-amber-50 border-amber-200 text-amber-800';
+        } else {
+          stBadge.textContent = 'Checked In';
+          stBadge.className = 'px-2 py-0.5 rounded border text-[10px] font-bold bg-sky-50 border-sky-200 text-[#0284c7]';
+        }
+      }
+      if (timesEl) {
+        if (!todayRec) {
+          timesEl.textContent = `Date: ${data.todayDate || 'Today'} — Scan the Office Attendance Code poster to Check-In (GMT+3).`;
+        } else if (todayRec.checkOut) {
+          timesEl.textContent = `Date: ${todayRec.date} · Check-In: ${todayRec.checkIn} · Check-Out: ${todayRec.checkOut} · Worked: ${Number(todayRec.workedHours || 0).toFixed(2)} hrs`;
+        } else {
+          timesEl.textContent = `Date: ${todayRec.date} · Check-In: ${todayRec.checkIn || '—'} · Scan again when leaving to Check-Out.`;
+        }
+      }
+      if (devBadge) devBadge.textContent = `Device: ${dev.deviceId} (${dev.deviceLabel})`;
+      if (lockEl) {
+        const reg = data.registeredDevice;
+        if (!reg || !reg.deviceId) {
+          lockEl.textContent = data.requireDeviceLock === false ? 'Device Lock: Off' : 'Will lock to this phone on first scan';
+          lockEl.className = 'text-[10px] font-semibold text-sky-700';
+        } else if (reg.deviceId === dev.deviceId) {
+          lockEl.textContent = '✓ Verified Phone';
+          lockEl.className = 'text-[10px] font-bold text-emerald-700';
+        } else {
+          lockEl.textContent = `Locked to ${reg.deviceId} (Ask HR to reset)`;
+          lockEl.className = 'text-[10px] font-bold text-rose-600';
+        }
+      }
+    } catch (devErr) {
+      console.warn('Device ID check error:', devErr);
+    }
+
     if (document.getElementById('myKpiPresent')) document.getElementById('myKpiPresent').textContent = sum.present || 0;
     if (document.getElementById('myKpiWorkedHrs')) document.getElementById('myKpiWorkedHrs').textContent = `${Number(sum.totalWorkedHours || 0).toFixed(1)} hrs worked`;
     if (document.getElementById('myKpiLate')) document.getElementById('myKpiLate').textContent = sum.late || 0;
@@ -5118,6 +5168,226 @@ function printMyPayslip(idx) {
   const slip = (myPortalCache?.payslips || [])[idx];
   if (!slip || typeof renderPayslipHtmlWindow !== 'function') return;
   renderPayslipHtmlWindow(slip);
+}
+
+// =============================================================================
+// UNIQUE DEVICE ID ENGINE & SELF-SCAN OFFICE ATTENDANCE CODE
+// =============================================================================
+const NOHADA_DEVICE_KEY = 'nohada_att_device_id';
+let selfScanZxingReader = null;
+let selfScanStreamActive = false;
+
+function detectDeviceLabel() {
+  const ua = navigator.userAgent || '';
+  let os = 'Device';
+  if (/android/i.test(ua)) os = 'Android';
+  else if (/iphone|ipad|ipod/i.test(ua)) os = 'iPhone';
+  else if (/windows/i.test(ua)) os = 'Windows';
+  else if (/mac os/i.test(ua)) os = 'Mac';
+  else if (/linux/i.test(ua)) os = 'Linux';
+  let browser = 'Browser';
+  if (/edg/i.test(ua)) browser = 'Edge';
+  else if (/chrome|crios/i.test(ua) && !/opr|opera/i.test(ua)) browser = 'Chrome';
+  else if (/safari/i.test(ua) && !/chrome|crios/i.test(ua)) browser = 'Safari';
+  else if (/firefox|fxios/i.test(ua)) browser = 'Firefox';
+  return `${os} · ${browser}`;
+}
+
+function readDeviceIdFromIndexedDB() {
+  return new Promise(resolve => {
+    try {
+      if (!window.indexedDB) return resolve('');
+      const req = indexedDB.open('NohadaAttendanceDB', 1);
+      req.onupgradeneeded = () => {
+        if (!req.result.objectStoreNames.contains('deviceMeta')) {
+          req.result.createObjectStore('deviceMeta', { keyPath: 'key' });
+        }
+      };
+      req.onsuccess = () => {
+        try {
+          const tx = req.result.transaction('deviceMeta', 'readonly');
+          const getReq = tx.objectStore('deviceMeta').get(NOHADA_DEVICE_KEY);
+          getReq.onsuccess = () => resolve(getReq.result?.value || '');
+          getReq.onerror = () => resolve('');
+        } catch (e) { resolve(''); }
+      };
+      req.onerror = () => resolve('');
+    } catch (e) { resolve(''); }
+  });
+}
+
+function saveDeviceIdToIndexedDB(val) {
+  return new Promise(resolve => {
+    try {
+      if (!window.indexedDB) return resolve(false);
+      const req = indexedDB.open('NohadaAttendanceDB', 1);
+      req.onupgradeneeded = () => {
+        if (!req.result.objectStoreNames.contains('deviceMeta')) {
+          req.result.createObjectStore('deviceMeta', { keyPath: 'key' });
+        }
+      };
+      req.onsuccess = () => {
+        try {
+          const tx = req.result.transaction('deviceMeta', 'readwrite');
+          tx.objectStore('deviceMeta').put({ key: NOHADA_DEVICE_KEY, value: val });
+          tx.oncomplete = () => resolve(true);
+          tx.onerror = () => resolve(false);
+        } catch (e) { resolve(false); }
+      };
+      req.onerror = () => resolve(false);
+    } catch (e) { resolve(false); }
+  });
+}
+
+async function computeDeviceFingerprintHash() {
+  const parts = [
+    navigator.userAgent || '',
+    navigator.platform || '',
+    `${screen.width || 0}x${screen.height || 0}`,
+    String(window.devicePixelRatio || 1),
+    String(navigator.hardwareConcurrency || 0),
+    String(navigator.maxTouchPoints || 0),
+    (Intl.DateTimeFormat().resolvedOptions().timeZone || '')
+  ].join('|');
+  try {
+    if (window.crypto && crypto.subtle) {
+      const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(parts));
+      return Array.from(new Uint8Array(buf)).map(b => b.toString(16).padStart(2, '0')).join('').slice(0, 24);
+    }
+  } catch (e) {}
+  // Fallback hash for non-HTTPS local LAN testing
+  let h = 2166136261;
+  for (let i = 0; i < parts.length; i++) {
+    h ^= parts.charCodeAt(i);
+    h = Math.imul(h, 16777619);
+  }
+  return ('00000000' + (h >>> 0).toString(16)).slice(-8);
+}
+
+function generateNewDeviceId() {
+  const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+  const arr = new Uint8Array(8);
+  if (window.crypto && crypto.getRandomValues) {
+    crypto.getRandomValues(arr);
+  } else {
+    for (let i = 0; i < 8; i++) arr[i] = Math.floor(Math.random() * 256);
+  }
+  let code = '';
+  for (let i = 0; i < 8; i++) code += chars[arr[i] % chars.length];
+  return `NHD-DEV-${code}`;
+}
+
+async function getAttendanceDeviceIdentity() {
+  let id = '';
+  try { id = localStorage.getItem(NOHADA_DEVICE_KEY) || ''; } catch (e) {}
+  if (!id) id = await readDeviceIdFromIndexedDB();
+  if (!id) id = generateNewDeviceId();
+  try { localStorage.setItem(NOHADA_DEVICE_KEY, id); } catch (e) {}
+  await saveDeviceIdToIndexedDB(id);
+  const deviceFingerprint = await computeDeviceFingerprintHash();
+  const deviceLabel = detectDeviceLabel();
+  return { deviceId: id, deviceFingerprint, deviceLabel };
+}
+
+async function openSelfAttendanceScanner() {
+  if (!myPortalCache?.linked) return alert('Your account is not linked to an HR Employee profile.');
+  const modal = document.getElementById('modalSelfScanAttendance');
+  const statusEl = document.getElementById('selfScanStatusMsg');
+  const devEl = document.getElementById('selfScanModalDeviceId');
+  const manualInp = document.getElementById('selfScanManualCodeInput');
+  if (!modal) return;
+  if (manualInp) manualInp.value = '';
+  modal.classList.remove('hidden');
+  refreshIcons();
+
+  const dev = await getAttendanceDeviceIdentity();
+  if (devEl) devEl.textContent = `${dev.deviceId} (${dev.deviceLabel})`;
+  if (statusEl) statusEl.textContent = 'Starting camera... Point at the Office QR or Barcode poster.';
+
+  try {
+    if (!window.ZXing || !ZXing.BrowserMultiFormatReader) {
+      if (statusEl) statusEl.textContent = 'Camera scanner library unavailable. Enter the Office Code below.';
+      return;
+    }
+    if (selfScanZxingReader) {
+      try { selfScanZxingReader.reset(); } catch (e) {}
+    }
+    selfScanZxingReader = new ZXing.BrowserMultiFormatReader();
+    selfScanStreamActive = true;
+    const devices = await selfScanZxingReader.listVideoInputDevices();
+    let chosenId = undefined;
+    if (Array.isArray(devices) && devices.length > 0) {
+      const rear = devices.find(d => /back|rear|environment/i.test(d.label || ''));
+      chosenId = rear ? rear.deviceId : devices[devices.length - 1].deviceId;
+    }
+    await selfScanZxingReader.decodeFromVideoDevice(chosenId, 'selfScanVideoPreview', (result) => {
+      if (result && selfScanStreamActive) {
+        selfScanStreamActive = false;
+        const txt = (result.getText ? result.getText() : String(result)).trim();
+        if (statusEl) statusEl.textContent = `Scanned: ${txt}. Submitting...`;
+        submitSelfAttendanceCode(txt);
+      }
+    });
+    if (statusEl) statusEl.textContent = 'Ready! Point your camera at the Office Attendance Poster.';
+  } catch (err) {
+    if (statusEl) statusEl.textContent = 'Camera permission denied or unavailable. Enter the Office Code manually below.';
+    console.warn('Self-scan camera error:', err);
+  }
+}
+
+function closeSelfAttendanceScanner() {
+  selfScanStreamActive = false;
+  if (selfScanZxingReader) {
+    try { selfScanZxingReader.reset(); } catch (e) {}
+  }
+  const video = document.getElementById('selfScanVideoPreview');
+  if (video && video.srcObject) {
+    try {
+      video.srcObject.getTracks().forEach(t => t.stop());
+      video.srcObject = null;
+    } catch (e) {}
+  }
+  const modal = document.getElementById('modalSelfScanAttendance');
+  if (modal) modal.classList.add('hidden');
+}
+
+async function submitSelfAttendanceCode(scannedCode) {
+  const code = String(scannedCode || document.getElementById('selfScanManualCodeInput')?.value || '').trim().toUpperCase();
+  if (!code) {
+    showToast('Please scan or enter the Office Attendance Code.', 'warning');
+    selfScanStreamActive = true;
+    return;
+  }
+  const statusEl = document.getElementById('selfScanStatusMsg');
+  try {
+    const dev = await getAttendanceDeviceIdentity();
+    const res = await fetch('/api/hr/my/attendance/scan', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        stationCode: code,
+        username: currentStaffUser?.username || '',
+        displayName: currentStaffUser?.displayName || '',
+        employeeId: currentStaffUser?.employeeId || '',
+        deviceId: dev.deviceId,
+        deviceFingerprint: dev.deviceFingerprint,
+        deviceLabel: dev.deviceLabel
+      })
+    });
+    const data = await res.json();
+    if (!res.ok) {
+      if (statusEl) statusEl.textContent = data.error || 'Attendance scan rejected.';
+      showToast(data.error || 'Attendance scan rejected.', 'error', 6000);
+      closeSelfAttendanceScanner();
+      return;
+    }
+    showToast(data.alreadyCompleted ? data.message : `✅ ${data.message}`, data.alreadyCompleted ? 'info' : 'success', 5000);
+    closeSelfAttendanceScanner();
+    await loadMyPortalView();
+  } catch (err) {
+    showToast('Network error submitting attendance: ' + err.message, 'error');
+    closeSelfAttendanceScanner();
+  }
 }
 
 // =============================================================================

@@ -106,6 +106,7 @@ function renderDehabEmployeesTable() {
           <div class="inline-flex items-center gap-1">
             <button onclick="openDehabEmployeeProfile('${e.id}')" title="View Profile" class="p-1.5 text-slate-500 hover:text-[#0284c7] hover:bg-sky-50 rounded cursor-pointer"><i data-lucide="eye" class="w-3.5 h-3.5"></i></button>
             <button onclick="openCreateEmployeeLoginModal('${e.id}')" title="${e.username ? `Login: ${escapeHtml(e.username)}` : 'Create Login Account'}" class="px-2 py-1 border ${e.username ? 'border-emerald-300 bg-emerald-50 text-emerald-700' : 'border-slate-200 text-slate-600'} rounded hover:bg-sky-50 text-[10px] font-bold cursor-pointer">${e.username ? '🔑 ' + escapeHtml(e.username) : '🔑 Login'}</button>
+            ${e.registeredDevice?.deviceId ? `<button onclick="resetEmployeeDeviceLock('${e.id}','${escapeHtml(e.fullName || '').replace(/'/g, "\\'")}')" title="Bound to ${escapeHtml(e.registeredDevice.deviceId)} (${escapeHtml(e.registeredDevice.deviceLabel || '')}) — Click to reset phone lock" class="px-2 py-1 border border-amber-300 bg-amber-50 text-amber-800 rounded hover:bg-amber-100 text-[10px] font-bold cursor-pointer">📱 Reset</button>` : ''}
             <button onclick="openDehabIdBadge('${e.id}')" title="ID Badge" class="px-2 py-1 border border-slate-200 text-slate-700 rounded hover:bg-slate-50 text-[10px] font-bold cursor-pointer">ID</button>
             <button onclick="openDehabEmployeeModal('${e.id}')" title="Edit" class="p-1.5 text-slate-500 hover:text-[#0284c7] hover:bg-sky-50 rounded cursor-pointer"><i data-lucide="pencil" class="w-3.5 h-3.5"></i></button>
             <button onclick="printDehabEmployeeProfile('${e.id}')" title="Print Profile" class="p-1.5 text-slate-500 hover:text-slate-800 hover:bg-slate-100 rounded cursor-pointer"><i data-lucide="printer" class="w-3.5 h-3.5"></i></button>
@@ -664,31 +665,222 @@ function switchAttendanceTab(tab) {
   renderAttendanceViews();
 }
 
-async function scanDehabAttendance() {
-  const input = document.getElementById('attScanCodeInput');
-  const code = input?.value?.trim();
-  if (!code) return showToast('Please scan or enter Employee Code (e.g. EMP-001)', 'warning');
+let cachedOfficeStation = null;
+
+function renderOfficeStationCodes(station) {
+  if (!station) return;
+  cachedOfficeStation = station;
+  const code = station.stationCode || '';
+  const codeEl = document.getElementById('officeStationCodeText');
+  const nameEl = document.getElementById('officeStationNameLabel');
+  const lockChk = document.getElementById('officeDeviceLockToggle');
+  if (codeEl) codeEl.textContent = code || '—';
+  if (nameEl) nameEl.textContent = station.stationName || 'Nohada Trading PLC — Addis Head Office';
+  if (lockChk) lockChk.checked = station.requireDeviceLock !== false;
+
+  const qrBox = document.getElementById('officeStationQrBox');
+  if (qrBox && code) {
+    qrBox.innerHTML = '';
+    if (window.QRCode) {
+      new QRCode(qrBox, { text: code, width: 112, height: 112, colorDark: '#0f172a', colorLight: '#ffffff', correctLevel: QRCode.CorrectLevel.M });
+    } else {
+      qrBox.innerHTML = `<span class="text-[10px] font-mono text-slate-500">${escapeHtml(code)}</span>`;
+    }
+  }
+
+  const bcSvg = document.getElementById('officeStationBarcodeSvg');
+  if (bcSvg && code && window.JsBarcode) {
+    try {
+      JsBarcode(bcSvg, code, { format: 'CODE128', lineColor: '#0f172a', width: 1.5, height: 42, displayValue: false, margin: 2 });
+    } catch (e) {}
+  }
+}
+
+async function loadOfficeAttendanceStation(force = false) {
+  if (!force && cachedOfficeStation && cachedOfficeStation.stationCode) {
+    renderOfficeStationCodes(cachedOfficeStation);
+    return cachedOfficeStation;
+  }
+  try {
+    const res = await fetch('/api/hr/attendance/station');
+    if (!res.ok) return null;
+    const data = await res.json();
+    if (data.station) renderOfficeStationCodes(data.station);
+    return data.station;
+  } catch (err) {
+    console.warn('Error loading office attendance station:', err);
+    return null;
+  }
+}
+
+async function regenerateOfficeAttendanceCode() {
+  if (!confirm('Generate a new Office Attendance QR & Barcode? Any old printed poster will stop working immediately.')) return;
+  try {
+    const res = await fetch('/api/hr/attendance/station/regenerate', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ updatedBy: currentStaffUser?.displayName || currentStaffUser?.username || 'HR' })
+    });
+    const data = await res.json();
+    if (!res.ok) return showToast(data.error || 'Failed to regenerate code', 'error');
+    renderOfficeStationCodes(data.station);
+    showToast(`✅ New Office Attendance Code generated: ${data.station.stationCode}`, 'success');
+  } catch (err) {
+    showToast('Error: ' + err.message, 'error');
+  }
+}
+
+async function toggleOfficeDeviceLock(checked) {
+  try {
+    const res = await fetch('/api/hr/attendance/station/regenerate', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ keepCode: true, requireDeviceLock: Boolean(checked) })
+    });
+    const data = await res.json();
+    if (!res.ok) return showToast(data.error || 'Failed to update device lock', 'error');
+    renderOfficeStationCodes(data.station);
+    showToast(checked ? '🔒 1-Phone Device Lock ENABLED' : 'Device Lock disabled', 'info');
+  } catch (err) {
+    showToast('Error: ' + err.message, 'error');
+  }
+}
+
+function printOfficeAttendancePoster() {
+  if (!cachedOfficeStation?.stationCode) return showToast('Office Attendance Code not loaded yet.', 'warning');
+  const code = cachedOfficeStation.stationCode;
+  const stationName = cachedOfficeStation.stationName || 'Nohada Trading PLC — Head Office';
+  const qrBox = document.getElementById('officeStationQrBox');
+  const qrCanvas = qrBox?.querySelector('canvas');
+  const qrImg = qrBox?.querySelector('img');
+  const qrSrc = qrCanvas ? qrCanvas.toDataURL('image/png') : (qrImg?.src || '');
+  const bcSvg = document.getElementById('officeStationBarcodeSvg')?.outerHTML || '';
+
+  const win = window.open('', '_blank', 'width=820,height=1000');
+  if (!win) return alert('Allow pop-ups to print the Office Attendance Poster.');
+  win.document.write(`<!DOCTYPE html><html><head><title>Office Attendance Poster — ${escapeHtml(code)}</title>
+    <style>body{font-family:Arial,sans-serif;text-align:center;padding:40px;color:#0f172a;margin:0;}
+    .card{border:3px solid #0284c7;border-radius:16px;padding:36px;max-width:640px;margin:0 auto;}
+    .logo{width:72px;height:72px;object-fit:contain;margin-bottom:8px;}
+    h1{margin:6px 0;font-size:26px;color:#0f172a;} .sub{color:#475569;font-size:14px;margin-bottom:24px;}
+    .qr-wrap{margin:18px auto;padding:18px;border:2px dashed #cbd5e1;border-radius:12px;display:inline-block;background:#fff;}
+    .qr-wrap img{width:240px;height:240px;display:block;}
+    .code{font-family:monospace;font-size:20px;font-weight:bold;color:#0284c7;background:#f0f9ff;border:1px solid #bae6fd;padding:8px 20px;border-radius:8px;display:inline-block;margin:14px 0;}
+    .steps{text-align:left;background:#f8fafc;border:1px solid #e2e8f0;border-radius:10px;padding:16px 24px;margin-top:20px;font-size:14px;line-height:1.7;}
+    @media print{button{display:none!important;}}</style></head><body>
+    <div class="card">
+      <img src="/assets/logo.png" class="logo" alt="Nohada" onerror="this.style.display='none'">
+      <h1>NOHADA TRADING PLC</h1>
+      <div class="sub"><strong>Daily Staff Attendance Check-In / Check-Out</strong><br>${escapeHtml(stationName)}</div>
+      <div class="qr-wrap">${qrSrc ? `<img src="${qrSrc}" alt="QR Code">` : ''}</div>
+      <div>${bcSvg}</div>
+      <div class="code">${escapeHtml(code)}</div>
+      <div class="steps">
+        <strong>How to Sign Attendance (መመሪያ):</strong>
+        <ol style="margin:6px 0 0 18px;padding:0;">
+          <li>Log in to the Nohada ERP with <strong>your own account</strong> on <strong>your own phone</strong>.</li>
+          <li>Open <strong>My Portal</strong> &rarr; tap <strong>Scan Office Attendance Code</strong>.</li>
+          <li>Point your camera at this QR/Barcode (1st scan = Check-In · 2nd scan = Check-Out).</li>
+        </ol>
+        <div style="margin-top:10px;font-size:12px;color:#b45309;"><strong>Note:</strong> Each employee account is locked to one personal phone (Device ID). Do not scan for another staff member.</div>
+      </div>
+    </div>
+    <script>setTimeout(()=>window.print(),350);</script></body></html>`);
+  win.document.close();
+}
+
+async function resetEmployeeDeviceLock(empId, empName) {
+  if (!confirm(`Reset registered phone lock for ${empName}? They will be able to bind a new phone on their next scan.`)) return;
+  try {
+    const res = await fetch(`/api/hr/employees/${empId}/device`, { method: 'DELETE' });
+    const data = await res.json();
+    if (!res.ok) return showToast(data.error || 'Failed to reset device lock', 'error');
+    showToast(`✅ ${data.message}`, 'success');
+    await loadHrData();
+  } catch (err) {
+    showToast('Error: ' + err.message, 'error');
+  }
+}
+
+function filterHrQuickAttDropdown() {
+  const inp = document.getElementById('hrQuickAttInput');
+  const dd = document.getElementById('hrQuickAttDropdown');
+  if (!inp || !dd) return;
+  const q = inp.value.trim().toLowerCase();
+  const today = document.getElementById('hrAttDateInput')?.value || getEthTodayClient().dateStr;
+  const emps = (cachedHrData.employees || []).filter(e => {
+    if ((e.status || 'ACTIVE').toUpperCase() === 'INACTIVE') return false;
+    if (!q) return true;
+    return (e.fullName || '').toLowerCase().includes(q) || (e.employeeCode || '').toLowerCase().includes(q) || (e.department || '').toLowerCase().includes(q);
+  }).slice(0, 12);
+
+  if (emps.length === 0) {
+    dd.innerHTML = `<div class="px-3 py-2.5 text-slate-400">No matching employee found.</div>`;
+  } else {
+    dd.innerHTML = emps.map(e => {
+      const log = (cachedHrData.attendance || []).find(a => a.date === today && ((a.employeeId && a.employeeId === e.id) || (a.employeeName || '').toLowerCase() === (e.fullName || '').toLowerCase()));
+      const badge = !log ? '<span class="text-[10px] font-bold text-slate-400">Not In</span>'
+        : log.checkOut ? `<span class="text-[10px] font-bold text-emerald-700">${log.checkIn}–${log.checkOut}</span>`
+        : `<span class="text-[10px] font-bold text-sky-700">In ${log.checkIn}</span>`;
+      const label = `${e.employeeCode || 'EMP'} — ${e.fullName}`;
+      return `<button type="button" onmousedown="selectHrQuickAttEmployee('${e.id}','${escapeHtml(label).replace(/'/g, "\\'")}')" class="w-full text-left px-3 py-2 hover:bg-sky-50 flex items-center justify-between gap-2 cursor-pointer">
+        <div class="min-w-0">
+          <div class="font-bold text-slate-900 truncate">${escapeHtml(e.fullName)}</div>
+          <div class="text-[10px] text-slate-500 font-mono">${escapeHtml(e.employeeCode || 'EMP')} · ${escapeHtml(e.department || 'Staff')}</div>
+        </div>
+        <div class="shrink-0">${badge}</div>
+      </button>`;
+    }).join('');
+  }
+  dd.classList.remove('hidden');
+}
+
+function selectHrQuickAttEmployee(empId, label) {
+  const hid = document.getElementById('hrQuickAttSelectedId');
+  const inp = document.getElementById('hrQuickAttInput');
+  const dd = document.getElementById('hrQuickAttDropdown');
+  if (hid) hid.value = empId;
+  if (inp) inp.value = label;
+  if (dd) dd.classList.add('hidden');
+}
+
+async function submitHrQuickAttendance() {
+  const inp = document.getElementById('hrQuickAttInput');
+  const hid = document.getElementById('hrQuickAttSelectedId');
+  const dd = document.getElementById('hrQuickAttDropdown');
+  const query = inp?.value?.trim() || '';
+  const employeeId = hid?.value?.trim() || '';
+  if (!query && !employeeId) return showToast('Enter Employee Name or Employee Number (e.g. EMP-001).', 'warning');
 
   const eth = getEthTodayClient();
   const res = await fetch('/api/hr/attendance/scan', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({
-      code,
+      employeeId,
+      query,
+      code: query,
       time24: eth.time24,
-      ethiopiaDate: eth.dateStr
+      ethiopiaDate: document.getElementById('hrAttDateInput')?.value || eth.dateStr,
+      signedBy: currentStaffUser?.displayName || currentStaffUser?.username || 'HR'
     })
   });
 
   const data = await res.json();
-  if (!res.ok) return showToast(data.error || 'Scan failed', 'error');
+  if (!res.ok) return showToast(data.error || 'Sign-in failed', 'error');
 
-  input.value = '';
+  if (inp) inp.value = '';
+  if (hid) hid.value = '';
+  if (dd) dd.classList.add('hidden');
   const actionLabel = data.action === 'CHECK_OUT' ? 'CHECK-OUT' : 'CHECK-IN';
-  const empName = data.employee?.fullName || data.log?.employeeName || code;
+  const empName = data.employee?.fullName || data.log?.employeeName || query;
   const st = data.log?.status || 'PRESENT';
   showToast(`✅ ${empName}: ${actionLabel} at ${data.time} GMT+3 (${st})`, 'success');
   await loadHrData();
+}
+
+async function scanDehabAttendance() {
+  return submitHrQuickAttendance();
 }
 
 function onRollcallTimeChange(el) {
@@ -880,9 +1072,10 @@ function renderAttendanceViews() {
 
   const attHead = document.getElementById('hrAttHead');
   const attBody = document.getElementById('hrAttBody');
+  loadOfficeAttendanceStation(false);
   if (attHead && attBody) {
     attHead.innerHTML = `<tr>
-      <th>Employee</th><th>Check In / Out</th><th class="text-center">Late (m)</th><th class="text-center">Worked Hrs</th><th>Status</th><th>Location</th><th class="text-right">Actions</th>
+      <th>Employee</th><th>Check In / Out</th><th class="text-center">Late (m)</th><th class="text-center">Worked</th><th>Status</th><th>Device / Method</th><th class="text-right">Actions</th>
     </tr>`;
     attBody.innerHTML = todayLogs.length === 0
       ? `<tr><td colspan="7" class="py-8 text-center text-slate-400">No attendance logs recorded for ${today}.</td></tr>`
@@ -894,13 +1087,16 @@ function renderAttendanceViews() {
           : st === 'ON_LEAVE' ? 'bg-sky-50 border-sky-200 text-[#0284c7]'
           : 'bg-slate-100 border-slate-200 text-slate-700';
         const hrs = a.workedHours !== undefined ? Number(a.workedHours) : calcWorkedHoursClient(a.checkIn, a.checkOut);
+        const methodHtml = a.checkInMethod === 'SELF_SCAN' && a.deviceId
+          ? `<div class="text-[10px] font-bold text-[#0284c7]">📱 Self Scan</div><div class="text-[10px] font-mono text-slate-600">${escapeHtml(a.deviceId)}</div><div class="text-[9px] text-slate-400">${escapeHtml(a.deviceLabel || '')}</div>`
+          : `<div class="text-[10px] font-bold text-slate-700">👤 HR Signed</div><div class="text-[10px] text-slate-400">${escapeHtml(a.signedBy || a.location || 'Office')}</div>`;
         return `<tr class="hover:bg-slate-50">
           <td><div class="font-bold text-slate-900">${escapeHtml(a.employeeName)}</div><div class="text-[10px] font-mono text-slate-400">${escapeHtml(a.employeeCode || '')}</div></td>
           <td class="font-mono font-semibold whitespace-nowrap">${escapeHtml(a.checkIn || '—')} ${a.checkOut ? `→ ${escapeHtml(a.checkOut)}` : ''}</td>
           <td class="text-center font-bold ${Number(a.lateMinutes || 0) > 0 ? 'text-amber-700' : 'text-slate-400'}">${Number(a.lateMinutes || 0)}</td>
           <td class="text-center font-mono text-slate-700">${hrs > 0 ? `${hrs.toFixed(2)}h` : '—'}</td>
           <td><span class="px-2 py-0.5 rounded border text-[10px] font-bold ${stCls}">${st}</span></td>
-          <td class="text-slate-600">${escapeHtml(a.location || a.portLocation || 'Office')}</td>
+          <td>${methodHtml}</td>
           <td class="text-right whitespace-nowrap space-x-2">
             <button type="button" onclick="openHrModal('attendance','${a.id}')" class="text-[#0284c7] hover:underline font-bold cursor-pointer">Edit</button>
             <button type="button" onclick="deleteHrItem('attendance','${a.id}')" class="text-rose-500 hover:underline font-bold cursor-pointer">Delete</button>

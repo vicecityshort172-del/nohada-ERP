@@ -8,9 +8,11 @@ router.get('/hr/data', hrController.getHrData);
 router.post('/hr/employees', hrController.createEmployee);
 router.put('/hr/employees/:id', hrController.updateEmployee);
 router.post('/hr/employees/:id/create-login', hrController.createEmployeeLogin);
+router.delete('/hr/employees/:id/device', hrController.resetEmployeeDevice);
 router.delete('/hr/employees/:id', hrController.deleteEmployee);
 
 router.get('/hr/my-portal', hrController.getMyPortalData);
+router.post('/hr/my/attendance/scan', hrController.selfScanAttendance);
 router.post('/hr/my/leave', hrController.createMyLeave);
 router.delete('/hr/my/leave/:id', hrController.cancelMyLeave);
 
@@ -27,6 +29,8 @@ router.post('/hr/allowances', hrController.createAllowance);
 router.put('/hr/allowances/:id', hrController.updateAllowance);
 router.delete('/hr/allowances/:id', hrController.deleteAllowance);
 
+router.get('/hr/attendance/station', hrController.getAttendanceStation);
+router.post('/hr/attendance/station/regenerate', hrController.regenerateAttendanceStation);
 router.post('/hr/attendance/scan', hrController.scanAttendance);
 router.post('/hr/attendance/bulk', hrController.bulkRecordAttendance);
 router.post('/hr/attendance', hrController.recordAttendance);

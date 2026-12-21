@@ -3343,50 +3343,67 @@
             </div>
           </div>
 
-          <!-- TAB 1: BARCODE SCANNER TERMINAL -->
+          <!-- TAB 1: OFFICE MASTER QR/BARCODE STATION & HR QUICK SIGN-IN -->
           <div id="attPaneScanner" class="grid grid-cols-1 lg:grid-cols-12 gap-4">
-            <div class="lg:col-span-4 rounded-xl border border-slate-200 overflow-hidden bg-white shadow-2xs">
-              <div class="bg-[#0f172a] text-white p-4 space-y-1">
-                <div class="font-bold text-xs flex items-center gap-2">
-                  <i data-lucide="qr-code" class="w-4 h-4 text-sky-400"></i>
-                  <span>Barcode Scanner (GMT+3)</span>
-                </div>
-                <div class="text-[11px] text-sky-200">Check-In ≤ 09:00 AM · Late after 09:00 AM · 2nd scan = Check-Out</div>
-              </div>
-
-              <div class="p-4 space-y-4">
-                <div class="space-y-1.5">
-                  <label class="block text-xs font-semibold text-slate-700">Scan Barcode / Enter Employee Code:</label>
-                  <div class="flex gap-2">
-                    <input id="attScanCodeInput" onkeydown="if(event.key==='Enter')scanDehabAttendance()" placeholder="e.g. EMP-001..." class="flex-1 border border-slate-300 rounded-lg px-3 py-2 text-xs font-mono font-bold focus:outline-none focus:border-[#0284c7]">
-                    <button type="button" onclick="scanDehabAttendance()" class="bg-[#0284c7] hover:bg-[#0369a1] text-white px-4 py-2 rounded-lg text-xs font-bold cursor-pointer shadow-xs">Scan</button>
+            <div class="lg:col-span-5 space-y-4">
+              <!-- Card A: Office Master Attendance QR & Barcode Station -->
+              <div class="rounded-xl border border-slate-200 overflow-hidden bg-white shadow-2xs">
+                <div class="bg-[#0f172a] text-white px-4 py-3 flex items-center justify-between gap-2">
+                  <div class="flex items-center gap-2 min-w-0">
+                    <i data-lucide="qr-code" class="w-4 h-4 text-sky-400 shrink-0"></i>
+                    <div class="min-w-0">
+                      <div class="font-bold text-xs truncate">Office Master Attendance Code</div>
+                      <div id="officeStationNameLabel" class="text-[10px] text-sky-200 truncate">Nohada Trading PLC — Addis Head Office</div>
+                    </div>
                   </div>
-                  <p class="text-[10.5px] text-slate-400">Supports USB/Wireless barcode scanners &amp; manual code entry.</p>
+                  <button type="button" onclick="regenerateOfficeAttendanceCode()" class="px-2.5 py-1 rounded bg-white/10 hover:bg-white/20 text-white text-[10px] font-bold cursor-pointer shrink-0">Regenerate</button>
                 </div>
 
-                <div class="p-3 bg-slate-50 border border-slate-200 rounded-xl space-y-2">
-                  <div class="flex items-center justify-between">
-                    <span class="text-xs font-bold text-slate-800 flex items-center gap-1.5">
-                      <i data-lucide="camera" class="w-4 h-4 text-[#0284c7]"></i>
-                      <span>Web Camera Scanner</span>
-                    </span>
-                    <button type="button" id="webcamScanToggleBtn" onclick="toggleWebcamAttendanceScanner()" class="px-3 py-1 bg-white hover:bg-slate-100 border border-slate-300 text-[#0284c7] font-bold text-[11px] rounded-lg cursor-pointer flex items-center gap-1">
-                      <i data-lucide="video" class="w-3.5 h-3.5"></i>
-                      <span id="webcamBtnText">Start Camera</span>
+                <div class="p-4 space-y-3 text-center">
+                  <div class="flex flex-col sm:flex-row items-center justify-center gap-3">
+                    <div id="officeStationQrBox" class="p-2 bg-white border border-slate-200 rounded-lg inline-flex items-center justify-center min-w-[128px] min-h-[128px]"></div>
+                    <div class="flex flex-col items-center justify-center gap-1.5 min-w-0">
+                      <svg id="officeStationBarcodeSvg" class="max-w-[200px] h-14"></svg>
+                      <div id="officeStationCodeText" class="font-mono text-xs font-extrabold text-[#0284c7] bg-sky-50 border border-sky-200 px-2.5 py-1 rounded select-all">—</div>
+                      <div class="text-[10px] text-slate-400">Employees scan via <strong>My Portal</strong></div>
+                    </div>
+                  </div>
+
+                  <div class="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slate-100 text-xs">
+                    <label class="inline-flex items-center gap-2 font-semibold text-slate-700 cursor-pointer">
+                      <input type="checkbox" id="officeDeviceLockToggle" checked onchange="toggleOfficeDeviceLock(this.checked)" class="w-4 h-4 accent-[#0284c7]">
+                      <span>1-Phone Device Lock</span>
+                    </label>
+                    <button type="button" onclick="printOfficeAttendancePoster()" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#0284c7] hover:bg-[#0369a1] text-white text-xs font-bold cursor-pointer shadow-xs">
+                      <i data-lucide="printer" class="w-3.5 h-3.5"></i>
+                      <span>Print A4 Poster</span>
                     </button>
                   </div>
-                  <div id="webcamPreviewContainer" class="hidden relative bg-slate-900 rounded-lg overflow-hidden max-h-48 flex items-center justify-center">
-                    <video id="webcamVideoPreview" class="w-full h-44 object-cover"></video>
-                    <div class="absolute inset-0 border-2 border-dashed border-sky-400 pointer-events-none opacity-60"></div>
+                </div>
+              </div>
+
+              <!-- Card B: HR Quick Sign-In (By Employee Name or Employee Number) -->
+              <div class="rounded-xl border border-slate-200 bg-white p-4 shadow-2xs space-y-2.5">
+                <div class="flex items-center gap-2">
+                  <i data-lucide="user-check" class="w-4 h-4 text-[#0284c7]"></i>
+                  <span class="text-xs font-bold text-slate-900">HR Quick Sign-In (Name or Employee #)</span>
+                </div>
+                <p class="text-[11px] text-slate-500">Sign Check-In (1st time) or Check-Out (2nd time) in GMT+3 Ethiopia time.</p>
+                <div class="relative">
+                  <input type="hidden" id="hrQuickAttSelectedId" value="">
+                  <div class="flex gap-2">
+                    <input id="hrQuickAttInput" autocomplete="off" onfocus="filterHrQuickAttDropdown()" oninput="document.getElementById('hrQuickAttSelectedId').value='';filterHrQuickAttDropdown()" onkeydown="if(event.key==='Enter')submitHrQuickAttendance()" placeholder="Search by Name or Number (e.g. EMP-001 or Abebe)..." class="flex-1 border border-slate-300 rounded-lg px-3 py-2 text-xs font-semibold focus:outline-none focus:border-[#0284c7]">
+                    <button type="button" onclick="submitHrQuickAttendance()" class="bg-[#0284c7] hover:bg-[#0369a1] text-white px-3.5 py-2 rounded-lg text-xs font-bold cursor-pointer shadow-xs whitespace-nowrap">Sign In/Out</button>
                   </div>
+                  <div id="hrQuickAttDropdown" class="hidden absolute z-40 left-0 right-0 mt-1 bg-white border border-slate-200 rounded-lg shadow-xl max-h-56 overflow-y-auto divide-y divide-slate-100 text-xs"></div>
                 </div>
               </div>
             </div>
 
-            <div class="lg:col-span-8 rounded-xl border border-slate-200 overflow-hidden bg-white shadow-2xs">
+            <div class="lg:col-span-7 rounded-xl border border-slate-200 overflow-hidden bg-white shadow-2xs">
               <div class="px-4 py-3 bg-slate-50 border-b border-slate-200 flex justify-between items-center">
                 <span class="text-xs font-bold text-slate-800" id="attTodayLogsTitle">Daily Attendance Logs (0)</span>
-                <span class="text-[11px] text-slate-500">Click Edit to adjust times or status</span>
+                <span class="text-[11px] text-slate-500">Device ID &amp; HR sign-in audit</span>
               </div>
               <div class="overflow-x-auto"><table class="custom-table text-xs"><thead id="hrAttHead"></thead><tbody id="hrAttBody"></tbody></table></div>
             </div>
@@ -3690,6 +3707,30 @@
         </div>
 
         <div id="myPortalContent" class="space-y-5">
+          <!-- Today's Self-Service Attendance Check-In / Check-Out Card -->
+          <div id="myTodayAttendanceCard" class="bg-white border border-slate-200 rounded-xl p-5 shadow-2xs flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+            <div class="flex items-start gap-3 min-w-0">
+              <div class="w-11 h-11 rounded-xl bg-sky-50 border border-sky-200 text-[#0284c7] flex items-center justify-center shrink-0">
+                <i data-lucide="qr-code" class="w-5 h-5"></i>
+              </div>
+              <div class="min-w-0 space-y-1">
+                <div class="flex flex-wrap items-center gap-2">
+                  <span class="text-sm font-extrabold text-slate-900">Today's Attendance</span>
+                  <span id="myTodayStatusBadge" class="px-2 py-0.5 rounded border text-[10px] font-bold bg-slate-100 border-slate-200 text-slate-600">Not Checked In</span>
+                </div>
+                <p id="myTodayTimesLabel" class="text-xs text-slate-600">Scan the Office Attendance Code poster to record your Check-In / Check-Out (GMT+3).</p>
+                <div class="flex flex-wrap items-center gap-2 pt-0.5">
+                  <span id="myDeviceIdBadge" class="font-mono text-[10px] font-bold px-2 py-0.5 rounded bg-slate-100 border border-slate-200 text-slate-700">Device: Detecting...</span>
+                  <span id="myDeviceLockStatus" class="text-[10px] font-semibold text-slate-500"></span>
+                </div>
+              </div>
+            </div>
+            <button type="button" onclick="openSelfAttendanceScanner()" class="inline-flex items-center justify-center gap-2 bg-[#0284c7] hover:bg-[#0369a1] text-white text-xs font-bold px-5 py-2.5 rounded-lg shadow-xs cursor-pointer whitespace-nowrap shrink-0">
+              <i data-lucide="scan-line" class="w-4 h-4"></i>
+              <span>Scan Office Attendance Code</span>
+            </button>
+          </div>
+
           <div class="grid grid-cols-2 lg:grid-cols-4 gap-4">
             <div class="bg-white border border-slate-200 rounded-xl p-4 shadow-2xs">
               <span class="text-xs font-medium text-slate-500">Present Days</span>
@@ -7148,6 +7189,44 @@
     </div>
   </div>
 
+  <!-- ========================================================================= -->
+  <!-- MODAL: EMPLOYEE SELF-SCAN OFFICE ATTENDANCE CODE                          -->
+  <!-- ========================================================================= -->
+  <div id="modalSelfScanAttendance" class="modal-overlay hidden">
+    <div class="bg-white rounded-xl shadow-2xl max-w-md w-full overflow-hidden border border-slate-200">
+      <div class="px-5 py-3.5 bg-[#0f172a] text-white flex items-center justify-between">
+        <div class="flex items-center gap-2">
+          <i data-lucide="scan-line" class="w-4 h-4 text-sky-400"></i>
+          <div>
+            <h3 class="text-sm font-bold">Scan Office Attendance Code</h3>
+            <p class="text-[10px] text-sky-200">Point your camera at the Office QR or Barcode poster</p>
+          </div>
+        </div>
+        <button type="button" onclick="closeSelfAttendanceScanner()" class="text-slate-300 hover:text-white cursor-pointer">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+      <div class="p-4 space-y-3 text-xs">
+        <div class="relative bg-slate-900 rounded-lg overflow-hidden aspect-video flex items-center justify-center">
+          <video id="selfScanVideoPreview" class="w-full h-full object-cover" autoplay playsinline muted></video>
+          <div class="absolute inset-6 border-2 border-dashed border-sky-400 rounded-lg pointer-events-none opacity-80"></div>
+        </div>
+        <div id="selfScanStatusMsg" class="text-center font-semibold text-slate-600">Initializing camera...</div>
+        <div class="flex items-center justify-between bg-slate-50 border border-slate-200 rounded-lg px-3 py-2 text-[11px]">
+          <span class="text-slate-500 font-semibold">This Device ID:</span>
+          <span id="selfScanModalDeviceId" class="font-mono font-extrabold text-[#0284c7]">—</span>
+        </div>
+        <div class="pt-2 border-t border-slate-100 space-y-1.5">
+          <label class="text-[10px] font-bold text-slate-500 uppercase block">Or Enter Office Code Manually</label>
+          <div class="flex gap-2">
+            <input id="selfScanManualCodeInput" placeholder="e.g. NOHADA-ATT-XXXXXXXX" class="flex-1 border border-slate-300 rounded-lg px-3 py-2 font-mono text-xs uppercase focus:outline-none focus:border-[#0284c7]">
+            <button type="button" onclick="submitSelfAttendanceCode()" class="px-4 py-2 bg-[#0284c7] hover:bg-[#0369a1] text-white rounded-lg font-bold cursor-pointer">Submit</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
   <!-- GLOBAL TOAST NOTIFICATION CONTAINER (Top-Right / Bottom-Right Floating) -->
   <div id="toastContainer" class="fixed bottom-5 right-5 z-[9999] flex flex-col gap-2.5 max-w-sm w-full pointer-events-none px-4 sm:px-0"></div>
 
@@ -7155,6 +7234,9 @@
   <script src="https://cdn.sheetjs.com/xlsx-0.20.1/package/dist/xlsx.full.min.js"></script>
   <!-- ZXing Web Camera & Barcode Scanner Engine -->
   <script src="https://unpkg.com/@zxing/library@latest/umd/index.min.js"></script>
+  <!-- QR Code & Code128 Barcode Generators (Office Attendance Poster) -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/jsbarcode@3.11.6/dist/JsBarcode.all.min.js"></script>
   <!-- Main JavaScript Logic -->
   <script src="/js/demurrage.js"></script>
   <script src="/js/app.js"></script>
