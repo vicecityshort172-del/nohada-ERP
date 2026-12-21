@@ -441,7 +441,7 @@
           </a>
         </div>
 
-        <a href="#cockpit" onclick="loadJobCockpit(activeCockpitJob ? activeCockpitJob.id : 'ABM00240-26')" id="nav-cockpit" class="sidebar-nav-item">
+        <a href="#cockpit" onclick="switchView('cockpit')" id="nav-cockpit" class="sidebar-nav-item">
           <i data-lucide="sliders-horizontal"></i>
           <span id="sidebarCockpitText">File Cockpit</span>
         </a>
@@ -536,7 +536,7 @@
           </a>
           <a href="#newtransport" onclick="switchView('newtransport')" id="nav-newtransport" class="sidebar-nav-item">
             <i data-lucide="plus-circle"></i>
-            <span>New Truck Dispatch</span>
+            <span>New Transport Dispatch</span>
           </a>
           <a href="#transport" onclick="switchView('transport')" id="nav-transport" class="sidebar-nav-item">
             <i data-lucide="truck"></i>
@@ -626,11 +626,11 @@
         <div class="relative" id="profileMenuWrap">
           <button type="button" onclick="toggleProfileMenu()" class="flex items-center gap-2.5 px-2.5 py-1 rounded-xl border border-slate-200/80 bg-slate-50/70 hover:bg-slate-100 transition cursor-pointer">
             <div id="userAvatarInitial" class="w-8 h-8 rounded-full bg-[#0284c7] text-white font-bold text-xs flex items-center justify-center flex-shrink-0">
-              I
+              —
             </div>
             <div class="flex flex-col text-left leading-tight hidden sm:flex">
-              <span id="userDisplayName" class="text-xs font-bold text-slate-800">Imran (Director / Admin)</span>
-              <span id="userRoleLabel" class="text-[10px] font-bold text-slate-400 uppercase tracking-wider">ADMIN</span>
+              <span id="userDisplayName" class="text-xs font-bold text-slate-800">Staff User</span>
+              <span id="userRoleLabel" class="text-[10px] font-bold text-slate-400 uppercase tracking-wider">USER</span>
             </div>
             <i data-lucide="chevron-down" class="w-3.5 h-3.5 text-slate-400 hidden sm:block"></i>
           </button>
@@ -638,7 +638,7 @@
           <div id="profileDropdownMenu" class="hidden absolute right-0 mt-2 w-56 bg-white border border-slate-200 rounded-xl shadow-xl overflow-hidden z-50 text-xs">
             <div class="px-4 py-3 border-b border-slate-100 flex items-center gap-2.5 text-slate-700 font-semibold">
               <i data-lucide="mail" class="w-4 h-4 text-slate-400 flex-shrink-0"></i>
-              <span id="userDropdownUsername" class="truncate">admin@nohada.com</span>
+              <span id="userDropdownUsername" class="truncate">—</span>
             </div>
             <button type="button" onclick="openChangePasswordModal()" class="w-full px-4 py-3 text-left flex items-center gap-2.5 text-slate-700 hover:bg-slate-50 font-semibold transition cursor-pointer">
               <i data-lucide="key-round" class="w-4 h-4 text-slate-500 flex-shrink-0"></i>
@@ -707,7 +707,7 @@
                   <span class="text-[9.5px] text-slate-400 font-medium truncate block mt-0.5">Dollar ($)</span>
                 </div>
               </div>
-              <strong id="fxRateUsd" class="font-mono font-black text-xs sm:text-sm text-[#0284c7] shrink-0">163.201</strong>
+              <strong id="fxRateUsd" class="font-mono font-black text-xs sm:text-sm text-[#0284c7] shrink-0">—</strong>
             </div>
 
             <!-- DJF -->
@@ -719,7 +719,7 @@
                   <span class="text-[9.5px] text-slate-400 font-medium truncate block mt-0.5">Franc</span>
                 </div>
               </div>
-              <strong id="fxRateDjf" class="font-mono font-black text-xs sm:text-sm text-[#0284c7] shrink-0">0.916</strong>
+              <strong id="fxRateDjf" class="font-mono font-black text-xs sm:text-sm text-[#0284c7] shrink-0">—</strong>
             </div>
 
             <!-- CNY -->
@@ -731,7 +731,7 @@
                   <span class="text-[9.5px] text-slate-400 font-medium truncate block mt-0.5">Yuan (¥)</span>
                 </div>
               </div>
-              <strong id="fxRateCny" class="font-mono font-black text-xs sm:text-sm text-[#0284c7] shrink-0">22.480</strong>
+              <strong id="fxRateCny" class="font-mono font-black text-xs sm:text-sm text-[#0284c7] shrink-0">—</strong>
             </div>
 
             <!-- ETB -->
@@ -759,7 +759,7 @@
               </div>
             </div>
             <div class="flex items-baseline justify-between">
-              <h3 id="statActiveJobs" class="text-2xl sm:text-3xl font-bold text-slate-900 tracking-tight">7</h3>
+              <h3 id="statActiveJobs" class="text-2xl sm:text-3xl font-bold text-slate-900 tracking-tight">0</h3>
               <span class="px-2 py-0.5 rounded border border-emerald-300 bg-emerald-50 text-emerald-700 font-bold text-[10px] inline-flex items-center gap-1">
                 <i data-lucide="trending-up" class="w-3 h-3 text-emerald-600"></i>
                 <span>Live</span>
@@ -776,7 +776,7 @@
               </div>
             </div>
             <div class="flex items-baseline justify-between">
-              <h3 id="statClearedConsignments" class="text-2xl sm:text-3xl font-bold text-slate-900 tracking-tight">5,000+</h3>
+              <h3 id="statClearedConsignments" class="text-2xl sm:text-3xl font-bold text-slate-900 tracking-tight">0</h3>
               <span class="px-2 py-0.5 rounded border border-emerald-300 bg-emerald-50 text-emerald-700 font-bold text-[10px]">
                 eCMS
               </span>
@@ -792,7 +792,7 @@
               </div>
             </div>
             <div class="flex items-baseline justify-between">
-              <h3 id="statTransitContainers" class="text-2xl sm:text-3xl font-bold text-slate-900 tracking-tight">18</h3>
+              <h3 id="statTransitContainers" class="text-2xl sm:text-3xl font-bold text-slate-900 tracking-tight">0</h3>
               <span class="px-2 py-0.5 rounded border border-sky-300 bg-sky-50 text-sky-700 font-bold text-[10px]">
                 Ports
               </span>
@@ -808,9 +808,9 @@
               </div>
             </div>
             <div class="flex items-baseline justify-between">
-              <h3 id="statTotalCpo" class="text-xl sm:text-2xl font-bold text-slate-900 tracking-tight">3,450,000 <span class="text-xs font-medium text-slate-400">ETB</span></h3>
-              <span class="px-2 py-0.5 rounded border border-amber-300 bg-amber-50 text-amber-700 font-bold text-[10px]">
-                5 Held
+              <h3 id="statTotalCpo" class="text-xl sm:text-2xl font-bold text-slate-900 tracking-tight">0.00 <span class="text-xs font-medium text-slate-400">ETB</span></h3>
+              <span id="statCpoHeldBadge" class="px-2 py-0.5 rounded border border-amber-300 bg-amber-50 text-amber-700 font-bold text-[10px]">
+                0 Held
               </span>
             </div>
           </div>
@@ -834,7 +834,7 @@
           <!-- Card 6: Inland Truck Dispatches -->
           <div class="bg-white border border-slate-200/80 rounded-xl p-4 sm:p-5 shadow-2xs flex flex-col justify-between space-y-3">
             <div class="flex items-center justify-between">
-              <span class="text-xs font-medium text-slate-500">Truck Dispatches</span>
+              <span class="text-xs font-medium text-slate-500">Transport Dispatches</span>
               <div class="w-7 h-7 rounded-md bg-amber-50 border border-amber-200/60 text-amber-600 flex items-center justify-center font-bold">
                 <i data-lucide="truck" class="w-3.5 h-3.5"></i>
               </div>
@@ -872,7 +872,7 @@
               </div>
             </div>
             <div class="flex items-baseline justify-between">
-              <h3 id="statClientsCount" class="text-2xl sm:text-3xl font-bold text-slate-900 tracking-tight">6</h3>
+              <h3 id="statClientsCount" class="text-2xl sm:text-3xl font-bold text-slate-900 tracking-tight">0</h3>
               <span class="px-2 py-0.5 rounded border border-amber-300 bg-amber-50 text-amber-700 font-bold text-[10px]">
                 Accounts
               </span>
@@ -902,95 +902,9 @@
                   <th class="text-right">ACTION</th>
                 </tr>
               </thead>
-              <tbody class="divide-y divide-slate-100">
-                <tr class="hover:bg-slate-50/80 transition cursor-pointer" onclick="filterByPortAndSwitch('MOJ')">
-                  <td>
-                    <div class="flex items-center gap-2.5">
-                      <span class="w-2.5 h-2.5 rounded-full bg-emerald-500 flex-shrink-0"></span>
-                      <div>
-                        <strong class="text-slate-900 font-bold block">Mojo Dry Port (MOJ)</strong>
-                        <span class="text-[10px] text-slate-400">Main Ethiopian Freight Hub</span>
-                      </div>
-                    </div>
-                  </td>
-                  <td>
-                    <span class="bg-sky-50 text-sky-800 font-bold text-[11px] px-2.5 py-0.5 rounded border border-sky-100">Primary Corridor</span>
-                  </td>
-                  <td>
-                    <span class="font-extrabold text-slate-900 text-sm">12</span> <span class="text-slate-500 font-medium text-[11px]">Containers</span>
-                  </td>
-                  <td class="text-slate-600 font-medium">
-                    Djibouti ➔ Dewele (DDL02) ➔ Mojo
-                  </td>
-                  <td>
-                    <span class="font-semibold text-sky-700">Bilal Sadik, Said Jemal, Baharu</span>
-                  </td>
-                  <td class="text-right">
-                    <button class="bg-sky-50 hover:bg-sky-100 text-sky-700 font-bold px-3 py-1 rounded text-xs inline-flex items-center gap-1 transition">
-                      <span>Filter MOJ</span>
-                      <i data-lucide="arrow-right" class="w-3 h-3"></i>
-                    </button>
-                  </td>
-                </tr>
-
-                <tr class="hover:bg-slate-50/80 transition cursor-pointer" onclick="filterByPortAndSwitch('KAL')">
-                  <td>
-                    <div class="flex items-center gap-2.5">
-                      <span class="w-2.5 h-2.5 rounded-full bg-sky-500 flex-shrink-0"></span>
-                      <div>
-                        <strong class="text-slate-900 font-bold block">Kality Dry Port (KAL)</strong>
-                        <span class="text-[10px] text-slate-400">Addis Ababa Metropolitan Terminal</span>
-                      </div>
-                    </div>
-                  </td>
-                  <td>
-                    <span class="bg-indigo-50 text-indigo-800 font-bold text-[11px] px-2.5 py-0.5 rounded border border-indigo-100">Addis Direct</span>
-                  </td>
-                  <td>
-                    <span class="font-extrabold text-slate-900 text-sm">4</span> <span class="text-slate-500 font-medium text-[11px]">Containers</span>
-                  </td>
-                  <td class="text-slate-600 font-medium">
-                    Addis Direct Delivery Check
-                  </td>
-                  <td>
-                    <span class="font-semibold text-sky-700">Wesen Ahmed, Factory Shipments</span>
-                  </td>
-                  <td class="text-right">
-                    <button class="bg-sky-50 hover:bg-sky-100 text-sky-700 font-bold px-3 py-1 rounded text-xs inline-flex items-center gap-1 transition">
-                      <span>Filter KAL</span>
-                      <i data-lucide="arrow-right" class="w-3 h-3"></i>
-                    </button>
-                  </td>
-                </tr>
-
-                <tr class="hover:bg-slate-50/80 transition cursor-pointer" onclick="filterByPortAndSwitch('DDL')">
-                  <td>
-                    <div class="flex items-center gap-2.5">
-                      <span class="w-2.5 h-2.5 rounded-full bg-amber-500 flex-shrink-0"></span>
-                      <div>
-                        <strong class="text-slate-900 font-bold block">Dewele / Djibouti (DDL)</strong>
-                        <span class="text-[10px] text-slate-400">Cross-Border Gateway Terminal</span>
-                      </div>
-                    </div>
-                  </td>
-                  <td>
-                    <span class="bg-amber-50 text-amber-800 font-bold text-[11px] px-2.5 py-0.5 rounded border border-amber-100">Cross-Border</span>
-                  </td>
-                  <td>
-                    <span class="font-extrabold text-slate-900 text-sm">2</span> <span class="text-slate-500 font-medium text-[11px]">Shipments</span>
-                  </td>
-                  <td class="text-slate-600 font-medium">
-                    Doraleh Container Terminal (DCT) • Interchange Pending
-                  </td>
-                  <td>
-                    <span class="font-semibold text-emerald-700">Cross-Border Escorts</span>
-                  </td>
-                  <td class="text-right">
-                    <button class="bg-sky-50 hover:bg-sky-100 text-sky-700 font-bold px-3 py-1 rounded text-xs inline-flex items-center gap-1 transition">
-                      <span>Filter DDL</span>
-                      <i data-lucide="arrow-right" class="w-3 h-3"></i>
-                    </button>
-                  </td>
+              <tbody id="dashboardCorridorTableBody" class="divide-y divide-slate-100">
+                <tr>
+                  <td colspan="6" class="py-6 text-center text-slate-400">Loading corridor summary...</td>
                 </tr>
               </tbody>
             </table>
@@ -1294,11 +1208,6 @@
               <label class="text-[11px] font-bold text-slate-600 uppercase">Assigned Staff</label>
               <select id="filterStaff" class="w-full mt-1 px-3 py-2 text-xs border border-slate-300 rounded-lg focus:outline-none focus:ring-1 focus:ring-sky-500 bg-white">
                 <option value="ALL">All Operations Staff</option>
-                <option value="Imran">Imran (Operations)</option>
-                <option value="Sofia">Sofia (Clearing)</option>
-                <option value="Tofik">Tofik (Transit)</option>
-                <option value="Abera">Abera (Customs)</option>
-                <option value="Kibrom">Kibrom (Finance)</option>
               </select>
             </div>
             <div>
@@ -1401,7 +1310,7 @@
           <!-- Table Footer with Full Pagination -->
           <div class="pagination-container" id="jobsPagination">
             <div class="flex items-center gap-3">
-              <span id="tableEntriesCount">Showing 1 to 5 of 7 entries</span>
+              <span id="tableEntriesCount">Showing 0 of 0 entries</span>
               <div class="flex items-center gap-1.5 text-xs text-slate-500">
                 <span>Per page:</span>
                 <select id="jobsPageSizeSelect" onchange="changeJobsPageSize(this.value)" class="pagination-select">
@@ -1432,7 +1341,7 @@
           <span>/</span>
           <a href="#jobs" onclick="switchView('jobs')" class="hover:text-sky-600 transition">Job Files Registry</a>
           <span>/</span>
-          <span id="jobProfileBreadcrumbRef" class="text-slate-800 font-bold">ABM00250/26</span>
+          <span id="jobProfileBreadcrumbRef" class="text-slate-800 font-bold">—</span>
           <span>/</span>
           <span class="text-slate-400 font-normal">Profile</span>
         </div>
@@ -1441,12 +1350,12 @@
         <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-4 bg-white border border-slate-200 rounded-2xl p-6 shadow-xs">
           <div class="space-y-1">
             <div class="flex flex-wrap items-center gap-2">
-              <h1 class="text-2xl font-extrabold text-slate-900 tracking-tight" id="jobProfileMainTitle">ABM00250/26 — Consignee Name</h1>
-              <span id="jobProfileDivBadge" class="px-2.5 py-0.5 rounded-full text-xs font-extrabold bg-purple-100 text-purple-800 border border-purple-200">ABM</span>
-              <span id="jobProfileStatusBadge" class="px-2.5 py-0.5 rounded-full text-xs font-extrabold bg-amber-100 text-amber-800 border border-amber-200">IN TRANSIT</span>
+              <h1 class="text-2xl font-extrabold text-slate-900 tracking-tight" id="jobProfileMainTitle">—</h1>
+              <span id="jobProfileDivBadge" class="px-2.5 py-0.5 rounded-full text-xs font-extrabold bg-purple-100 text-purple-800 border border-purple-200">—</span>
+              <span id="jobProfileStatusBadge" class="px-2.5 py-0.5 rounded-full text-xs font-extrabold bg-amber-100 text-amber-800 border border-amber-200">—</span>
               <span class="px-2.5 py-0.5 rounded-full text-xs font-bold bg-emerald-100 text-emerald-800 border border-emerald-200">ACTIVE</span>
             </div>
-            <p class="text-xs text-slate-500" id="jobProfileSubtitle">Division: ABM Operations · Opening Date: 2026-03-30</p>
+            <p class="text-xs text-slate-500" id="jobProfileSubtitle">Division: — · Opening Date: —</p>
           </div>
 
           <!-- Top Action Buttons (Matching Image 1:1) -->
@@ -1577,7 +1486,7 @@
           <!-- CPO Table Footer with Full Pagination -->
           <div class="pagination-container" id="cpoPagination">
             <div class="flex items-center gap-3">
-              <span id="cpoEntriesCount">Showing 1 to 5 of 13 records</span>
+              <span id="cpoEntriesCount">Showing 0 of 0 records</span>
               <div class="flex items-center gap-1.5 text-xs text-slate-500">
                 <span>Per page:</span>
                 <select id="cpoPageSizeSelect" onchange="changeCpoPageSize(this.value)" class="pagination-select">
@@ -1874,7 +1783,7 @@
                 <h3 class="text-sm font-bold text-slate-900">Customs Single Window (eCMS) Attached Documents Checklist</h3>
                 <p class="text-xs text-slate-500">Replaces fragmented folders with 10-point checklist eCMS verified files</p>
               </div>
-              <span id="cockpitDocProgressBadge" class="text-xs font-bold bg-emerald-100 text-emerald-800 px-3 py-1 rounded-full">10 / 10 Documents Verified</span>
+              <span id="cockpitDocProgressBadge" class="text-xs font-bold bg-emerald-100 text-emerald-800 px-3 py-1 rounded-full">0 / 0 Documents Verified</span>
             </div>
 
             <div class="grid grid-cols-1 md:grid-cols-2 gap-3" id="documentsChecklistContainer">
@@ -1890,12 +1799,12 @@
               <div>
                 <h3 class="text-sm font-bold text-slate-900">Ethiopian Customs Assessment Notice Details</h3>
                 <div class="text-xs text-slate-500 flex flex-wrap gap-x-3 gap-y-1 mt-0.5">
-                  <span>Declaration: <strong id="assessmentDecNo" class="text-slate-800">4-25530/2026</strong></span>
+                  <span>Declaration: <strong id="assessmentDecNo" class="text-slate-800">—</strong></span>
                   <span>Reg: <strong id="assessmentRegNo" class="text-slate-800">—</strong></span>
                   <span>Assessment: <strong id="assessmentNoticeNo" class="text-slate-800">—</strong></span>
-                  <span>Receipt: <strong id="assessmentReceiptNo" class="text-slate-800">MOJ00-R-59983</strong></span>
+                  <span>Receipt: <strong id="assessmentReceiptNo" class="text-slate-800">—</strong></span>
                   <span>Rate: <strong id="assessmentExRate" class="text-slate-800">—</strong></span>
-                  <span>Mode: <strong id="assessmentMode" class="text-slate-800">CASH</strong></span>
+                  <span>Mode: <strong id="assessmentMode" class="text-slate-800">—</strong></span>
                 </div>
               </div>
               <div class="flex items-center gap-2">
@@ -1903,7 +1812,7 @@
                   <i data-lucide="calculator" class="w-3.5 h-3.5"></i>
                   <span>Import from Tax Estimator</span>
                 </button>
-                <span id="assessmentStatusBadge" class="badge-pill badge-paid">PAID IN FULL</span>
+                <span id="assessmentStatusBadge" class="badge-pill badge-held">PENDING</span>
               </div>
             </div>
 
@@ -1921,17 +1830,17 @@
                   <tr>
                     <td><span class="font-bold text-sky-700">01</span></td>
                     <td>Import Customs Tax (Duty)</td>
-                    <td class="text-right font-semibold" id="taxNoticeImport">114,552.90</td>
+                    <td class="text-right font-semibold" id="taxNoticeImport">0.00</td>
                   </tr>
                   <tr>
                     <td><span class="font-bold text-sky-700">03</span></td>
                     <td>Excise Tax</td>
-                    <td class="text-right font-semibold" id="taxNoticeExcise">20,987.75</td>
+                    <td class="text-right font-semibold" id="taxNoticeExcise">0.00</td>
                   </tr>
                   <tr>
                     <td><span class="font-bold text-sky-700">05</span></td>
                     <td>Goods Liable to 10% Surtax</td>
-                    <td class="text-right font-semibold" id="taxNoticeSurtax">46,283.40</td>
+                    <td class="text-right font-semibold" id="taxNoticeSurtax">0.00</td>
                   </tr>
                   <tr>
                     <td><span class="font-bold text-sky-700">12</span></td>
@@ -1941,16 +1850,16 @@
                   <tr>
                     <td><span class="font-bold text-sky-700">04</span></td>
                     <td>Value Added Tax (15% VAT)</td>
-                    <td class="text-right font-semibold" id="taxNoticeVat">76,367.85</td>
+                    <td class="text-right font-semibold" id="taxNoticeVat">0.00</td>
                   </tr>
                   <tr>
                     <td><span class="font-bold text-sky-700">15</span></td>
                     <td>Withholding Tax (3%)</td>
-                    <td class="text-right font-semibold" id="taxNoticeWht">9,818.82</td>
+                    <td class="text-right font-semibold" id="taxNoticeWht">0.00</td>
                   </tr>
                   <tr class="bg-emerald-50 font-black text-emerald-900 border-t-2 border-emerald-300">
                     <td colspan="2">TOTAL CUSTOMS DUTY & TAX PAID</td>
-                    <td class="text-right text-base" id="taxNoticeTotal">268,010.72 ETB</td>
+                    <td class="text-right text-base" id="taxNoticeTotal">0.00 ETB</td>
                   </tr>
                 </tbody>
               </table>
@@ -1958,22 +1867,7 @@
               <!-- Right: Officers Note Messages -->
               <div class="bg-slate-50 border border-slate-200 rounded-xl p-4 space-y-3">
                 <span class="text-xs font-bold uppercase tracking-wider text-slate-700 block">Single Window Officer Notes</span>
-                
-                <div class="p-3 bg-emerald-50 border border-emerald-200 rounded-lg text-xs space-y-1">
-                  <div class="flex items-center justify-between font-bold text-emerald-900">
-                    <span>Officer EB0843:</span>
-                    <span>Nov 21, 2026 3:42 PM</span>
-                  </div>
-                  <p class="text-emerald-800 font-semibold">TRANSIT PERMITTED - Goods approved for transit to Mojo Dry Port.</p>
-                </div>
-
-                <div class="p-3 bg-emerald-50 border border-emerald-200 rounded-lg text-xs space-y-1">
-                  <div class="flex items-center justify-between font-bold text-emerald-900">
-                    <span>Officer EM2275:</span>
-                    <span>Nov 21, 2026 3:38 PM</span>
-                  </div>
-                  <p class="text-emerald-800 font-semibold">Dear our customer Your Guarantee Letter For Empty Container Request is Approved.</p>
-                </div>
+                <div id="cockpitOfficerNotes" class="text-xs text-slate-400 italic py-2">No customs officer notes recorded for this file.</div>
               </div>
             </div>
           </div>
@@ -2000,12 +1894,12 @@
                 </div>
                 <div>
                   <div class="text-xs font-extrabold text-amber-900 uppercase tracking-wider">Demurrage Free Days Allowance</div>
-                  <div class="text-lg font-black text-amber-950 mt-0.5"><span id="cockpitFreeDaysDisplay">10</span> Free Days Granted</div>
+                  <div class="text-lg font-black text-amber-950 mt-0.5"><span id="cockpitFreeDaysDisplay">0</span> Free Days Granted</div>
                 </div>
               </div>
               <div class="text-xs text-slate-700 font-semibold space-y-1 sm:text-right">
-                <div>Container Ref: <strong id="cockpitContainerRefDisplay" class="font-mono text-slate-900">PENDING</strong></div>
-                <div>Carrier Line: <strong id="cockpitCarrierLineDisplay" class="text-sky-700">Maersk Line</strong></div>
+                <div>Container Ref: <strong id="cockpitContainerRefDisplay" class="font-mono text-slate-900">—</strong></div>
+                <div>Carrier Line: <strong id="cockpitCarrierLineDisplay" class="text-sky-700">—</strong></div>
               </div>
             </div>
 
@@ -2421,7 +2315,7 @@
             </div>
             <div>
               <label class="block text-xs font-semibold text-slate-600 mb-1">Transport Doct / Remarks</label>
-              <input type="text" id="njTransportDoct" placeholder="e.g. Paid Semira / Truck Ref..." class="w-full border border-slate-300 rounded-md px-3 py-2 text-xs">
+              <input type="text" id="njTransportDoct" placeholder="e.g. Paid Semira / Transport Ref..." class="w-full border border-slate-300 rounded-md px-3 py-2 text-xs">
             </div>
             <div class="lg:col-span-4" id="shipmentDemurragePreviewBox"></div>
             <div class="lg:col-span-4 border-t border-slate-100 pt-3">
@@ -4417,7 +4311,7 @@
         <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-slate-200 pb-4">
           <div>
             <h1 class="text-2xl font-extrabold text-slate-900 tracking-tight">Inland Transport Overview</h1>
-            <p class="text-xs text-slate-500 mt-1">30-day credit agreement countdown, truck document receiving alerts &amp; freight payment summary</p>
+            <p class="text-xs text-slate-500 mt-1">30-day credit agreement countdown, transport document receiving alerts &amp; freight payment summary</p>
           </div>
           <div class="flex items-center gap-2">
             <button onclick="switchView('transport')" class="border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 px-3.5 py-2 rounded-lg text-xs font-semibold flex items-center gap-1.5 transition cursor-pointer">
@@ -4426,7 +4320,7 @@
             </button>
             <button onclick="switchView('newtransport')" class="bg-[#0284c7] hover:bg-[#0369a1] text-white px-4 py-2 rounded-lg text-xs font-bold flex items-center gap-1.5 shadow-sm transition cursor-pointer">
               <i data-lucide="plus" class="w-4 h-4"></i>
-              <span>New Truck Dispatch</span>
+              <span>New Transport Dispatch</span>
             </button>
           </div>
         </div>
@@ -4448,7 +4342,7 @@
             <div>
               <span class="text-xs font-medium text-slate-500 block">Unpaid Credit (30-Day)</span>
               <div id="trOvUnpaidEtb" class="text-2xl font-bold text-slate-900 mt-1 tabular-nums">0.00 <span class="text-xs font-bold text-slate-500">ETB</span></div>
-              <span id="trOvUnpaidCount" class="inline-block mt-1.5 px-2 py-0.5 rounded bg-amber-50 text-amber-700 text-[10px] font-bold">0 Unpaid Trucks</span>
+              <span id="trOvUnpaidCount" class="inline-block mt-1.5 px-2 py-0.5 rounded bg-amber-50 text-amber-700 text-[10px] font-bold">0 Unpaid Transports</span>
             </div>
             <div class="w-10 h-10 rounded-xl bg-amber-50 text-amber-600 flex items-center justify-center">
               <i data-lucide="clock" class="w-5 h-5"></i>
@@ -4470,7 +4364,7 @@
             <div>
               <span class="text-xs font-medium text-slate-500 block">Paid Freight</span>
               <div id="trOvPaidEtb" class="text-2xl font-bold text-emerald-700 mt-1 tabular-nums">0.00 <span class="text-xs font-bold text-slate-500">ETB</span></div>
-              <span id="trOvPaidCount" class="inline-block mt-1.5 px-2 py-0.5 rounded bg-emerald-50 text-emerald-700 text-[10px] font-bold">0 Paid Trucks</span>
+              <span id="trOvPaidCount" class="inline-block mt-1.5 px-2 py-0.5 rounded bg-emerald-50 text-emerald-700 text-[10px] font-bold">0 Paid Transports</span>
             </div>
             <div class="w-10 h-10 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center">
               <i data-lucide="check-circle-2" class="w-5 h-5"></i>
@@ -4525,7 +4419,7 @@
             </button>
             <button onclick="switchView('newtransport')" class="inline-flex items-center gap-1.5 bg-[#0284c7] hover:bg-[#0369a1] text-white text-xs font-bold px-4 py-2 rounded-lg shadow-sm transition cursor-pointer">
               <i data-lucide="plus" class="w-4 h-4"></i>
-              <span>New Truck Dispatch</span>
+              <span>New Transport Dispatch</span>
             </button>
           </div>
         </div>
@@ -4536,7 +4430,7 @@
             <div>
               <span class="text-xs font-medium text-slate-500 block">Total Dispatches</span>
               <div id="trTotalCount" class="text-2xl font-bold text-slate-900 mt-1 tabular-nums">0</div>
-              <span class="text-[10px] text-slate-400 mt-0.5 block">Recorded truck trips</span>
+              <span class="text-[10px] text-slate-400 mt-0.5 block">Recorded transport trips</span>
             </div>
             <div class="w-10 h-10 rounded-xl bg-sky-50 text-[#0284c7] flex items-center justify-center"><i data-lucide="truck" class="w-5 h-5"></i></div>
           </div>
@@ -4620,8 +4514,8 @@
       <div id="view-newtransport" class="hidden">
         <div class="flex flex-col sm:flex-row sm:items-start justify-between gap-3 mb-5 border-b border-slate-200 pb-4">
           <div>
-            <h1 id="newTransportTitle" class="text-2xl font-extrabold text-slate-900">New Truck Dispatch &amp; Receiving Form</h1>
-            <p class="text-xs text-slate-500 mt-1">Record truck waybill, 6-point receiving checklist, owner bank accounts &amp; direct tariff (Qty × Rate + Retention)</p>
+            <h1 id="newTransportTitle" class="text-2xl font-extrabold text-slate-900">New Transport Dispatch &amp; Receiving Form</h1>
+            <p class="text-xs text-slate-500 mt-1">Record transport waybill, 6-point receiving checklist, owner bank accounts &amp; direct tariff (Qty × Rate + Retention)</p>
           </div>
           <div class="flex items-center gap-2">
             <button onclick="switchView('transport-overview')" class="border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 px-3 py-2 rounded-lg text-xs font-semibold cursor-pointer">Overview</button>
@@ -4756,7 +4650,7 @@
             <div class="p-5 grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3 text-xs">
               <label class="flex items-center gap-2 p-2.5 border border-slate-200 rounded-lg cursor-pointer hover:bg-slate-50 font-semibold text-slate-700">
                 <input type="checkbox" id="trDocWayBill" class="w-4 h-4 accent-[#0284c7] rounded">
-                <span>1. Truck Way Bill</span>
+                <span>1. Transport Way Bill</span>
               </label>
               <label class="flex items-center gap-2 p-2.5 border border-slate-200 rounded-lg cursor-pointer hover:bg-slate-50 font-semibold text-slate-700">
                 <input type="checkbox" id="trDocFreightOrder" class="w-4 h-4 accent-[#0284c7] rounded">
@@ -4836,7 +4730,7 @@
               Cancel
             </button>
             <button id="newTransportSubmitBtn" onclick="submitTransportDispatch()" class="px-6 py-2.5 text-xs font-bold bg-[#0284c7] hover:bg-[#0369a1] text-white rounded-lg shadow-xs cursor-pointer">
-              Save Truck Dispatch
+              Save Transport Dispatch
             </button>
           </div>
         </div>
@@ -5129,26 +5023,26 @@
         <div class="grid grid-cols-2 gap-3">
           <div>
             <label class="font-bold text-slate-700 block mb-1">Quantity *</label>
-            <input type="number" id="cargoQtyInput" value="1000" class="w-full border border-slate-300 rounded px-3 py-2">
+            <input type="number" id="cargoQtyInput" value="" placeholder="0" class="w-full border border-slate-300 rounded px-3 py-2">
           </div>
           <div>
             <label class="font-bold text-slate-700 block mb-1">Unit Price (USD) *</label>
-            <input type="number" id="cargoUnitPriceInput" value="10.00" step="0.01" class="w-full border border-slate-300 rounded px-3 py-2 font-bold text-slate-900">
+            <input type="number" id="cargoUnitPriceInput" value="" placeholder="0.00" step="0.01" class="w-full border border-slate-300 rounded px-3 py-2 font-bold text-slate-900">
           </div>
         </div>
 
         <div class="grid grid-cols-3 gap-2">
           <div>
             <label class="font-bold text-slate-700 block mb-1 text-[11px]">Freight (ETB)</label>
-            <input type="number" id="cargoFreightInput" value="50000" class="w-full border border-slate-300 rounded px-2 py-1.5">
+            <input type="number" id="cargoFreightInput" value="" placeholder="0" class="w-full border border-slate-300 rounded px-2 py-1.5">
           </div>
           <div>
             <label class="font-bold text-slate-700 block mb-1 text-[11px]">Insurance (ETB)</label>
-            <input type="number" id="cargoInsuranceInput" value="50" class="w-full border border-slate-300 rounded px-2 py-1.5">
+            <input type="number" id="cargoInsuranceInput" value="" placeholder="0" class="w-full border border-slate-300 rounded px-2 py-1.5">
           </div>
           <div>
             <label class="font-bold text-slate-700 block mb-1 text-[11px]">Other (ETB)</label>
-            <input type="number" id="cargoOtherInput" value="15000" class="w-full border border-slate-300 rounded px-2 py-1.5">
+            <input type="number" id="cargoOtherInput" value="" placeholder="0" class="w-full border border-slate-300 rounded px-2 py-1.5">
           </div>
         </div>
 
@@ -5468,9 +5362,7 @@
           <div>
             <label class="font-bold text-slate-700 block mb-1">Assigned Staff *</label>
             <select id="newJobStaffInput" class="w-full border border-slate-300 rounded px-3 py-2 bg-white">
-              <option value="Imran (0911525317)">Imran (0911525317)</option>
-              <option value="Sofia (0911762234)">Sofia (0911762234)</option>
-              <option value="Tofik (0911874411)">Tofik (0911874411)</option>
+              <option value="">Select Staff...</option>
             </select>
           </div>
         </div>
@@ -5609,15 +5501,15 @@
 
           <!-- Top Right: Date & Number -->
           <div class="w-1/4 text-right text-xs space-y-1.5 pt-1 font-medium text-slate-900">
-            <div>Date: <span id="stmtDate" class="font-bold underline">2026-12-16</span></div>
-            <div>No: <span id="stmtFileRef" class="font-bold font-mono">PRF-38702</span></div>
+            <div>Date: <span id="stmtDate" class="font-bold underline">—</span></div>
+            <div>No: <span id="stmtFileRef" class="font-bold font-mono">—</span></div>
           </div>
         </div>
 
         <!-- Customer & Shipment Metadata Block -->
         <div class="text-xs text-slate-900 space-y-1 pt-1">
           <div class="flex flex-wrap justify-between items-center">
-            <div><strong>To:</strong> <span id="stmtClientName" class="font-bold text-sm uppercase">BILAL SADIK YASIN</span></div>
+            <div><strong>To:</strong> <span id="stmtClientName" class="font-bold text-sm uppercase">—</span></div>
             <div><strong>Client TIN:</strong> <span id="stmtClientTin" class="font-mono font-bold">—</span></div>
           </div>
           <div class="flex flex-wrap justify-between items-center text-slate-800">
@@ -5626,7 +5518,7 @@
               <strong>Container:</strong> <span id="stmtContainer" class="font-bold">—</span>
             </div>
             <div>
-              <strong>Port:</strong> <span id="stmtPort" class="font-bold">MOJ</span> &nbsp;•&nbsp; 
+              <strong>Port:</strong> <span id="stmtPort" class="font-bold">—</span> &nbsp;•&nbsp; 
               <strong>Tel:</strong> <span id="stmtClientPhone">—</span>
             </div>
           </div>
@@ -5654,17 +5546,17 @@
         <!-- Amount In Words & Delivery Days (Image 2 style) -->
         <div class="text-xs space-y-1 pt-1 text-slate-900 font-medium">
           <div>
-            <strong>Amount in words:</strong> <span id="stmtAmountWords" class="font-bold">Seventeen Thousand Two Hundred Fifty birr</span>
+            <strong>Amount in words:</strong> <span id="stmtAmountWords" class="font-bold">—</span>
           </div>
           <div>
-            <strong>Delivery Days / Free Time:</strong> <span id="stmtFreeDays">14 Days</span>
+            <strong>Delivery Days / Free Time:</strong> <span id="stmtFreeDays">—</span>
           </div>
         </div>
 
         <!-- Signatures (Image 2 style) -->
         <div class="grid grid-cols-2 gap-8 pt-4 text-xs text-slate-900">
           <div>
-            <p class="font-bold">Prepared By: <span id="stmtStaffName" class="font-normal underline">Imran</span></p>
+            <p class="font-bold">Prepared By: <span id="stmtStaffName" class="font-normal underline">—</span></p>
             <div class="flex items-center gap-2 mt-4">
               <span>Signature:</span>
               <span class="border-b border-black w-48 inline-block"></span>
@@ -5805,7 +5697,7 @@
           </div>
           <div>
             <h3 class="font-extrabold text-base tracking-tight" id="fullJobDetailTitle">Blue Job File Jacket — Full Summary</h3>
-            <p class="text-xs text-sky-200" id="fullJobDetailSub">File Ref No: ABM00250/26</p>
+            <p class="text-xs text-sky-200" id="fullJobDetailSub">File Ref No: —</p>
           </div>
         </div>
         <button onclick="closeModal('modalJobFullDetails')" class="w-8 h-8 rounded-full bg-white/10 hover:bg-white/20 flex items-center justify-center text-white font-bold transition">
@@ -6040,7 +5932,7 @@
             </div>
             <div>
               <label class="text-[11px] font-semibold text-slate-600 block mb-1">Freight Forwarder</label>
-              <input type="text" id="nifanForwarder" value="ABEMHUT CUSTOMS" class="w-full border border-slate-300 rounded px-2.5 py-1.5">
+              <input type="text" id="nifanForwarder" value="" placeholder="Freight forwarder..." class="w-full border border-slate-300 rounded px-2.5 py-1.5">
             </div>
             <div>
               <label class="text-[11px] font-semibold text-slate-600 block mb-1">Shipper</label>
@@ -6072,7 +5964,7 @@
             </div>
             <div>
               <label class="text-[11px] font-semibold text-slate-600 block mb-1">Account &amp; Bank</label>
-              <input type="text" id="nifanAccountNo" value="1003552120 • CAC Bank" class="w-full border border-slate-300 rounded px-2.5 py-1.5 font-mono">
+              <input type="text" id="nifanAccountNo" value="" placeholder="Account number &amp; bank..." class="w-full border border-slate-300 rounded px-2.5 py-1.5 font-mono">
             </div>
             <div class="sm:col-span-2">
               <label class="text-[11px] font-semibold text-slate-600 block mb-1">Remarks</label>
@@ -6672,7 +6564,7 @@
             <option value="OPERATIONS">OPERATIONS — Blue Job Files &amp; Clearing Only</option>
             <option value="HR">HR — Workforce, Employees &amp; Payroll Only</option>
             <option value="FINANCE">FINANCE — Petty Cash, CPO &amp; Invoices Only</option>
-            <option value="TRANSPORT">INLAND TRANSPORT — Fleet &amp; Truck Dispatches Only</option>
+            <option value="TRANSPORT">INLAND TRANSPORT — Fleet &amp; Transport Dispatches Only</option>
           </select>
         </div>
 
@@ -6767,7 +6659,7 @@
         <div class="grid grid-cols-2 gap-3">
           <div>
             <label class="font-bold text-slate-700 block mb-1">Date *</label>
-            <input type="date" id="otFormDate" required value="2026-12-17" class="w-full border border-slate-300 rounded-lg px-3 py-2 font-bold text-slate-900">
+            <input type="date" id="otFormDate" required value="" class="w-full border border-slate-300 rounded-lg px-3 py-2 font-bold text-slate-900">
           </div>
           <div>
             <label class="font-bold text-slate-700 block mb-1">Hours *</label>
@@ -6849,17 +6741,17 @@
         <div class="grid grid-cols-2 gap-3">
           <div>
             <label class="font-bold text-slate-700 block mb-1">Start Date *</label>
-            <input type="date" id="leaveFormStartDate" required value="2026-12-20" onchange="recalcLeaveFormDays()" class="w-full border border-slate-300 rounded-lg px-3 py-2 font-bold text-slate-900">
+            <input type="date" id="leaveFormStartDate" required value="" onchange="recalcLeaveFormDays()" class="w-full border border-slate-300 rounded-lg px-3 py-2 font-bold text-slate-900">
           </div>
           <div>
             <label class="font-bold text-slate-700 block mb-1">End Date *</label>
-            <input type="date" id="leaveFormEndDate" required value="2026-12-25" onchange="recalcLeaveFormDays()" class="w-full border border-slate-300 rounded-lg px-3 py-2 font-bold text-slate-900">
+            <input type="date" id="leaveFormEndDate" required value="" onchange="recalcLeaveFormDays()" class="w-full border border-slate-300 rounded-lg px-3 py-2 font-bold text-slate-900">
           </div>
         </div>
 
         <div class="p-2.5 bg-slate-50 rounded-xl border border-slate-200 text-xs flex items-center justify-between">
           <span class="font-bold text-slate-700">Total Requested Leave Duration:</span>
-          <span id="leaveFormTotalDaysDisplay" class="font-black text-[#0284c7] text-sm">6 Days</span>
+          <span id="leaveFormTotalDaysDisplay" class="font-black text-[#0284c7] text-sm">0 Days</span>
         </div>
 
         <div>
@@ -6904,7 +6796,7 @@
         <div class="p-3 bg-slate-50 rounded-xl border border-slate-200 space-y-1">
           <div class="flex items-center justify-between">
             <span id="linkClientName" class="font-bold text-slate-900 text-sm">Client Name</span>
-            <span id="linkRefBadge" class="px-2 py-0.5 rounded font-mono font-black text-[10px] bg-sky-100 text-sky-800">ABM00253/26</span>
+            <span id="linkRefBadge" class="px-2 py-0.5 rounded font-mono font-black text-[10px] bg-sky-100 text-sky-800">—</span>
           </div>
           <p id="linkClientDetails" class="text-[11px] text-slate-500">Phone: - • Cargo: Import Customs Clearing</p>
         </div>
@@ -6954,15 +6846,6 @@
         <div>
           <label class="block font-bold text-slate-700 mb-1">Password</label>
           <input type="password" id="loginPasswordInput" placeholder="Enter staff password" class="w-full border border-slate-300 rounded-lg px-3 py-2">
-        </div>
-        <div class="bg-slate-50 border border-slate-200 rounded-lg p-2.5 text-[11px] text-slate-600 space-y-1">
-          <div class="font-bold text-slate-800">Quick Role Presets (Testing):</div>
-          <div class="flex flex-wrap gap-1.5 pt-0.5">
-            <button type="button" onclick="fillDemoLogin('admin','nohada2026')" class="px-2 py-1 rounded bg-sky-100 text-sky-800 font-bold cursor-pointer">Admin</button>
-            <button type="button" onclick="fillDemoLogin('operations','ops2026')" class="px-2 py-1 rounded bg-indigo-100 text-indigo-800 font-bold cursor-pointer">Operations</button>
-            <button type="button" onclick="fillDemoLogin('finance','fin2026')" class="px-2 py-1 rounded bg-emerald-100 text-emerald-800 font-bold cursor-pointer">Finance</button>
-            <button type="button" onclick="fillDemoLogin('djibouti','dj2026')" class="px-2 py-1 rounded bg-orange-100 text-orange-800 font-bold cursor-pointer">Djibouti</button>
-          </div>
         </div>
       </div>
 
@@ -7054,10 +6937,10 @@
           </div>
           <div>
             <div class="flex items-center gap-2">
-              <h3 id="recDetailRef" class="text-base font-extrabold text-slate-900">ABM00246/26</h3>
+              <h3 id="recDetailRef" class="text-base font-extrabold text-slate-900">—</h3>
               <span id="recDetailStatusPill" class="px-2.5 py-0.5 rounded-md font-bold text-[10px] uppercase">Pending</span>
             </div>
-            <p id="recDetailClientHeader" class="text-xs text-slate-500 mt-0.5">Abebe Bikila • Ethiopian Coffee Export PLC</p>
+            <p id="recDetailClientHeader" class="text-xs text-slate-500 mt-0.5">—</p>
           </div>
         </div>
         <button onclick="closeModal('modalReceptionDetails')" class="text-slate-400 hover:text-slate-600 cursor-pointer">
@@ -7126,7 +7009,7 @@
               <i data-lucide="file-check-2" class="w-4 h-4 text-[#0284c7]"></i>
               <span>10-Point Customs Checklist Documents</span>
             </h4>
-            <span id="recDetailDocProgressBadge" class="px-2.5 py-0.5 rounded-full bg-sky-100 text-[#0284c7] font-bold text-[11px]">7/10 Uploaded</span>
+            <span id="recDetailDocProgressBadge" class="px-2.5 py-0.5 rounded-full bg-sky-100 text-[#0284c7] font-bold text-[11px]">0/10 Uploaded</span>
           </div>
 
           <!-- Documents List Container -->

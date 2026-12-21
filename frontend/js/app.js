@@ -207,42 +207,46 @@ async function loadDashboardData() {
     const statsRes = await fetch('/api/stats');
     if (statsRes.ok) {
       const stats = await statsRes.json();
-      document.getElementById('kpiActiveFiles').textContent = stats.activeJobFiles || 0;
-      document.getElementById('kpiActiveSub').textContent = stats.activeCount || 0;
-      document.getElementById('kpiClearedSub').textContent = stats.clearedCount || 0;
+      const setText = (id, val) => { const el = document.getElementById(id); if (el) el.textContent = val; };
+      const setHtml = (id, val) => { const el = document.getElementById(id); if (el) el.innerHTML = val; };
+
+      setText('kpiActiveFiles', stats.activeJobFiles || 0);
+      setText('kpiActiveSub', stats.activeCount || 0);
+      setText('kpiClearedSub', stats.clearedCount || 0);
 
       const cpoVal = Number(stats.totalCpoGuarantees || 0);
       const cpoDisplay = cpoVal >= 1000000
         ? `${(cpoVal / 1000000).toFixed(2)}M <span class="text-xs font-bold">ETB</span>`
         : `${cpoVal.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} <span class="text-xs font-bold">ETB</span>`;
-      document.getElementById('kpiCpoTotal').innerHTML = cpoDisplay;
-      document.getElementById('kpiCpoHeld').textContent = stats.cpoHeldCount || 0;
-      document.getElementById('kpiCpoReturned').textContent = stats.cpoReturnedCount || 0;
+      setHtml('kpiCpoTotal', cpoDisplay);
+      setText('kpiCpoHeld', stats.cpoHeldCount || 0);
+      setText('kpiCpoReturned', stats.cpoReturnedCount || 0);
 
-      if (document.getElementById('cpoHeldCardCount')) {
-        document.getElementById('cpoHeldCardCount').textContent = `${stats.cpoHeldCount || 0} Held Guarantees`;
-      }
-      if (document.getElementById('cpoReturnedCardCount')) {
-        document.getElementById('cpoReturnedCardCount').textContent = `${stats.cpoReturnedCount || 0} Returned`;
-      }
+      setText('cpoHeldCardCount', `${stats.cpoHeldCount || 0} Held Guarantees`);
+      setText('cpoReturnedCardCount', `${stats.cpoReturnedCount || 0} Returned`);
 
-      document.getElementById('kpiTransitTotal').textContent = stats.containersInTransit || 0;
+      setText('kpiTransitTotal', stats.containersInTransit || 0);
       const bdEl = document.getElementById('kpiTransitBreakdown');
       if (bdEl) {
         bdEl.innerHTML = `<span class="text-slate-700 font-bold">${stats.transitMojo || 0} Mojo</span> • <span>${stats.transitNaz || 0} NAZ</span> • <span>${stats.transitKality || 0} Kality</span> • <span>${stats.transitDjibouti || 0} Djibouti</span>`;
       }
-      document.getElementById('kpiTotalDisbursed').textContent = `ETB ${Number(stats.totalDisbursed || 0).toLocaleString()}`;
+      setText('kpiTotalDisbursed', `ETB ${Number(stats.totalDisbursed || 0).toLocaleString()}`);
 
-      const pcBalEl = document.getElementById('kpiPettyCashBalance');
-      if (pcBalEl) {
-        pcBalEl.textContent = `${Number(stats.pettyCashBalance || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} ETB`;
-      }
-      const trCntEl = document.getElementById('kpiTrucksInTransit');
-      if (trCntEl) trCntEl.textContent = stats.trucksInTransit || 0;
-      const trDueEl = document.getElementById('kpiTransportDue');
-      if (trDueEl) {
-        trDueEl.textContent = `${Number(stats.transportBalanceDueEtb || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} ETB`;
-      }
+      const pcBalFmt = `${Number(stats.pettyCashBalance || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} ETB`;
+      setText('kpiPettyCashBalance', pcBalFmt);
+      setText('kpiTrucksInTransit', stats.trucksInTransit || 0);
+      setText('kpiTransportDue', `${Number(stats.transportBalanceDueEtb || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} ETB`);
+
+      // Live updates for the 8 Dashboard KPI cards
+      setText('statActiveJobs', stats.activeCount || 0);
+      setText('statClearedConsignments', stats.clearedCount || 0);
+      setText('statTransitContainers', stats.containersInTransit || 0);
+      setHtml('statTotalCpo', `${cpoVal.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} <span class="text-xs font-medium text-slate-400">ETB</span>`);
+      setText('statCpoHeldBadge', `${stats.cpoHeldCount || 0} Held`);
+      setText('statReceptionBookings', stats.receptionCount || 0);
+      setText('statTruckDispatches', stats.trucksInTransit || 0);
+      setHtml('statPettyCash', `${Number(stats.pettyCashBalance || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} <span class="text-xs font-medium text-slate-400">ETB</span>`);
+      setText('statClientsCount', stats.clientsCount || 0);
     }
 
     // Fetch live daily FX exchange rates for 4 currencies
@@ -251,9 +255,9 @@ async function loadDashboardData() {
       if (fxRes.ok) {
         const fxData = await fxRes.json();
         const r = fxData.rates || {};
-        if (document.getElementById('fxRateUsd')) document.getElementById('fxRateUsd').textContent = r.USD ? Number(r.USD).toFixed(3) : '163.201';
-        if (document.getElementById('fxRateDjf')) document.getElementById('fxRateDjf').textContent = r.DJF ? Number(r.DJF).toFixed(3) : '0.916';
-        if (document.getElementById('fxRateCny')) document.getElementById('fxRateCny').textContent = r.CNY ? Number(r.CNY).toFixed(3) : '22.480';
+        if (document.getElementById('fxRateUsd')) document.getElementById('fxRateUsd').textContent = r.USD ? Number(r.USD).toFixed(3) : '—';
+        if (document.getElementById('fxRateDjf')) document.getElementById('fxRateDjf').textContent = r.DJF ? Number(r.DJF).toFixed(3) : '—';
+        if (document.getElementById('fxRateCny')) document.getElementById('fxRateCny').textContent = r.CNY ? Number(r.CNY).toFixed(3) : '—';
       }
     } catch (e) {}
 
@@ -285,11 +289,52 @@ async function loadDashboardData() {
       }
     }
 
-    // Fetch jobs table data
+    // Fetch jobs table data & update live Dry Port Corridor summary
     await loadJobsTable();
+    renderDashboardCorridors(currentJobs);
   } catch (err) {
     console.error('Error loading dashboard data:', err);
   }
+}
+
+function renderDashboardCorridors(jobs = []) {
+  const tbody = document.getElementById('dashboardCorridorTableBody');
+  if (!tbody) return;
+  const corridors = [
+    { code: 'MOJ', name: 'Mojo Dry Port (MOJ)', sub: 'Main Ethiopian Freight Hub', dot: 'bg-emerald-500', cls: 'Primary Corridor', clsStyle: 'bg-sky-50 text-sky-800 border-sky-100', route: 'Djibouti ➔ Dewele (DDL02) ➔ Mojo', unit: 'Containers' },
+    { code: 'KAL', name: 'Kality Dry Port (KAL)', sub: 'Addis Ababa Metropolitan Terminal', dot: 'bg-sky-500', cls: 'Addis Direct', clsStyle: 'bg-indigo-50 text-indigo-800 border-indigo-100', route: 'Addis Direct Delivery Check', unit: 'Containers' },
+    { code: 'DDL', name: 'Dewele / Djibouti (DDL)', sub: 'Cross-Border Gateway Terminal', dot: 'bg-amber-500', cls: 'Cross-Border', clsStyle: 'bg-amber-50 text-amber-800 border-amber-100', route: 'Doraleh Container Terminal (DCT)', unit: 'Shipments' }
+  ];
+  const activeJobs = (Array.isArray(jobs) ? jobs : []).filter(j => j.status !== 'Cleared');
+  tbody.innerHTML = corridors.map(c => {
+    const matched = activeJobs.filter(j => String(j.operationPort || '').toUpperCase() === c.code);
+    const ctrCount = matched.reduce((sum, j) => sum + (Array.isArray(j.containers) && j.containers.length > 0 ? j.containers.length : 1), 0);
+    const names = [...new Set(matched.map(j => j.consignee?.name || j.customerName).filter(Boolean))];
+    const namesText = names.length > 0 ? escapeHtml(names.slice(0, 3).join(', ')) + (names.length > 3 ? ` +${names.length - 3}` : '') : '<span class="text-slate-400 font-normal">No active files</span>';
+    return `
+      <tr class="hover:bg-slate-50/80 transition cursor-pointer" onclick="filterByPortAndSwitch('${c.code}')">
+        <td>
+          <div class="flex items-center gap-2.5">
+            <span class="w-2.5 h-2.5 rounded-full ${c.dot} flex-shrink-0"></span>
+            <div>
+              <strong class="text-slate-900 font-bold block">${c.name}</strong>
+              <span class="text-[10px] text-slate-400">${c.sub}</span>
+            </div>
+          </div>
+        </td>
+        <td><span class="${c.clsStyle} font-bold text-[11px] px-2.5 py-0.5 rounded border">${c.cls}</span></td>
+        <td><span class="font-extrabold text-slate-900 text-sm">${ctrCount}</span> <span class="text-slate-500 font-medium text-[11px]">${c.unit}</span></td>
+        <td class="text-slate-600 font-medium">${c.route}</td>
+        <td><span class="font-semibold text-sky-700">${namesText}</span></td>
+        <td class="text-right">
+          <button class="bg-sky-50 hover:bg-sky-100 text-sky-700 font-bold px-3 py-1 rounded text-xs inline-flex items-center gap-1 transition">
+            <span>Filter ${c.code}</span>
+            <i data-lucide="arrow-right" class="w-3 h-3"></i>
+          </button>
+        </td>
+      </tr>`;
+  }).join('');
+  refreshIcons();
 }
 
 // -----------------------------------------------------------------------------
@@ -487,7 +532,7 @@ function renderJobsTable(jobs) {
         <div class="text-[11px] text-sky-700 font-semibold">${escapeHtml(job.clientName || job.customerName || '')}</div>
       </td>
       <td>
-        <div class="text-xs font-semibold text-slate-700 max-w-[140px] truncate" title="${escapeHtml(job.assignedStaff || '')}">${escapeHtml(job.assignedStaff || 'Imran (Operations)')}</div>
+        <div class="text-xs font-semibold text-slate-700 max-w-[140px] truncate" title="${escapeHtml(job.assignedStaff || '')}">${escapeHtml(job.assignedStaff || '—')}</div>
       </td>
       <td>
         <span class="inline-block text-[10px] font-bold px-2 py-0.5 rounded ${modeBadgeClass}">${escapeHtml(mode)}</span>
@@ -731,7 +776,7 @@ async function renderCockpitLinkedSummaryBar(job) {
           ${truckStatusBadge}
         </div>
         <div class="text-sm font-extrabold text-slate-900 mt-1 tabular-nums">
-          ${linkedTrucks.length} Truck${linkedTrucks.length === 1 ? '' : 's'}
+          ${linkedTrucks.length} Transport${linkedTrucks.length === 1 ? '' : 's'}
           <span class="text-xs font-semibold text-slate-500 ml-1">· ${totalTruckFreight.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} ETB</span>
         </div>
       </div>
@@ -2269,13 +2314,7 @@ async function submitNewDeposit() {
 // -----------------------------------------------------------------------------
 // 7. TAX ESTIMATION CALCULATOR (TAX.xlsx DIGITAL TWIN)
 // -----------------------------------------------------------------------------
-let taxItems = [
-  { id: 1, hsCode: '62031900', description: 'MEN TRACK JACKET', qty: 600, unitPriceUsd: 7.22, fobUsd: 4332.00, freightEtb: 33704.57, insuranceEtb: 35.20, otherEtb: 9929.54, dutyRate: 0.35, exciseRate: 0.05, surtaxRate: 0.10, socialRate: 0 },
-  { id: 2, hsCode: '62031900', description: 'MEN JACKET', qty: 5530, unitPriceUsd: 9.03, fobUsd: 49935.90, freightEtb: 388519.95, insuranceEtb: 405.78, otherEtb: 114459.98, dutyRate: 0.35, exciseRate: 0.05, surtaxRate: 0.10, socialRate: 0 },
-  { id: 3, hsCode: '62031900', description: 'MEN VEST', qty: 420, unitPriceUsd: 6.52, fobUsd: 2738.40, freightEtb: 21305.77, insuranceEtb: 22.25, otherEtb: 6276.79, dutyRate: 0.35, exciseRate: 0.05, surtaxRate: 0.10, socialRate: 0 },
-  { id: 4, hsCode: '62031900', description: 'MEN PANT', qty: 1500, unitPriceUsd: 5.89, fobUsd: 8835.00, freightEtb: 68739.60, insuranceEtb: 71.79, otherEtb: 20251.04, dutyRate: 0.35, exciseRate: 0.05, surtaxRate: 0.10, socialRate: 0 },
-  { id: 5, hsCode: '64059000', description: 'BABY SHOES / SOCKS', qty: 1500, unitPriceUsd: 5.33, fobUsd: 7995.00, freightEtb: 62204.08, insuranceEtb: 64.96, otherEtb: 18325.64, dutyRate: 0.25, exciseRate: 0.05, surtaxRate: 0, socialRate: 0.03 }
-];
+let taxItems = [];
 
 async function initTaxEstimatorTable() {
   await recalculateTaxTable();
@@ -2304,11 +2343,11 @@ async function recalculateTaxTable() {
 function openAddCargoModal() {
   if (document.getElementById('cargoHsCodeInput')) document.getElementById('cargoHsCodeInput').value = '';
   document.getElementById('cargoDescInput').value = '';
-  document.getElementById('cargoQtyInput').value = '1000';
-  document.getElementById('cargoUnitPriceInput').value = '10.00';
-  document.getElementById('cargoFreightInput').value = '50000';
-  document.getElementById('cargoInsuranceInput').value = '50';
-  document.getElementById('cargoOtherInput').value = '15000';
+  document.getElementById('cargoQtyInput').value = '';
+  document.getElementById('cargoUnitPriceInput').value = '';
+  document.getElementById('cargoFreightInput').value = '';
+  document.getElementById('cargoInsuranceInput').value = '';
+  document.getElementById('cargoOtherInput').value = '';
   if (document.getElementById('cargoDutyRateInput')) document.getElementById('cargoDutyRateInput').value = '35';
   if (document.getElementById('cargoExciseRateInput')) document.getElementById('cargoExciseRateInput').value = '5';
   if (document.getElementById('cargoSurtaxRateInput')) document.getElementById('cargoSurtaxRateInput').value = '10';
@@ -2448,28 +2487,28 @@ function openPrintStatementModal() {
   
   // Header Meta
   document.getElementById('stmtDate').textContent = dateStr;
-  const cleanRef = (job.fileRefNumber || '38702').replace(/[^a-zA-Z0-9]/g, '');
-  document.getElementById('stmtFileRef').textContent = `PRF-${cleanRef}`;
+  const cleanRef = (job.fileRefNumber || '').replace(/[^a-zA-Z0-9]/g, '');
+  document.getElementById('stmtFileRef').textContent = cleanRef ? `PRF-${cleanRef}` : '—';
   
   // Client & Shipment Meta
-  document.getElementById('stmtClientName').textContent = job.consignee?.name || 'BILAL SADIK YASIN';
-  document.getElementById('stmtBl').textContent = job.blNumber || 'ZSN0899042';
-  document.getElementById('stmtContainer').textContent = `${job.containerNumber || 'TEMU3176663'} (${job.containerType || "20' GP"})`;
+  document.getElementById('stmtClientName').textContent = job.consignee?.name || job.customerName || '—';
+  document.getElementById('stmtBl').textContent = job.blNumber || '—';
+  document.getElementById('stmtContainer').textContent = job.containerNumber ? `${job.containerNumber}${job.containerType ? ` (${job.containerType})` : ''}` : '—';
   
   const tinEl = document.getElementById('stmtClientTin');
-  if (tinEl) tinEl.textContent = job.consignee?.tin || '0107735519';
+  if (tinEl) tinEl.textContent = job.consignee?.tin || '—';
   
   const portEl = document.getElementById('stmtPort');
-  if (portEl) portEl.textContent = `${job.operationPort || 'MOJ'} (${job.operationPort === 'KAL' ? 'Kality' : 'Mojo'})`;
+  if (portEl) portEl.textContent = job.operationPort || '—';
 
   const phoneEl = document.getElementById('stmtClientPhone');
-  if (phoneEl) phoneEl.textContent = job.consignee?.phone || '0951448385';
+  if (phoneEl) phoneEl.textContent = job.consignee?.phone || '—';
 
   const freeDaysEl = document.getElementById('stmtFreeDays');
-  if (freeDaysEl) freeDaysEl.textContent = `${job.freeDaysRemaining || 14} Days`;
+  if (freeDaysEl) freeDaysEl.textContent = job.freeDaysRemaining != null ? `${job.freeDaysRemaining} Days` : '—';
 
   const staffEl = document.getElementById('stmtStaffName');
-  if (staffEl) staffEl.textContent = (job.assignedStaff || 'Imran').split(' ')[0];
+  if (staffEl) staffEl.textContent = job.assignedStaff ? job.assignedStaff.split(' ')[0] : (currentStaffUser?.displayName || '—');
 
   // Table Body - Tabular Grid matching Image 2
   const tbody = document.getElementById('stmtReceiptTableBody');
@@ -2731,7 +2770,7 @@ function switchView(viewName) {
     breadcrumb.textContent = 'Module 3: Inland Transport & Fleet';
     loadTransportDispatches();
   } else if (viewName === 'newtransport') {
-    breadcrumb.textContent = 'Module 3: New Truck Dispatch & Receiving Form';
+    breadcrumb.textContent = 'Module 3: New Transport Dispatch & Receiving Form';
     resetNewTransportForm();
     ensureTransportJobsLoaded(false);
   } else if (viewName === 'roles') {
@@ -6012,16 +6051,7 @@ function renderStaffDirectory() {
     DJIBOUTI: 'bg-sky-100 text-sky-800 border-sky-200'
   };
 
-  const defaultUsers = [
-    { username: 'admin', displayName: 'Imran (Director / Admin)', role: 'ADMIN' },
-    { username: 'reception', displayName: 'Reception Desk Team', role: 'RECEPTION' },
-    { username: 'operations', displayName: 'Sofia (Operations & Clearing)', role: 'OPERATIONS' },
-    { username: 'hr', displayName: 'HR & Workforce Manager', role: 'HR' },
-    { username: 'finance', displayName: 'Semira / Hayat (Finance)', role: 'FINANCE' },
-    { username: 'transport', displayName: 'Inland Transport Fleet Team', role: 'TRANSPORT' }
-  ];
-
-  const userList = systemUsersData.length > 0 ? systemUsersData : defaultUsers;
+  const userList = Array.isArray(systemUsersData) ? systemUsersData : [];
 
   const allDeptChannels = [
     { id: 'all', name: '#general-office', role: 'Office Channel', allowedRole: null },
@@ -6249,7 +6279,7 @@ async function sendChatMessage() {
         recipient: chatActiveRecipient,
         text,
         attachment: chatPendingAttachment,
-        senderUser: currentStaffUser || { username: 'admin', displayName: 'Imran (Director / Admin)', role: 'ADMIN' }
+        senderUser: currentStaffUser || null
       })
     });
     const data = await res.json();
@@ -7067,7 +7097,7 @@ async function loadReportsView() {
     if (trBody) {
       const trs = data.transportList || [];
       trBody.innerHTML = trs.length === 0
-        ? `<tr><td colspan="7" class="py-6 text-center text-slate-400">No inland truck dispatches in this period.</td></tr>`
+        ? `<tr><td colspan="7" class="py-6 text-center text-slate-400">No inland transport dispatches in this period.</td></tr>`
         : trs.map(t => `
           <tr class="hover:bg-slate-50">
             <td><div class="font-bold text-[#0284c7]">${escapeHtml(t.fileRef || 'Unlinked')}</div><div class="font-mono text-[10px] text-slate-600">${escapeHtml(t.truckPlate)}</div></td>
@@ -7180,8 +7210,8 @@ function printExecutiveReportPdf() {
         <h3>Inland Transport &amp; 30-Day Credit Summary</h3>
         <table>
           <tr><th>Metric</th><th class="r">Value</th></tr>
-          <tr><td>Paid Trucks / Freight</td><td class="r">${k.paidTrucksCount || 0} trucks · ${fmt(k.paidFreight)}</td></tr>
-          <tr><td>Unpaid Credit Trucks / Freight</td><td class="r">${k.unpaidTrucksCount || 0} trucks · ${fmt(k.unpaidFreight)}</td></tr>
+          <tr><td>Paid Transports / Freight</td><td class="r">${k.paidTrucksCount || 0} transports · ${fmt(k.paidFreight)}</td></tr>
+          <tr><td>Unpaid Credit Transports / Freight</td><td class="r">${k.unpaidTrucksCount || 0} transports · ${fmt(k.unpaidFreight)}</td></tr>
           <tr><td>30-Day Alerts (Due Soon / Overdue)</td><td class="r">${k.dueSoonCount || 0} Due Soon · ${k.overdueCount || 0} Overdue</td></tr>
         </table>
 
@@ -7689,14 +7719,14 @@ async function openPrintInvoiceModal(jobId) {
         <!-- Client & File Info (Matches Image 1:1) -->
         <div class="grid grid-cols-2 gap-4 bg-slate-50 p-3 rounded-lg border border-slate-200 text-xs">
           <div>
-            <div>To: <strong class="font-bold text-slate-900 text-sm">${escapeHtml(job.consignee?.name || job.customerName || 'Awash Insurance Company S.C')}</strong></div>
-            <div>Phone: <span class="font-semibold text-slate-800">${escapeHtml(job.consignee?.phone || '0911223344')}</span></div>
-            <div>TIN: <span class="font-mono font-bold text-slate-800">${escapeHtml(job.consignee?.tin || '0003301934')}</span></div>
+            <div>To: <strong class="font-bold text-slate-900 text-sm">${escapeHtml(job.consignee?.name || job.customerName || '—')}</strong></div>
+            <div>Phone: <span class="font-semibold text-slate-800">${escapeHtml(job.consignee?.phone || '—')}</span></div>
+            <div>TIN: <span class="font-mono font-bold text-slate-800">${escapeHtml(job.consignee?.tin || '—')}</span></div>
           </div>
           <div class="text-right">
             <div>Company File Ref: <strong class="font-mono font-bold text-sky-800">${escapeHtml(job.fileRefNumber)}</strong></div>
-            <div>Customs Dec #: <span class="font-mono font-bold text-slate-800">${escapeHtml(job.declaration?.decNumber || job.decNumber || '4-006380')}</span></div>
-            <div>Container / BL: <span class="font-mono font-bold text-slate-800">${escapeHtml(job.containerNumber || 'SEKU5492437')}</span></div>
+            <div>Customs Dec #: <span class="font-mono font-bold text-slate-800">${escapeHtml(job.declaration?.decNumber || job.decNumber || '—')}</span></div>
+            <div>Container / BL: <span class="font-mono font-bold text-slate-800">${escapeHtml(job.containerNumber || job.blNumber || '—')}</span></div>
           </div>
         </div>
 
@@ -7749,7 +7779,7 @@ async function openPrintInvoiceModal(jobId) {
         <!-- Signature Block (Matches Image 1:1) -->
         <div class="flex items-center justify-between pt-6 text-xs text-slate-800">
           <div>
-            Prepared By: <strong class="font-bold text-slate-900">${escapeHtml(currentStaffUser?.displayName || 'Mikiyas Abebe')}</strong>
+            Prepared By: <strong class="font-bold text-slate-900">${escapeHtml(currentStaffUser?.displayName || '—')}</strong>
           </div>
           <div>
             Signature: <span class="border-b border-slate-900 inline-block w-48 ml-2"></span>
@@ -7940,11 +7970,11 @@ async function loadTransportOverview() {
     if (document.getElementById('trOvTotalCount')) document.getElementById('trOvTotalCount').textContent = s.totalDispatches || 0;
     if (document.getElementById('trOvTransitSub')) document.getElementById('trOvTransitSub').textContent = `${s.inTransitCount || 0} In Transit · ${s.deliveredCount || 0} Delivered`;
     if (document.getElementById('trOvUnpaidEtb')) document.getElementById('trOvUnpaidEtb').innerHTML = `${formatTransportEtb(s.unpaidFreightEtb ?? s.balanceDueEtb ?? 0)} <span class="text-xs font-bold text-slate-500">ETB</span>`;
-    if (document.getElementById('trOvUnpaidCount')) document.getElementById('trOvUnpaidCount').textContent = `${s.unpaidCount || 0} Unpaid Trucks`;
+    if (document.getElementById('trOvUnpaidCount')) document.getElementById('trOvUnpaidCount').textContent = `${s.unpaidCount || 0} Unpaid Transports`;
     if (document.getElementById('trOvAlertCount')) document.getElementById('trOvAlertCount').textContent = (Number(s.dueSoonCount || 0) + Number(s.overdueCount || 0));
     if (document.getElementById('trOvAlertSub')) document.getElementById('trOvAlertSub').textContent = `${s.dueSoonCount || 0} Due Soon · ${s.overdueCount || 0} Overdue`;
     if (document.getElementById('trOvPaidEtb')) document.getElementById('trOvPaidEtb').innerHTML = `${formatTransportEtb(s.paidFreightEtb || 0)} <span class="text-xs font-bold text-slate-500">ETB</span>`;
-    if (document.getElementById('trOvPaidCount')) document.getElementById('trOvPaidCount').textContent = `${s.paidCount || 0} Paid Trucks`;
+    if (document.getElementById('trOvPaidCount')) document.getElementById('trOvPaidCount').textContent = `${s.paidCount || 0} Paid Transports`;
 
     if (!tbody) return;
     const unpaidSorted = list
@@ -7952,7 +7982,7 @@ async function loadTransportOverview() {
       .sort((a, b) => Number(a.daysRemaining ?? 999) - Number(b.daysRemaining ?? 999));
 
     if (unpaidSorted.length === 0) {
-      tbody.innerHTML = `<tr><td colspan="8" class="py-8 text-center text-slate-400">No unpaid 30-day credit dispatches pending. All trucks are paid!</td></tr>`;
+      tbody.innerHTML = `<tr><td colspan="8" class="py-8 text-center text-slate-400">No unpaid 30-day credit dispatches pending. All transports are paid!</td></tr>`;
       refreshIcons();
       return;
     }
@@ -8031,7 +8061,7 @@ function renderTransportTable(dispatches) {
   if (!tbody) return;
 
   if (!dispatches || dispatches.length === 0) {
-    tbody.innerHTML = `<tr><td colspan="7" class="py-10 text-center text-slate-400">No truck dispatches recorded yet. Click <span class="font-bold text-[#0284c7]">New Truck Dispatch</span> to add one.</td></tr>`;
+    tbody.innerHTML = `<tr><td colspan="7" class="py-10 text-center text-slate-400">No transport dispatches recorded yet. Click <span class="font-bold text-[#0284c7]">New Transport Dispatch</span> to add one.</td></tr>`;
     refreshIcons();
     return;
   }
@@ -8141,9 +8171,9 @@ function resetNewTransportForm() {
   const syncRow = document.getElementById('trSyncJobExpenseRow');
   if (syncRow) syncRow.classList.remove('hidden');
   const titleEl = document.getElementById('newTransportTitle');
-  if (titleEl) titleEl.textContent = 'New Truck Dispatch & Receiving Form';
+  if (titleEl) titleEl.textContent = 'New Transport Dispatch & Receiving Form';
   const btnEl = document.getElementById('newTransportSubmitBtn');
-  if (btnEl) btnEl.textContent = 'Save Truck Dispatch';
+  if (btnEl) btnEl.textContent = 'Save Transport Dispatch';
   clearAttachment('transport');
 }
 
@@ -8266,11 +8296,11 @@ async function submitTransportDispatch() {
       body: JSON.stringify(payload)
     });
     const data = await res.json();
-    if (!res.ok) throw new Error(data.error || 'Failed to save truck dispatch');
+    if (!res.ok) throw new Error(data.error || 'Failed to save transport dispatch');
 
     editingTransportId = null;
     clearAttachment('transport');
-    showToast('✅ Truck dispatch & receiving form saved!', 'success');
+    showToast('✅ Transport dispatch & receiving form saved!', 'success');
     switchView('transport');
   } catch (err) {
     console.error(err);
@@ -8279,7 +8309,7 @@ async function submitTransportDispatch() {
 }
 
 async function markTransportPaid(id) {
-  if (!confirm('Mark this truck dispatch freight as PAID? This will stop the 30-day countdown timer.')) return;
+  if (!confirm('Mark this transport dispatch freight as PAID? This will stop the 30-day countdown timer.')) return;
   try {
     const today = new Date().toISOString().split('T')[0];
     const res = await fetch(`/api/transport/${id}`, {
@@ -8288,7 +8318,7 @@ async function markTransportPaid(id) {
       body: JSON.stringify({ paymentStatus: 'PAID', paidDate: today })
     });
     if (!res.ok) throw new Error('Failed to mark as paid');
-    showToast('✅ Truck freight marked as PAID!', 'success');
+    showToast('✅ Transport freight marked as PAID!', 'success');
     const ovVisible = !document.getElementById('view-transport-overview')?.classList.contains('hidden');
     if (ovVisible) await loadTransportOverview();
     else await loadTransportDispatches();
@@ -8315,7 +8345,7 @@ async function markTransportDelivered(id) {
 }
 
 async function deleteTransportDispatch(id) {
-  if (!confirm('Delete this truck dispatch record?')) return;
+  if (!confirm('Delete this transport dispatch record?')) return;
   try {
     const res = await fetch(`/api/transport/${id}`, { method: 'DELETE' });
     if (!res.ok) throw new Error('Failed to delete dispatch');
@@ -8409,7 +8439,7 @@ function printTransportReceivingForm(id) {
             </tr>
           </thead>
           <tbody>
-            ${checkRow(1, 'Truck Way Bill', c.truckWayBill)}
+            ${checkRow(1, 'Transport Way Bill', c.truckWayBill)}
             ${checkRow(2, 'Freight Order', c.freightOrder)}
             ${checkRow(3, 'Galafy Paper', c.galafyPaper)}
             ${checkRow(4, 'Interchange', c.interchange)}
@@ -9142,14 +9172,14 @@ function printNifanInvoiceForJob(jobId) {
   const bl = ni.blNumber || job.blNumber || '—';
   const opNo = ni.operationNo || '—';
   const ctr = ni.containerNo || job.containerNumber || '—';
-  const forwarder = ni.freightForwarder || 'ABEMHUT CUSTOMS';
+  const forwarder = ni.freightForwarder || '—';
   const shipper = ni.shipper || '—';
   const invNo = ni.invoiceNo || '—';
   const invDate = ni.invoiceDate || new Date().toISOString().split('T')[0];
   const decEth = ni.declarationNoEth || job.declaration?.decNumber || '—';
   const status = ni.status || 'OPEN';
   const remarks = ni.remarks || '';
-  const accountRaw = `${ni.accountNo || '1003552120'}${ni.bankName ? ' • ' + ni.bankName : ' • CAC Bank'}`;
+  const accountRaw = ni.accountNo ? `${ni.accountNo}${ni.bankName ? ' • ' + ni.bankName : ''}` : '—';
 
   const win = window.open('', '_blank', 'width=860,height=950');
   if (!win) {
@@ -9826,7 +9856,7 @@ function printNifanInvoice() {
   const bl = document.getElementById('nifanBlInput')?.value || '—';
   const opNo = document.getElementById('nifanOperationNo')?.value || '—';
   const ctr = document.getElementById('nifanContainerInput')?.value || '—';
-  const forwarder = document.getElementById('nifanForwarder')?.value || 'ABEMHUT CUSTOMS';
+  const forwarder = document.getElementById('nifanForwarder')?.value || '—';
   const shipper = document.getElementById('nifanShipper')?.value || '—';
   const invNo = document.getElementById('nifanInvoiceNo')?.value || '—';
   const invDate = document.getElementById('nifanInvoiceDate')?.value || new Date().toISOString().split('T')[0];
@@ -9834,7 +9864,7 @@ function printNifanInvoice() {
   const status = document.getElementById('nifanStatus')?.value || 'OPEN';
   const djfRate = Number(document.getElementById('nifanDjfRate')?.value) || 175;
   const remarks = document.getElementById('nifanRemarks')?.value || '';
-  const accountRaw = document.getElementById('nifanAccountNo')?.value || '1003552120 • CAC Bank';
+  const accountRaw = document.getElementById('nifanAccountNo')?.value || '—';
 
   const g1 = nifanLineItems.filter(it => Number(it.group) === 1);
   const g2 = nifanLineItems.filter(it => Number(it.group) !== 1);
@@ -10027,15 +10057,15 @@ function openDjCostsModal(jobId) {
   if (document.getElementById('nifanBlInput')) document.getElementById('nifanBlInput').value = ni.blNumber || job.blNumber || '';
   if (document.getElementById('nifanContainerInput')) document.getElementById('nifanContainerInput').value = ni.containerNo || job.containerNumber || '';
 
-  if (document.getElementById('nifanInvoiceNo')) document.getElementById('nifanInvoiceNo').value = ni.invoiceNo || `00${Math.floor(Math.random() * 800 + 100)}/26/IMP`;
+  if (document.getElementById('nifanInvoiceNo')) document.getElementById('nifanInvoiceNo').value = ni.invoiceNo || '';
   if (document.getElementById('nifanInvoiceDate')) document.getElementById('nifanInvoiceDate').value = ni.invoiceDate || new Date().toISOString().split('T')[0];
-  if (document.getElementById('nifanForwarder')) document.getElementById('nifanForwarder').value = ni.freightForwarder || 'ABEMHUT CUSTOMS';
+  if (document.getElementById('nifanForwarder')) document.getElementById('nifanForwarder').value = ni.freightForwarder || '';
   if (document.getElementById('nifanShipper')) document.getElementById('nifanShipper').value = ni.shipper || '';
   if (document.getElementById('nifanDecNoEth')) document.getElementById('nifanDecNoEth').value = ni.declarationNoEth || (job.declaration?.decNumber || '');
   if (document.getElementById('nifanStatus')) document.getElementById('nifanStatus').value = ni.status || 'OPEN';
   if (document.getElementById('nifanDjfRate')) document.getElementById('nifanDjfRate').value = ni.djfRate || 175;
-  if (document.getElementById('nifanRemarks')) document.getElementById('nifanRemarks').value = ni.remarks || `Demurrage for ${job.containerNumber || 'container'} is estimation based on shipping line scale.`;
-  if (document.getElementById('nifanAccountNo')) document.getElementById('nifanAccountNo').value = ni.accountNo ? `${ni.accountNo}${ni.bankName ? ' • ' + ni.bankName : ''}` : '1003552120 • CAC Bank';
+  if (document.getElementById('nifanRemarks')) document.getElementById('nifanRemarks').value = ni.remarks || '';
+  if (document.getElementById('nifanAccountNo')) document.getElementById('nifanAccountNo').value = ni.accountNo ? `${ni.accountNo}${ni.bankName ? ' • ' + ni.bankName : ''}` : '';
 
   // Populate Default NIFAN Line Items (Items 1–8 matching Image #1)
   nifanLineItems = Array.isArray(ni.items) && ni.items.length > 0
@@ -10083,7 +10113,7 @@ async function submitDjCostsModal() {
   const freeExp = document.getElementById('djCalcFreeExpiry')?.value || document.getElementById('djTillDateInput')?.value || null;
   const actRet = document.getElementById('djCalcActualReturn')?.value || null;
   const effectiveRet = actRet || freeExp || null;
-  const accRaw = (document.getElementById('nifanAccountNo')?.value || '1003552120 • CAC Bank').split('•');
+  const accRaw = (document.getElementById('nifanAccountNo')?.value || '').split('•');
 
   const payload = {
     agentType: agentVal,
@@ -10126,7 +10156,7 @@ async function submitDjCostsModal() {
       description: document.getElementById('nifanDescriptionInput')?.value || '',
       invoiceNo: document.getElementById('nifanInvoiceNo')?.value || '',
       invoiceDate: document.getElementById('nifanInvoiceDate')?.value || '',
-      freightForwarder: document.getElementById('nifanForwarder')?.value || 'ABEMHUT CUSTOMS',
+      freightForwarder: document.getElementById('nifanForwarder')?.value || '',
       shipper: document.getElementById('nifanShipper')?.value || '',
       reference: document.getElementById('nifanReferenceInput')?.value || '',
       operationNo: document.getElementById('nifanOperationNo')?.value || '',
@@ -10134,8 +10164,8 @@ async function submitDjCostsModal() {
       status: document.getElementById('nifanStatus')?.value || 'OPEN',
       djfRate: Number(document.getElementById('nifanDjfRate')?.value) || 175,
       remarks: document.getElementById('nifanRemarks')?.value || '',
-      accountNo: (accRaw[0] || '1003552120').trim(),
-      bankName: (accRaw[1] || 'CAC Bank').trim(),
+      accountNo: (accRaw[0] || '').trim(),
+      bankName: (accRaw[1] || '').trim(),
       items: nifanLineItems
     } : null
   };
@@ -10635,11 +10665,11 @@ function openJobProfileView(jobId) {
   const phone = job.consignee?.phone || job.consigneePhone || 'N/A';
   const address = job.consignee?.address || job.consigneeAddress || 'N/A';
   const rep = job.consignee?.customerRep || job.consigneeRep || 'N/A';
-  const assignedStaff = job.assignedStaff || 'Imran (Operations)';
+  const assignedStaff = job.assignedStaff || '—';
   const mode = job.modeOfOperation || 'Unimodal';
   const mark = job.mark || 'CY/TO CY';
   const port = job.operationPort || 'MOJ';
-  const djAgent = job.djAgent || 'DJIBODDA TRANSIT';
+  const djAgent = job.djAgent || '—';
   const decNo = job.declaration?.decNumber || 'Pending Dec';
   const blNo = job.blNumber || 'PENDING';
   const openingDate = job.openingDate || 'N/A';
@@ -10877,7 +10907,7 @@ function printA4JobFileSummary() {
         <div class="card">
           <div class="card-title">2. FILE & STAFF ASSIGNMENT</div>
           <div class="row"><span class="label">Company File Ref No:</span> <span class="val">${escapeHtml(job.fileRefNumber)}</span></div>
-          <div class="row"><span class="label">Assigned Staff:</span> <span class="val">${escapeHtml(job.assignedStaff || 'Imran')}</span></div>
+          <div class="row"><span class="label">Assigned Staff:</span> <span class="val">${escapeHtml(job.assignedStaff || '—')}</span></div>
           <div class="row"><span class="label">Mode of Operation:</span> <span class="val">${escapeHtml(job.modeOfOperation || 'Unimodal')}</span></div>
           <div class="row"><span class="label">Shipping Mark:</span> <span class="val">${escapeHtml(job.mark || 'CY/TO CY')}</span></div>
         </div>
@@ -10938,11 +10968,11 @@ function openJobFullDetailsModal(jobId) {
   const phone = job.consignee?.phone || job.consigneePhone || 'N/A';
   const address = job.consignee?.address || job.consigneeAddress || 'N/A';
   const rep = job.consignee?.customerRep || job.consigneeRep || 'N/A';
-  const assignedStaff = job.assignedStaff || 'Imran (Operations)';
+  const assignedStaff = job.assignedStaff || '—';
   const mode = job.modeOfOperation || 'Unimodal';
   const mark = job.mark || 'CY/TO CY';
   const port = job.operationPort || 'MOJ';
-  const djAgent = job.djAgent || 'DJIBODDA TRANSIT';
+  const djAgent = job.djAgent || '—';
   const decNo = job.declaration?.decNumber || 'Pending Dec';
   const blNo = job.blNumber || 'PENDING';
   const openingDate = job.openingDate || 'N/A';
@@ -11249,27 +11279,20 @@ function selectReturningClient(client) {
   if (box) box.classList.add('hidden');
 }
 
-let selectedStaffSet = new Set(['Imran (Operations)']);
+let selectedStaffSet = new Set();
 
-const ALL_STAFF_LIST = [
-  { name: 'Imran (Operations)', display: 'Imran', role: 'Operations & Admin' },
-  { name: 'Sofia (Clearing)', display: 'Sofia', role: 'Operations & Clearing' },
-  { name: 'Tofik (Transit)', display: 'Tofik', role: 'Transit Follow-up' },
-  { name: 'Abera (Customs)', display: 'Abera', role: 'Customs Officer' },
-  { name: 'Kibrom (Finance)', display: 'Kibrom', role: 'Finance & Accounts' },
-  { name: 'Zelalem (Documentation)', display: 'Zelalem', role: 'Docs Specialist' },
-  { name: 'Dawit (Port Ops)', display: 'Dawit', role: 'Mojo Port Coordinator' },
-  { name: 'Mekonnen (Logistics)', display: 'Mekonnen', role: 'Logistics Supervisor' },
-  { name: 'Beni (Follow-up)', display: 'Beni', role: 'Customs Representative' },
-  { name: 'Henok (Customs Clearance)', display: 'Henok', role: 'Clearing Agent' }
-];
+const ALL_STAFF_LIST = [];
 
 function renderStaffDropdown(query = '') {
   const menu = document.getElementById('njStaffDropdownMenu');
   if (!menu) return;
   const q = query.toLowerCase().trim();
 
-  const filtered = ALL_STAFF_LIST.filter(s =>
+  const staffSource = (Array.isArray(systemUsersData) && systemUsersData.length > 0)
+    ? systemUsersData.map(u => ({ name: u.displayName || u.username, display: u.displayName || u.username, role: u.role || 'STAFF' }))
+    : ALL_STAFF_LIST;
+
+  const filtered = staffSource.filter(s =>
     !q || s.name.toLowerCase().includes(q) || s.role.toLowerCase().includes(q)
   );
 
@@ -11647,7 +11670,7 @@ function renderReceptionTable(entries) {
       statusPill = `<span class="px-2 py-0.5 rounded-md font-bold text-[10px] bg-rose-100 text-rose-800 uppercase">Rejected</span>`;
     }
 
-    const createdDate = entry.createdAt ? new Date(entry.createdAt).toLocaleDateString() : 'Mar 31, 2026';
+    const createdDate = entry.createdAt ? new Date(entry.createdAt).toLocaleDateString() : '—';
 
     return `
       <tr class="hover:bg-slate-50 transition border-b border-slate-100">
@@ -12259,12 +12282,7 @@ function populateAssignedStaffDropdown() {
   const staffSelect = document.getElementById('njStaff');
   if (!staffSelect) return;
 
-  const defaultUsers = [
-    { username: 'operations', displayName: 'Sofia (Operations & Clearing)', role: 'OPERATIONS' },
-    { username: 'admin', displayName: 'Imran (Director / Admin)', role: 'ADMIN' }
-  ];
-
-  const fullList = (systemUsersData && systemUsersData.length > 0) ? systemUsersData : defaultUsers;
+  const fullList = (systemUsersData && systemUsersData.length > 0) ? systemUsersData : [];
 
   // Filter staff members created under OPERATIONS or ADMIN roles who follow up Job Files
   const opsStaffList = fullList.filter(u => {
@@ -12272,8 +12290,8 @@ function populateAssignedStaffDropdown() {
     return role === 'OPERATIONS' || role === 'ADMIN';
   });
 
-  const finalOpsList = opsStaffList.length > 0 ? opsStaffList : defaultUsers;
-  const currentStaffName = currentStaffUser?.displayName || currentStaffUser?.username || 'Sofia (Operations & Clearing)';
+  const finalOpsList = opsStaffList.length > 0 ? opsStaffList : fullList;
+  const currentStaffName = currentStaffUser?.displayName || currentStaffUser?.username || '';
 
   staffSelect.innerHTML = finalOpsList.map(u => {
     const val = u.displayName || u.username;
@@ -12339,7 +12357,7 @@ function resetNewJobForm() {
   const suggBox = document.getElementById('njClientSuggestions');
   if (suggBox) suggBox.classList.add('hidden');
   clearAttachment('newjobDeposit');
-  selectedStaffSet = new Set(['Imran (Operations)']);
+  selectedStaffSet = new Set();
   renderSelectedStaffChips();
   const staffSearchInp = document.getElementById('njStaffSearchInput');
   if (staffSearchInp) staffSearchInp.value = '';

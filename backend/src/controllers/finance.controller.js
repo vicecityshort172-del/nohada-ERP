@@ -592,21 +592,37 @@ function updateJobBilling(req, res) {
   res.json({ success: true, billing: job.billing });
 }
 
-// GET Finance Summary
+// GET Finance Summary (100% live from real jobs & expenses)
 function getFinanceSummary(req, res) {
   const db = readDB();
   const month = req.query.month || new Date().toISOString().slice(0, 7);
-  const expenses = db.finance_expenses || [];
+  const expenses = Array.isArray(db.finance_expenses) ? db.finance_expenses : [];
+  const jobs = Array.isArray(db.jobs) ? db.jobs : [];
 
   const totalOperatingExpenses = expenses.reduce((sum, e) => sum + Number(e.amount || 0), 0);
-  const invoiceRevenue = 850000;
-  const collectedRevenue = 720000;
-  const outstandingCustomerCredits = 130000;
+  let invoiceRevenue = 0;
+  let collectedRevenue = 0;
+  let invoiceCount = 0;
+  jobs.forEach(j => {
+    const b = j.billing || {};
+    const expSum = (j.expenses || []).reduce((s, e) => s + Number(e.amount || 0), 0);
+    const sCharge = Number(b.serviceCharge || 0);
+    const oCharge = Number(b.officeCharge || 0);
+    const billed = expSum + sCharge + oCharge;
+    const opDeps = (j.deposits || []).reduce((s, d) => {
+      const cat = String(d.category || d.type || '').toUpperCase();
+      return cat.includes('CPO') || cat.includes('GUARANTEE') ? s : s + Number(d.amount || 0);
+    }, 0);
+    if (billed > 0 || b.invoiceNo) invoiceCount += 1;
+    invoiceRevenue += billed;
+    collectedRevenue += opDeps;
+  });
+  const outstandingCustomerCredits = Math.max(0, invoiceRevenue - collectedRevenue);
   const netProfit = collectedRevenue - totalOperatingExpenses;
 
   res.json({
     month,
-    invoiceCount: 12,
+    invoiceCount,
     invoiceRevenue,
     collectedRevenue,
     outstandingCustomerCredits,

@@ -52,41 +52,7 @@ const DEFAULT_SYSTEM_ROLES = [
   }
 ];
 
-const DEFAULT_DEMO_CHAT_MESSAGES = [
-  {
-    id: 'msg-1',
-    sender: 'operations',
-    senderName: 'Sofia (Operations & Clearing)',
-    senderRole: 'OPERATIONS',
-    recipient: 'finance',
-    text: 'Hi Semira, please verify CPO guarantee for File Ref ABM00240/26 (Bilal Sadik). Demurrage till date is in 3 days.',
-    attachment: null,
-    createdAt: '2026-03-31T09:15:00Z',
-    readBy: ['operations', 'finance']
-  },
-  {
-    id: 'msg-2',
-    sender: 'finance',
-    senderName: 'Semira / Hayat (Finance)',
-    senderRole: 'FINANCE',
-    recipient: 'operations',
-    text: 'Confirmed! BOA CPO #089421 (1,070,000 ETB) is safely held in bank vault.',
-    attachment: null,
-    createdAt: '2026-03-31T09:18:00Z',
-    readBy: ['finance', 'operations']
-  },
-  {
-    id: 'msg-3',
-    sender: 'admin',
-    senderName: 'Imran (Director / Admin)',
-    senderRole: 'ADMIN',
-    recipient: 'all',
-    text: '📢 Good morning team! Please prioritize Mojo container releases today for ABM00245/26.',
-    attachment: null,
-    createdAt: '2026-03-31T08:00:00Z',
-    readBy: ['admin', 'operations', 'finance', 'reception', 'hr', 'transport']
-  }
-];
+const DEFAULT_DEMO_CHAT_MESSAGES = [];
 
 const ETHIOPIA_CUSTOMS_TARIFF_DATABASE = [
   {

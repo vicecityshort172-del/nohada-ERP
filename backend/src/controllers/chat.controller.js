@@ -2,9 +2,8 @@ const { readDB, writeDB } = require('../config/db');
 const { DEFAULT_STAFF_USERS, DEFAULT_DEMO_CHAT_MESSAGES } = require('../lib/constants');
 
 function initChatData(db) {
-  if (!db.chatMessages || !Array.isArray(db.chatMessages) || db.chatMessages.length === 0) {
-    db.chatMessages = DEFAULT_DEMO_CHAT_MESSAGES;
-    writeDB(db);
+  if (!Array.isArray(db.chatMessages)) {
+    db.chatMessages = [];
   }
 }
 

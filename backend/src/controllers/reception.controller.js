@@ -7,66 +7,8 @@ const {
 } = require('../lib/checklist');
 
 function initReceptionData(db) {
-  if (!db.reception || !Array.isArray(db.reception) || db.reception.length === 0) {
-    db.reception = [
-      {
-        id: 'ABM00246/26',
-        bookingRef: 'ABM00246/26',
-        fullName: 'Abebe Bikila',
-        companyName: 'Ethiopian Coffee Export PLC',
-        phone: '0911223344',
-        address: 'Addis Ababa / Kirkos / Woreda 03',
-        cargoType: 'Import Customs Clearing (40ft HQ Container)',
-        declarationNo: 'DEC-884920',
-        blNumber: 'MSK-9948271',
-        source: 'CLIENT_PORTAL',
-        status: 'Pending',
-        statusNotes: 'Documents uploaded, awaiting Bank Permit confirmation.',
-        createdAt: '2026-03-30T10:15:00Z',
-        updatedAt: '2026-03-30T10:15:00Z',
-        documents: [
-          { code: 'DOC_INV', name: '1. Commercial Invoice', required: true, status: 'UPLOADED', fileUrl: '/uploads/invoice_001.pdf', fileName: 'Commercial_Invoice_Abebe.pdf', uploadDate: '2026-03-30' },
-          { code: 'DOC_PKG', name: '2. Packing List', required: true, status: 'UPLOADED', fileUrl: '/uploads/packing_001.pdf', fileName: 'Packing_List_Abebe.pdf', uploadDate: '2026-03-30' },
-          { code: 'DOC_BOL', name: '3. Bill of Lading (BL / AWB)', required: true, status: 'UPLOADED', fileUrl: '/uploads/bl_001.pdf', fileName: 'Bill_of_Lading_MSK.pdf', uploadDate: '2026-03-30' },
-          { code: 'DOC_BANK', name: '4. Bank Import Permit & FX Approval', required: true, status: 'PENDING', fileUrl: '', fileName: '', uploadDate: null },
-          { code: 'DOC_COO', name: '5. Certificate of Origin (COO)', required: true, status: 'UPLOADED', fileUrl: '/uploads/coo_001.pdf', fileName: 'Origin_Certificate.pdf', uploadDate: '2026-03-30' },
-          { code: 'DOC_DEC', name: '6. Customs Duty & Tax Declaration', required: true, status: 'PENDING', fileUrl: '', fileName: '', uploadDate: null },
-          { code: 'DOC_TIN', name: '7. TIN & Business License Copy', required: true, status: 'UPLOADED', fileUrl: '/uploads/tin_001.pdf', fileName: 'TIN_License_Copy.pdf', uploadDate: '2026-03-30' },
-          { code: 'DOC_INS', name: '8. Insurance Certificate', required: true, status: 'UPLOADED', fileUrl: '/uploads/insurance_001.pdf', fileName: 'Marine_Insurance.pdf', uploadDate: '2026-03-30' },
-          { code: 'DOC_QUAL', name: '9. Quality / Inspection Cert (ECA/SONCAP)', required: false, status: 'PENDING', fileUrl: '', fileName: '', uploadDate: null },
-          { code: 'DOC_AUTH', name: '10. Authorization & Support Letter', required: true, status: 'UPLOADED', fileUrl: '/uploads/auth_letter.pdf', fileName: 'Authorization_Letter.pdf', uploadDate: '2026-03-30' }
-        ]
-      },
-      {
-        id: 'ABM00247/26',
-        bookingRef: 'ABM00247/26',
-        fullName: 'Selamawit Kebede',
-        companyName: 'Kebede General Trading',
-        phone: '0912445566',
-        address: 'Addis Ababa / Bole / Woreda 02',
-        cargoType: 'Import Customs Clearing (40ft HQ Container)',
-        declarationNo: 'DEC-904112',
-        blNumber: 'EGL-4488219',
-        source: 'RECEPTION_DESK',
-        status: 'Approved',
-        statusNotes: 'All 10 documents verified.',
-        createdAt: '2026-03-31T08:30:00Z',
-        updatedAt: '2026-03-31T09:00:00Z',
-        documents: [
-          { code: 'DOC_INV', name: '1. Commercial Invoice', required: true, status: 'UPLOADED', fileUrl: '/uploads/inv_002.pdf', fileName: 'Inv_Selamawit.pdf', uploadDate: '2026-03-31' },
-          { code: 'DOC_PKG', name: '2. Packing List', required: true, status: 'UPLOADED', fileUrl: '/uploads/pkg_002.pdf', fileName: 'Pkg_Selamawit.pdf', uploadDate: '2026-03-31' },
-          { code: 'DOC_BOL', name: '3. Bill of Lading (BL / AWB)', required: true, status: 'UPLOADED', fileUrl: '/uploads/bol_002.pdf', fileName: 'BL_Evergreen.pdf', uploadDate: '2026-03-31' },
-          { code: 'DOC_BANK', name: '4. Bank Import Permit & FX Approval', required: true, status: 'UPLOADED', fileUrl: '/uploads/bank_002.pdf', fileName: 'CBE_FX_Permit.pdf', uploadDate: '2026-03-31' },
-          { code: 'DOC_COO', name: '5. Certificate of Origin (COO)', required: true, status: 'UPLOADED', fileUrl: '/uploads/coo_002.pdf', fileName: 'COO_China.pdf', uploadDate: '2026-03-31' },
-          { code: 'DOC_DEC', name: '6. Customs Duty & Tax Declaration', required: true, status: 'UPLOADED', fileUrl: '/uploads/dec_002.pdf', fileName: 'Declaration_Form.pdf', uploadDate: '2026-03-31' },
-          { code: 'DOC_TIN', name: '7. TIN & Business License Copy', required: true, status: 'UPLOADED', fileUrl: '/uploads/tin_002.pdf', fileName: 'TIN_0109923.pdf', uploadDate: '2026-03-31' },
-          { code: 'DOC_INS', name: '8. Insurance Certificate', required: true, status: 'UPLOADED', fileUrl: '/uploads/ins_002.pdf', fileName: 'Nyala_Insurance.pdf', uploadDate: '2026-03-31' },
-          { code: 'DOC_QUAL', name: '9. Quality / Inspection Cert (ECA/SONCAP)', required: false, status: 'UPLOADED', fileUrl: '/uploads/qual_002.pdf', fileName: 'ECA_Inspection.pdf', uploadDate: '2026-03-31' },
-          { code: 'DOC_AUTH', name: '10. Authorization & Support Letter', required: true, status: 'UPLOADED', fileUrl: '/uploads/auth_002.pdf', fileName: 'Power_Of_Attorney.pdf', uploadDate: '2026-03-31' }
-        ]
-      }
-    ];
-    writeDB(db);
+  if (!Array.isArray(db.reception)) {
+    db.reception = [];
   }
 }
 
@@ -103,31 +45,31 @@ function trackShipment(req, res) {
     );
 
     const docs = matchedJob.documents || [];
-    const verifiedCount = docs.filter(d => (d.status || '').toUpperCase() === 'UPLOADED' || d.fileUrl).length || 8;
+    const verifiedCount = docs.filter(d => (d.status || '').toUpperCase() === 'UPLOADED' || d.fileUrl).length;
 
     return res.json({
       found: true,
       trackingId: matchedJob.fileRefNumber || matchedJob.id,
-      blNumber: matchedJob.blNumber || 'ZSN0899042',
-      containerNo: matchedJob.containerNumber || 'MSCU4829104',
-      carrierName: matchedJob.shippingLine || 'MSC (Mediterranean Shipping Co.)',
+      blNumber: matchedJob.blNumber || '—',
+      containerNo: matchedJob.containerNumber || '—',
+      carrierName: matchedJob.shippingLine || '—',
       carrierTrackingUrl: matchedJob.containerNumber ? `https://www.msc.com/en/track-a-shipment?trackingNumber=${matchedJob.containerNumber}` : null,
-      vesselName: matchedJob.vesselName || 'MSC GULSUN',
-      voyageNo: matchedJob.voyageNumber || 'VY-418W',
-      clientName: matchedJob.consignee?.name || 'Dawit Bekele',
-      companyName: matchedJob.consignee?.name || 'Atlas Industrial Imports PLC',
-      originAm: matchedJob.originPort || 'ኒንግቦ፣ ቻይና',
-      originEn: matchedJob.originPort || 'Ningbo, China',
-      destinationAm: matchedJob.destinationPort || 'ሞጆ ደረቅ ወደብ',
-      destinationEn: matchedJob.destinationPort || 'Modjo Dry Port, Ethiopia',
-      cargoDescAm: matchedJob.cargoDescription || '1x 40ft ኮንቴይነር · የኢንዱስትሪ ማሽነሪዎች',
-      cargoDescEn: matchedJob.cargoDescription || '1x 40ft High Cube Container · Industrial Machinery',
+      vesselName: matchedJob.vesselName || '—',
+      voyageNo: matchedJob.voyageNumber || '—',
+      clientName: matchedJob.consignee?.name || '—',
+      companyName: matchedJob.customerName || matchedJob.consignee?.name || '—',
+      originAm: matchedJob.originPort || '—',
+      originEn: matchedJob.originPort || '—',
+      destinationAm: matchedJob.destinationPort || matchedJob.operationPort || '—',
+      destinationEn: matchedJob.destinationPort || matchedJob.operationPort || '—',
+      cargoDescAm: matchedJob.cargoDescription || '—',
+      cargoDescEn: matchedJob.cargoDescription || '—',
       currentStage: stage,
-      etaAm: matchedJob.tillDate ? `Till: ${matchedJob.tillDate}` : 'ከ3 ቀናት በኋላ',
-      etaEn: matchedJob.tillDate ? `Till: ${matchedJob.tillDate}` : '3 Days Remaining',
+      etaAm: matchedJob.tillDate ? `Till: ${matchedJob.tillDate}` : '—',
+      etaEn: matchedJob.tillDate ? `Till: ${matchedJob.tillDate}` : '—',
       docsVerified: verifiedCount,
-      lastUpdateAm: matchedJob.remarks || `የጉምሩክ (eCMS) ሰነዶች ምርመራ በ${matchedJob.destinationPort || 'ሞጆ ደረቅ ወደብ'} እየተጠናቀቀ ነው`,
-      lastUpdateEn: matchedJob.remarks || `eCMS Customs Single Window clearance in progress at ${matchedJob.destinationPort || 'Modjo Dry Port'}`
+      lastUpdateAm: matchedJob.remarks || `Status: ${matchedJob.status || 'Active'}`,
+      lastUpdateEn: matchedJob.remarks || `Status: ${matchedJob.status || 'Active'}`
     });
   }
 

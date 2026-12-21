@@ -25,19 +25,10 @@ function ensureHrCollections(db) {
     }
   });
   if (!Array.isArray(db.hr.grades)) {
-    db.hr.grades = [
-      { id: 'grd-1', code: 'G-1', title: 'Director / Operations Manager', level: 'Level 1', minSalary: 35000, maxSalary: 80000, annualLeaveDays: 25 },
-      { id: 'grd-2', code: 'G-2', title: 'Senior Customs Declarant / Accountant', level: 'Level 2', minSalary: 18000, maxSalary: 35000, annualLeaveDays: 25 },
-      { id: 'grd-3', code: 'G-3', title: 'Clearing / Transit Officer', level: 'Level 3', minSalary: 10000, maxSalary: 18000, annualLeaveDays: 20 },
-      { id: 'grd-4', code: 'G-4', title: 'Field / Port Commission Worker & Driver', level: 'Level 4', minSalary: 5000, maxSalary: 15000, annualLeaveDays: 20 }
-    ];
+    db.hr.grades = [];
   }
   if (!Array.isArray(db.hr.allowances)) {
-    db.hr.allowances = [
-      { id: 'alw-1', name: 'Transport / Fuel Allowance', defaultAmount: 1500, taxable: false },
-      { id: 'alw-2', name: 'Mobile / Telebirr Airtime', defaultAmount: 500, taxable: false },
-      { id: 'alw-3', name: 'Mojo / Djibouti Field Per Diem', defaultAmount: 3000, taxable: false }
-    ];
+    db.hr.allowances = [];
   }
   if (!Array.isArray(db.hr.attendance)) db.hr.attendance = [];
   if (!Array.isArray(db.hr.overtime)) db.hr.overtime = [];

@@ -155,17 +155,79 @@ async function initPostgres() {
       ALTER TABLE expenses ADD COLUMN IF NOT EXISTS container_ref VARCHAR(100);
     `);
 
+    const KNOWN_DEMO_JOB_IDS = ['Amb0212', '2345', 'ABM00240-26', 'ABM00241-26', 'ABM00242-26', 'ABM00243-26', 'ABM00244-26', 'ABM00245-26'];
+    const KNOWN_DEMO_REC_REFS = ['ABM00246/26', 'ABM00247/26'];
+    const KNOWN_DEMO_REC_NAMES = ['Abebe Bikila', 'Selamawit Kebede'];
+    const KNOWN_DEMO_CHAT_IDS = ['msg-1', 'msg-2', 'msg-3'];
+    const KNOWN_DEMO_ALERT_IDS = ['alert-1'];
+
+    function stripKnownDemoData(state) {
+      if (!state || typeof state !== 'object') return false;
+      let changed = false;
+      if (Array.isArray(state.jobs)) {
+        const nextJobs = state.jobs.filter(j => !KNOWN_DEMO_JOB_IDS.includes(j.id));
+        if (nextJobs.length !== state.jobs.length) {
+          state.jobs = nextJobs;
+          changed = true;
+        }
+      }
+      if (Array.isArray(state.reception)) {
+        const nextRec = state.reception.filter(r =>
+          !(KNOWN_DEMO_REC_REFS.includes(r.bookingRef || r.id) && KNOWN_DEMO_REC_NAMES.includes(r.fullName))
+        );
+        if (nextRec.length !== state.reception.length) {
+          state.reception = nextRec;
+          changed = true;
+        }
+      }
+      if (Array.isArray(state.chatMessages)) {
+        const nextChat = state.chatMessages.filter(m => !KNOWN_DEMO_CHAT_IDS.includes(m.id));
+        if (nextChat.length !== state.chatMessages.length) {
+          state.chatMessages = nextChat;
+          changed = true;
+        }
+      }
+      if (Array.isArray(state.demurrageAlerts)) {
+        const nextAlerts = state.demurrageAlerts.filter(a => !KNOWN_DEMO_ALERT_IDS.includes(a.id));
+        if (nextAlerts.length !== state.demurrageAlerts.length) {
+          state.demurrageAlerts = nextAlerts;
+          changed = true;
+        }
+      }
+      if (state.taxEstimatorDefaults && (Array.isArray(state.taxEstimatorDefaults) ? state.taxEstimatorDefaults.length > 0 : Object.keys(state.taxEstimatorDefaults).length > 0)) {
+        state.taxEstimatorDefaults = [];
+        changed = true;
+      }
+      if (state.stats && Object.keys(state.stats).length > 0) {
+        state.stats = {};
+        changed = true;
+      }
+      return changed;
+    }
+
     const res = await pgPool.query('SELECT data FROM erp_state WHERE id = 1');
     if (res.rows.length === 0) {
-      let initialData = { jobs: [], stats: {}, demurrageAlerts: [] };
+      let initialData = { jobs: [], reception: [], pettyCash: [], transportDispatches: [], chatMessages: [], stats: {}, demurrageAlerts: [], taxEstimatorDefaults: [] };
       try {
         initialData = JSON.parse(fs.readFileSync(DB_PATH, 'utf8'));
       } catch (e) {}
+      stripKnownDemoData(initialData);
       await pgPool.query('INSERT INTO erp_state (id, data) VALUES (1, $1)', [JSON.stringify(initialData)]);
       memoryCache = initialData;
-      console.log('✅ PostgreSQL connected & seeded with initial demo data!');
+      console.log('✅ PostgreSQL connected & initialized with clean ERP state!');
     } else {
-      memoryCache = res.rows[0].data;
+      const loaded = res.rows[0].data || {};
+      const cleaned = stripKnownDemoData(loaded);
+      if (cleaned) {
+        await pgPool.query('UPDATE erp_state SET data = $1, updated_at = NOW() WHERE id = 1', [JSON.stringify(loaded)]);
+        for (const tbl of ['job_containers', 'job_items', 'expenses']) {
+          try { await pgPool.query(`DELETE FROM ${tbl} WHERE job_id = ANY($1::text[])`, [KNOWN_DEMO_JOB_IDS]); } catch (e) {}
+        }
+        try { await pgPool.query('DELETE FROM jobs WHERE id = ANY($1::text[])', [KNOWN_DEMO_JOB_IDS]); } catch (e) {}
+        try { await pgPool.query('DELETE FROM reception WHERE id = ANY($1::text[]) AND full_name = ANY($2::text[])', [KNOWN_DEMO_REC_REFS, KNOWN_DEMO_REC_NAMES]); } catch (e) {}
+        console.log('🧹 Removed legacy demo records from PostgreSQL (real user data preserved).');
+      }
+      memoryCache = loaded;
       console.log('✅ PostgreSQL connected! Live ERP state loaded from PostgreSQL.');
     }
     pgConnected = true;

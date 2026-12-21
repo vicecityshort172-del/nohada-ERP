@@ -72,6 +72,13 @@ function getStats(req, res) {
     transportBalanceDueEtb += (Number(d.totalFreightEtb || 0) - Number(d.advancePaidEtb || 0));
   });
 
+  const receptionList = Array.isArray(db.reception) ? db.reception : [];
+  const clientKeys = new Set();
+  db.jobs.forEach(j => {
+    const k = String(j.consignee?.tin || j.consignee?.name || j.customerName || '').trim().toLowerCase();
+    if (k) clientKeys.add(k);
+  });
+
   res.json({
     activeJobFiles: db.jobs.length,
     activeCount,
@@ -89,7 +96,9 @@ function getStats(req, res) {
     totalDisbursed: totalExpenses,
     pettyCashBalance: totalGebi - totalWochi,
     trucksInTransit,
-    transportBalanceDueEtb
+    transportBalanceDueEtb,
+    receptionCount: receptionList.length,
+    clientsCount: clientKeys.size
   });
 }
 

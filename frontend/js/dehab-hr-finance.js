@@ -151,12 +151,8 @@ function openDehabEmployeeModal(empId = null) {
   document.getElementById('hrModalKind').value = 'dehab_employee';
   document.getElementById('hrModalTitle').textContent = emp ? `Edit Employee — ${emp.fullName}` : 'Register New Employee';
 
-  const depts = (cachedHrData?.departments?.length ? cachedHrData.departments : [
-    { name: 'Operations & Customs' }, { name: 'Djibouti Port' }, { name: 'Inland Transport' }, { name: 'Finance & Treasury' }, { name: 'Office Admin' }
-  ]);
-  const grades = (cachedHrData?.grades?.length ? cachedHrData.grades : [
-    { code: 'G-1', title: 'Director / Manager' }, { code: 'G-2', title: 'Senior Officer' }, { code: 'G-3', title: 'Officer' }, { code: 'G-4', title: 'Field / Commission' }
-  ]);
+  const depts = cachedHrData?.departments || [];
+  const grades = cachedHrData?.grades || [];
 
   const deptOpts = '<option value="">-- Select --</option>' + depts.map(d =>
     `<option value="${d.name}" ${emp && emp.department === d.name ? 'selected' : ''}>${d.name}</option>`
@@ -1064,7 +1060,7 @@ function recalcOtModalAmount() {
   const manualInp = document.getElementById('otFormManualAmount');
 
   const emp = (cachedHrData.employees || []).find(e => e.id === empId);
-  const baseSalary = Number(emp?.baseSalary || 15000);
+  const baseSalary = Number(emp?.basicSalary || emp?.baseSalary || 0);
   const hourlyRate = baseSalary / 160;
   const calculatedOtAmount = Math.round(hourlyRate * hours * rateMult);
 
@@ -1307,7 +1303,7 @@ function openCreateEmployeeLoginModal(empId) {
         </div>
         <div>
           <label class="block font-bold mb-1">Password * (min 4 chars)</label>
-          <input id="empLoginPassword" type="text" value="123456" class="w-full border border-slate-300 rounded-lg px-3 py-2 font-mono">
+          <input id="empLoginPassword" type="text" value="" placeholder="Enter password" class="w-full border border-slate-300 rounded-lg px-3 py-2 font-mono">
         </div>
         <div>
           <label class="block font-bold mb-1">Portal Role</label>
