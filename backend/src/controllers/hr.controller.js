@@ -468,6 +468,31 @@ function createEmployee(req, res) {
     status: String(b.status || 'ACTIVE').toUpperCase()
   };
   db.hr.employees.unshift(emp);
+  if (b.loginUsername && String(b.loginUsername).trim()) {
+    const cleanUser = String(b.loginUsername).trim().toLowerCase();
+    const loginPass = String(b.loginPassword || '').trim();
+    if (loginPass.length < 4) {
+      return res.status(400).json({ error: 'Login password must be at least 4 characters when creating a system login.' });
+    }
+    if (!Array.isArray(db.users) || db.users.length === 0) {
+      db.users = DEFAULT_STAFF_USERS.map(u => ({ ...u }));
+    }
+    const targetRole = String(b.loginRole || 'EMPLOYEE').toUpperCase().trim();
+    const existingUsr = db.users.find(u => (u.username || '').toLowerCase() === cleanUser);
+    if (existingUsr && existingUsr.employeeId && existingUsr.employeeId !== emp.id) {
+      return res.status(400).json({ error: `Username "${cleanUser}" is already taken by another employee.` });
+    }
+    if (existingUsr) {
+      existingUsr.password = loginPass;
+      existingUsr.displayName = emp.fullName;
+      existingUsr.role = targetRole;
+      existingUsr.employeeId = emp.id;
+    } else {
+      db.users.push({ username: cleanUser, password: loginPass, displayName: emp.fullName, role: targetRole, employeeId: emp.id });
+    }
+    emp.username = cleanUser;
+    emp.loginRole = targetRole;
+  }
   writeDB(db);
   res.status(201).json({ success: true, employee: emp });
 }
@@ -505,6 +530,31 @@ function updateEmployee(req, res) {
     commissionPerContainer: b.commissionPerContainer !== undefined ? Number(b.commissionPerContainer) : emp.commissionPerContainer,
     status: b.status !== undefined ? String(b.status).toUpperCase() : emp.status
   });
+  if (b.loginUsername && String(b.loginUsername).trim()) {
+    const cleanUser = String(b.loginUsername).trim().toLowerCase();
+    const loginPass = String(b.loginPassword || '').trim();
+    const targetRole = String(b.loginRole || emp.loginRole || 'EMPLOYEE').toUpperCase().trim();
+    if (!Array.isArray(db.users) || db.users.length === 0) {
+      db.users = DEFAULT_STAFF_USERS.map(u => ({ ...u }));
+    }
+    const existingUsr = db.users.find(u => (u.username || '').toLowerCase() === cleanUser);
+    if (existingUsr && existingUsr.employeeId && existingUsr.employeeId !== emp.id) {
+      return res.status(400).json({ error: `Username "${cleanUser}" is already assigned to another employee.` });
+    }
+    if (existingUsr) {
+      if (loginPass.length >= 4) existingUsr.password = loginPass;
+      existingUsr.displayName = emp.fullName;
+      existingUsr.role = targetRole;
+      existingUsr.employeeId = emp.id;
+    } else {
+      if (loginPass.length < 4) {
+        return res.status(400).json({ error: 'Password (min 4 characters) is required to create a new login account.' });
+      }
+      db.users.push({ username: cleanUser, password: loginPass, displayName: emp.fullName, role: targetRole, employeeId: emp.id });
+    }
+    emp.username = cleanUser;
+    emp.loginRole = targetRole;
+  }
   writeDB(db);
   res.json({ success: true, employee: emp });
 }
@@ -1051,22 +1101,10 @@ function deleteLeave(req, res) {
   res.json({ success: true });
 }
 
-// Departments CRUD
+// Departments CRUD (6 Core System Departments are protected & non-deletable)
 function seedDefaultDepartments(req, res) {
   const db = readDB();
   ensureHrCollections(db);
-  const defaults = [
-    { id: 'dep-1', code: 'OPS', name: 'Operations & Customs', headName: '', description: 'Addis / Mojo / Kaliti Customs Clearance' },
-    { id: 'dep-2', code: 'DJB', name: 'Djibouti Port', headName: '', description: 'Djibouti Port Transit & Loading' },
-    { id: 'dep-3', code: 'TRN', name: 'Inland Transport', headName: '', description: 'Fleet Dispatch & Waybills' },
-    { id: 'dep-4', code: 'FIN', name: 'Finance & Treasury', headName: '', description: 'Petty Cash, CPO, Invoicing & Payroll' },
-    { id: 'dep-5', code: 'ADM', name: 'Office Admin', headName: '', description: 'Reception & Administration' }
-  ];
-  defaults.forEach(d => {
-    if (!db.hr.departments.some(x => (x.name || '').toLowerCase() === d.name.toLowerCase())) {
-      db.hr.departments.push(d);
-    }
-  });
   writeDB(db);
   res.json({ success: true, departments: db.hr.departments });
 }
@@ -1109,6 +1147,13 @@ function updateDepartment(req, res) {
 function deleteDepartment(req, res) {
   const db = readDB();
   ensureHrCollections(db);
+  const dep = db.hr.departments.find(d => d.id === req.params.id);
+  if (!dep) return res.status(404).json({ error: 'Department not found' });
+  const lockedNames = ['admin', 'reception', 'operations', 'hr', 'finance', 'transport'];
+  const lockedCodes = ['ADMIN', 'REC', 'OPS', 'HR', 'FIN', 'TRN'];
+  if (dep.isSystem || lockedNames.includes((dep.name || '').toLowerCase()) || lockedCodes.includes((dep.code || '').toUpperCase())) {
+    return res.status(400).json({ error: 'Core system departments (Admin, Reception, Operations, HR, Finance, Transport) cannot be deleted.' });
+  }
   db.hr.departments = db.hr.departments.filter(d => d.id !== req.params.id);
   writeDB(db);
   res.json({ success: true });

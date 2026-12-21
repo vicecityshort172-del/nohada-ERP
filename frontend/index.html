@@ -191,8 +191,16 @@
       font-weight: 600 !important;
       color: #64748b !important;
       letter-spacing: 0.01em;
+      text-transform: capitalize !important;
       padding-top: 0.7rem !important;
       padding-bottom: 0.7rem !important;
+    }
+    .title-case {
+      text-transform: capitalize;
+    }
+    /* Unified Dashboard-Style Status Pills */
+    .badge-pill {
+      text-transform: capitalize;
     }
     main table tbody tr {
       transition: background-color 0.12s ease;
@@ -463,6 +471,10 @@
         <a href="#hr-departments" onclick="switchView('hr-departments')" id="nav-hr-departments" class="sidebar-nav-item">
           <i data-lucide="network"></i>
           <span>Departments</span>
+        </a>
+        <a href="#hr-roles" onclick="switchView('hr-roles')" id="nav-hr-roles" class="sidebar-nav-item">
+          <i data-lucide="shield-check"></i>
+          <span>Roles &amp; Permissions</span>
         </a>
 
         <!-- HR — ATTENDANCE & LEAVE -->
@@ -2562,116 +2574,70 @@
         </div>
       </div>
       <!-- ===================================================================== -->
-      <!-- VIEW: STAFF ACCOUNTS & DEPARTMENT ROLES (#view-roles) -->
+      <!-- VIEW: STAFF ACCOUNTS & DEPARTMENT ROLES (#view-roles — Read/Edit Only) -->
       <!-- ===================================================================== -->
-      <div id="view-roles" class="space-y-6 hidden">
-        <!-- Header -->
-        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+      <div id="view-roles" class="space-y-5 hidden">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-slate-200 pb-4">
           <div>
-            <h1 class="text-2xl font-bold text-slate-900 tracking-tight">Staff Accounts &amp; Department Roles</h1>
-            <p class="text-xs text-slate-500 mt-1">Manage staff user logins and assign access permissions for the 6 department roles.</p>
+            <h1 class="text-2xl font-extrabold text-slate-900 tracking-tight">Staff Accounts &amp; Roles</h1>
+            <p class="text-xs text-slate-500 mt-1">Accounts are created automatically from HR → Employees. Here you can reset passwords and update assigned roles.</p>
           </div>
-          <div class="flex items-center gap-2">
-            <button onclick="openCreateUserModal()" class="bg-[#0284c7] hover:bg-[#0369a1] text-white px-4 py-2 rounded-lg text-xs font-semibold flex items-center gap-1.5 shadow-sm transition cursor-pointer">
-              <i data-lucide="user-plus" class="w-4 h-4"></i>
-              <span>+ Add New Staff User</span>
+          <div class="flex flex-wrap items-center gap-2">
+            <button type="button" onclick="switchView('hr-roles')" class="border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 px-3.5 py-2 rounded-lg text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer">
+              <i data-lucide="shield-check" class="w-3.5 h-3.5 text-[#0284c7]"></i>
+              <span>Manage Roles in HR</span>
+            </button>
+            <button type="button" onclick="switchView('hr-employees')" class="bg-[#0284c7] hover:bg-[#0369a1] text-white px-4 py-2 rounded-lg text-xs font-bold inline-flex items-center gap-1.5 shadow-xs cursor-pointer">
+              <i data-lucide="user-plus" class="w-3.5 h-3.5"></i>
+              <span>Add Staff in HR &rarr; Employees</span>
             </button>
           </div>
         </div>
 
-        <!-- 6 Department Role Cards Summary Grid -->
-        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-          <!-- ADMIN -->
-          <div class="bg-white border border-slate-200 rounded-xl p-4 shadow-2xs space-y-2">
-            <div class="flex items-center justify-between">
-              <span class="font-bold text-slate-900 text-xs flex items-center gap-1.5">
-                <i data-lucide="shield" class="w-4 h-4 text-emerald-600"></i> ADMIN
-              </span>
-              <span class="px-2 py-0.5 rounded bg-emerald-100 text-emerald-800 font-extrabold text-[10px] uppercase">Full Access</span>
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+          <div class="bg-white border border-slate-200 rounded-xl p-5 shadow-2xs flex items-center justify-between">
+            <div>
+              <span class="text-xs font-medium text-slate-500 block">Total Roles</span>
+              <div id="roleStatTotalCount" class="text-2xl font-bold text-slate-900 mt-1 tabular-nums">0</div>
             </div>
-            <p class="text-[11px] text-slate-500">Director &amp; System Administrator (Access to all modules &amp; reports)</p>
+            <div class="w-10 h-10 rounded-xl bg-sky-50 text-[#0284c7] flex items-center justify-center"><i data-lucide="shield" class="w-5 h-5"></i></div>
           </div>
-
-          <!-- RECEPTION -->
-          <div class="bg-white border border-slate-200 rounded-xl p-4 shadow-2xs space-y-2">
-            <div class="flex items-center justify-between">
-              <span class="font-bold text-slate-900 text-xs flex items-center gap-1.5">
-                <i data-lucide="inbox" class="w-4 h-4 text-sky-600"></i> RECEPTION
-              </span>
-              <span class="px-2 py-0.5 rounded bg-sky-100 text-sky-800 font-bold text-[10px] uppercase">Reception Only</span>
+          <div class="bg-white border border-slate-200 rounded-xl p-5 shadow-2xs flex items-center justify-between">
+            <div>
+              <span class="text-xs font-medium text-slate-500 block">Custom Roles</span>
+              <div id="roleStatCustomCount" class="text-2xl font-bold text-[#0284c7] mt-1 tabular-nums">0</div>
             </div>
-            <p class="text-[11px] text-slate-500">Client Order Booking, Entry Files Registry &amp; 10 Docs Verification</p>
+            <div class="w-10 h-10 rounded-xl bg-sky-50 text-[#0284c7] flex items-center justify-center"><i data-lucide="sliders" class="w-5 h-5"></i></div>
           </div>
-
-          <!-- OPERATIONS -->
-          <div class="bg-white border border-slate-200 rounded-xl p-4 shadow-2xs space-y-2">
-            <div class="flex items-center justify-between">
-              <span class="font-bold text-slate-900 text-xs flex items-center gap-1.5">
-                <i data-lucide="folder-kanban" class="w-4 h-4 text-indigo-600"></i> OPERATIONS
-              </span>
-              <span class="px-2 py-0.5 rounded bg-indigo-100 text-indigo-800 font-bold text-[10px] uppercase">Clearing Only</span>
+          <div class="bg-white border border-slate-200 rounded-xl p-5 shadow-2xs flex items-center justify-between">
+            <div>
+              <span class="text-xs font-medium text-slate-500 block">Registered Staff Logins</span>
+              <div id="roleStatUserCount" class="text-2xl font-bold text-emerald-700 mt-1 tabular-nums">0</div>
             </div>
-            <p class="text-[11px] text-slate-500">Blue Job Files Registry, Job Cockpit, Djibouti Cost Sheet &amp; Tax Estimator</p>
-          </div>
-
-          <!-- HR -->
-          <div class="bg-white border border-slate-200 rounded-xl p-4 shadow-2xs space-y-2">
-            <div class="flex items-center justify-between">
-              <span class="font-bold text-slate-900 text-xs flex items-center gap-1.5">
-                <i data-lucide="users" class="w-4 h-4 text-amber-600"></i> HR
-              </span>
-              <span class="px-2 py-0.5 rounded bg-amber-100 text-amber-800 font-bold text-[10px] uppercase">Workforce Only</span>
-            </div>
-            <p class="text-[11px] text-slate-500">Employee Directory, Attendance, Leave, Contracts &amp; Payroll Batch</p>
-          </div>
-
-          <!-- FINANCE -->
-          <div class="bg-white border border-slate-200 rounded-xl p-4 shadow-2xs space-y-2">
-            <div class="flex items-center justify-between">
-              <span class="font-bold text-slate-900 text-xs flex items-center gap-1.5">
-                <i data-lucide="wallet" class="w-4 h-4 text-teal-600"></i> FINANCE
-              </span>
-              <span class="px-2 py-0.5 rounded bg-teal-100 text-teal-800 font-bold text-[10px] uppercase">Treasury Only</span>
-            </div>
-            <p class="text-[11px] text-slate-500">Petty Cash (GEBI/WOCHI), CPO Guarantees, Client Invoices &amp; Ledgers</p>
-          </div>
-
-          <!-- TRANSPORT -->
-          <div class="bg-white border border-slate-200 rounded-xl p-4 shadow-2xs space-y-2">
-            <div class="flex items-center justify-between">
-              <span class="font-bold text-slate-900 text-xs flex items-center gap-1.5">
-                <i data-lucide="truck" class="w-4 h-4 text-rose-600"></i> TRANSPORT
-              </span>
-              <span class="px-2 py-0.5 rounded bg-rose-100 text-rose-800 font-bold text-[10px] uppercase">Fleet Only</span>
-            </div>
-            <p class="text-[11px] text-slate-500">Inland Truck Dispatches, Fleet Waybills &amp; Drivers Log</p>
+            <div class="w-10 h-10 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center"><i data-lucide="users" class="w-5 h-5"></i></div>
           </div>
         </div>
 
-        <!-- Registered Staff Users Table -->
-        <div class="bg-white border border-slate-200 rounded-xl shadow-xs overflow-hidden p-4 space-y-3">
-          <div class="flex items-center justify-between">
-            <h3 class="font-bold text-slate-900 text-xs uppercase tracking-wider flex items-center gap-1.5">
+        <div class="bg-white border border-slate-200 rounded-xl shadow-2xs overflow-hidden">
+          <div class="px-5 py-3.5 bg-slate-50 border-b border-slate-200 flex flex-wrap items-center justify-between gap-2">
+            <h3 class="font-bold text-slate-900 text-sm flex items-center gap-2">
               <i data-lucide="users" class="w-4 h-4 text-[#0284c7]"></i>
               <span>Registered Staff Accounts</span>
             </h3>
-            <span class="text-xs text-slate-500 font-medium">Click "+ Add New Staff User" to register a team member</span>
+            <span class="text-xs text-slate-500">Fetched from HR Employees &amp; System Logins</span>
           </div>
-
           <div class="overflow-x-auto">
-            <table class="custom-table w-full text-left border-collapse text-xs">
+            <table class="custom-table text-xs">
               <thead>
-                <tr class="bg-slate-50 text-slate-600 text-[11px] font-bold uppercase border-b border-slate-200">
-                  <th class="py-2.5 px-3">Staff Display Name</th>
-                  <th class="py-2.5 px-3">Username</th>
-                  <th class="py-2.5 px-3">Assigned Department Role</th>
-                  <th class="py-2.5 px-3 text-center">Accessible Pages</th>
-                  <th class="py-2.5 px-3 text-right">Actions</th>
+                <tr>
+                  <th>Staff Display Name</th>
+                  <th>Username</th>
+                  <th>Assigned Role</th>
+                  <th class="text-center">Accessible Modules</th>
+                  <th class="text-right">Actions</th>
                 </tr>
               </thead>
-              <tbody id="rolesTableBody" class="divide-y divide-slate-100">
-                <!-- Injected via JS -->
-              </tbody>
+              <tbody id="rolesTableBody"></tbody>
             </table>
           </div>
         </div>
@@ -3398,6 +3364,37 @@
         </div>
       </div>
 
+      <!-- 6B. HR ROLES & PERMISSIONS (Moved Custom Role Creation Here) -->
+      <div id="view-hr-roles" class="space-y-4 hidden">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-200 pb-4">
+          <div>
+            <h2 class="text-2xl font-extrabold text-slate-900 tracking-tight">Roles &amp; Permissions</h2>
+            <p class="text-xs text-slate-500 mt-0.5">Create custom access roles &amp; assign module permissions used when creating employee logins</p>
+          </div>
+          <div class="flex flex-wrap items-center gap-2">
+            <button type="button" onclick="switchView('roles')" class="border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 text-xs font-bold px-3.5 py-2 rounded-lg cursor-pointer">View Staff Accounts</button>
+            <button type="button" onclick="openCreateRoleModal()" class="inline-flex items-center gap-1.5 bg-[#0284c7] hover:bg-[#0369a1] text-white text-xs font-bold px-4 py-2 rounded-lg shadow-xs cursor-pointer">+ Create Custom Role</button>
+          </div>
+        </div>
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+          <div class="bg-white border border-slate-200 rounded-xl p-5 shadow-2xs flex items-center justify-between">
+            <div><span class="text-xs font-medium text-slate-500 block">Total Roles</span><div id="hrRoleKpiTotal" class="text-2xl font-bold text-slate-900 mt-1 tabular-nums">0</div></div>
+            <div class="w-10 h-10 rounded-xl bg-sky-50 text-[#0284c7] flex items-center justify-center"><i data-lucide="shield" class="w-5 h-5"></i></div>
+          </div>
+          <div class="bg-white border border-slate-200 rounded-xl p-5 shadow-2xs flex items-center justify-between">
+            <div><span class="text-xs font-medium text-slate-500 block">Built-In System Roles</span><div id="hrRoleKpiSystem" class="text-2xl font-bold text-emerald-700 mt-1 tabular-nums">0</div></div>
+            <div class="w-10 h-10 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center"><i data-lucide="lock" class="w-5 h-5"></i></div>
+          </div>
+          <div class="bg-white border border-slate-200 rounded-xl p-5 shadow-2xs flex items-center justify-between">
+            <div><span class="text-xs font-medium text-slate-500 block">Custom Roles</span><div id="hrRoleKpiCustom" class="text-2xl font-bold text-[#0284c7] mt-1 tabular-nums">0</div></div>
+            <div class="w-10 h-10 rounded-xl bg-sky-50 text-[#0284c7] flex items-center justify-center"><i data-lucide="sliders" class="w-5 h-5"></i></div>
+          </div>
+        </div>
+        <div class="bg-white rounded-xl border border-slate-200 shadow-2xs overflow-hidden">
+          <div class="overflow-x-auto"><table class="custom-table text-xs"><thead id="hrRolesDefHead"></thead><tbody id="hrRolesDefBody"></tbody></table></div>
+        </div>
+      </div>
+
       <!-- 7. HR ATTENDANCE TERMINAL (Unified #0284c7 ERP UI + Scanner / Roll-Call / Monthly Summary) -->
       <div id="view-hr-attendance" class="space-y-4 hidden">
         <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-3 border-b border-slate-200 pb-4">
@@ -3678,6 +3675,42 @@
           <div class="flex flex-wrap items-center gap-2">
             <button type="button" onclick="seedDefaultRemindersUI()" class="inline-flex items-center gap-1.5 border border-[#0284c7] text-[#0284c7] bg-white hover:bg-sky-50 text-xs font-bold px-3.5 py-2 rounded-lg cursor-pointer">Load Default Bills</button>
             <button type="button" onclick="openReminderModal()" class="inline-flex items-center gap-1.5 bg-[#0284c7] hover:bg-[#0369a1] text-white text-xs font-bold px-4 py-2 rounded-lg shadow-xs cursor-pointer">+ Add Reminder</button>
+          </div>
+        </div>
+
+        <!-- Live Countdown Timer Spotlight Card (Ticks Every Second) -->
+        <div id="remLiveTimerBanner" class="bg-white border border-slate-200 rounded-xl p-5 shadow-2xs flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+          <div class="flex items-center gap-3 min-w-0">
+            <div class="w-11 h-11 rounded-xl bg-sky-50 border border-sky-200 text-[#0284c7] flex items-center justify-center shrink-0">
+              <i data-lucide="timer" class="w-5 h-5"></i>
+            </div>
+            <div class="min-w-0">
+              <div class="flex flex-wrap items-center gap-2">
+                <span class="text-[11px] font-semibold text-slate-500">Next Payment Countdown</span>
+                <span id="remTimerStatusBadge" class="px-2 py-0.5 rounded border text-[10px] font-bold bg-emerald-50 border-emerald-200 text-emerald-700">Upcoming</span>
+              </div>
+              <h3 id="remTimerBillTitle" class="text-base font-extrabold text-slate-900 truncate mt-0.5">No Active Bills Yet</h3>
+              <p id="remTimerBillMeta" class="text-xs text-slate-500">Add a reminder or click Load Default Bills to start live 30-day countdowns</p>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-4 gap-2 sm:gap-2.5 shrink-0">
+            <div class="bg-slate-50 border border-slate-200 rounded-lg px-3 py-2 text-center min-w-[58px]">
+              <div id="remTimerDays" class="text-xl font-extrabold font-mono text-[#0284c7] tabular-nums leading-none">00</div>
+              <div class="text-[10px] font-semibold text-slate-500 mt-1">Days</div>
+            </div>
+            <div class="bg-slate-50 border border-slate-200 rounded-lg px-3 py-2 text-center min-w-[58px]">
+              <div id="remTimerHours" class="text-xl font-extrabold font-mono text-slate-900 tabular-nums leading-none">00</div>
+              <div class="text-[10px] font-semibold text-slate-500 mt-1">Hours</div>
+            </div>
+            <div class="bg-slate-50 border border-slate-200 rounded-lg px-3 py-2 text-center min-w-[58px]">
+              <div id="remTimerMins" class="text-xl font-extrabold font-mono text-slate-900 tabular-nums leading-none">00</div>
+              <div class="text-[10px] font-semibold text-slate-500 mt-1">Minutes</div>
+            </div>
+            <div class="bg-slate-50 border border-slate-200 rounded-lg px-3 py-2 text-center min-w-[58px]">
+              <div id="remTimerSecs" class="text-xl font-extrabold font-mono text-slate-900 tabular-nums leading-none">00</div>
+              <div class="text-[10px] font-semibold text-slate-500 mt-1">Seconds</div>
+            </div>
           </div>
         </div>
 

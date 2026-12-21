@@ -165,11 +165,18 @@ function openDehabEmployeeModal(empId = null) {
     `<option value="${g.code}" ${emp && emp.grade === g.code ? 'selected' : ''}>${g.code} — ${g.title}</option>`
   ).join('');
 
+  const roleOptionsList = (typeof systemRolesData !== 'undefined' && Array.isArray(systemRolesData) && systemRolesData.length > 0)
+    ? systemRolesData.map(r => r.code)
+    : ['EMPLOYEE', 'ADMIN', 'RECEPTION', 'OPERATIONS', 'HR', 'FINANCE', 'TRANSPORT'];
+  const curLoginRole = (emp?.loginRole || 'EMPLOYEE').toUpperCase();
+  const roleOptsHtml = roleOptionsList.map(rc => `<option value="${escapeHtml(rc)}" ${curLoginRole === rc ? 'selected' : ''}>${escapeHtml(rc)}</option>`).join('');
+
   document.getElementById('hrModalFields').innerHTML = `
-    <div class="flex border-b border-slate-200 gap-1 mb-3">
-      <button type="button" onclick="switchDehabEmpTab('basic')" id="dehabEmpTabBtn-basic" class="px-3 py-2 text-xs font-bold border-b-2 border-[#0d6efd] text-[#0d6efd] cursor-pointer">1. Basic Info</button>
-      <button type="button" onclick="switchDehabEmpTab('job')" id="dehabEmpTabBtn-job" class="px-3 py-2 text-xs font-semibold text-slate-500 cursor-pointer">2. Job &amp; Ethiopian Tax/Pension</button>
-      <button type="button" onclick="switchDehabEmpTab('bank')" id="dehabEmpTabBtn-bank" class="px-3 py-2 text-xs font-semibold text-slate-500 cursor-pointer">3. Emergency &amp; Bank</button>
+    <div class="flex border-b border-slate-200 gap-1 mb-3 overflow-x-auto">
+      <button type="button" onclick="switchDehabEmpTab('basic')" id="dehabEmpTabBtn-basic" class="px-3 py-2 text-xs font-bold border-b-2 border-[#0284c7] text-[#0284c7] cursor-pointer whitespace-nowrap">1. Basic Info</button>
+      <button type="button" onclick="switchDehabEmpTab('job')" id="dehabEmpTabBtn-job" class="px-3 py-2 text-xs font-semibold text-slate-500 cursor-pointer whitespace-nowrap">2. Job &amp; Tax/Pension</button>
+      <button type="button" onclick="switchDehabEmpTab('bank')" id="dehabEmpTabBtn-bank" class="px-3 py-2 text-xs font-semibold text-slate-500 cursor-pointer whitespace-nowrap">3. Emergency &amp; Bank</button>
+      <button type="button" onclick="switchDehabEmpTab('login')" id="dehabEmpTabBtn-login" class="px-3 py-2 text-xs font-semibold text-slate-500 cursor-pointer whitespace-nowrap">4. Login &amp; Role</button>
     </div>
 
     <div id="dehabEmpTab-basic" class="space-y-3">
@@ -209,8 +216,8 @@ function openDehabEmployeeModal(empId = null) {
         <div><label class="block font-bold mb-1">Status</label><select id="dehabEmpStatus" class="w-full border border-slate-300 rounded-lg px-3 py-2 bg-white"><option value="ACTIVE" ${(emp?.status || 'ACTIVE') === 'ACTIVE' ? 'selected' : ''}>Active</option><option value="ON_LEAVE" ${emp?.status === 'ON_LEAVE' ? 'selected' : ''}>On Leave</option><option value="INACTIVE" ${emp?.status === 'INACTIVE' ? 'selected' : ''}>Inactive</option></select></div>
       </div>
       <div class="flex flex-wrap items-center gap-6 pt-1">
-        <label class="flex items-center gap-2 text-xs font-semibold cursor-pointer"><input type="checkbox" id="dehabEmpTaxEx" ${emp?.taxExempt ? 'checked' : ''} class="accent-[#0d6efd]"> Income Tax Exempt</label>
-        <label class="flex items-center gap-2 text-xs font-semibold cursor-pointer"><input type="checkbox" id="dehabEmpPenEx" ${emp?.pensionExempt ? 'checked' : ''} class="accent-[#0d6efd]"> Pension Exempt (No 7%/11%)</label>
+        <label class="flex items-center gap-2 text-xs font-semibold cursor-pointer"><input type="checkbox" id="dehabEmpTaxEx" ${emp?.taxExempt ? 'checked' : ''} class="accent-[#0284c7]"> Income Tax Exempt</label>
+        <label class="flex items-center gap-2 text-xs font-semibold cursor-pointer"><input type="checkbox" id="dehabEmpPenEx" ${emp?.pensionExempt ? 'checked' : ''} class="accent-[#0284c7]"> Pension Exempt (No 7%/11%)</label>
       </div>
     </div>
 
@@ -228,6 +235,24 @@ function openDehabEmployeeModal(empId = null) {
         <div><label class="block font-bold mb-1">Bank Account Number</label><input id="dehabEmpBankAcc" value="${emp?.bankAccount || ''}" class="w-full border border-slate-300 rounded-lg px-3 py-2"></div>
       </div>
     </div>
+
+    <div id="dehabEmpTab-login" class="space-y-3 hidden">
+      <div class="bg-sky-50 border border-sky-200 rounded-lg p-3 text-sky-900 text-[11px]">
+        Create or link an ERP login directly from HR. Accounts created here automatically appear in <strong>Staff Accounts &amp; Roles</strong> for password resets &amp; role audits.
+      </div>
+      <label class="flex items-center gap-2 text-xs font-bold text-slate-800 cursor-pointer">
+        <input type="checkbox" id="dehabEmpCreateLogin" ${emp?.username ? 'checked' : ''} class="w-4 h-4 accent-[#0284c7]">
+        <span>Enable / Link System Login Account</span>
+      </label>
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+        <div><label class="block font-bold mb-1">Username</label><input id="dehabEmpLoginUser" value="${escapeHtml(emp?.username || '')}" placeholder="e.g. abebe.k" class="w-full border border-slate-300 rounded-lg px-3 py-2 font-mono font-bold"></div>
+        <div><label class="block font-bold mb-1">Password ${emp?.username ? '(leave blank to keep)' : '(min 4 chars)'}</label><input type="text" id="dehabEmpLoginPass" placeholder="${emp?.username ? '••••••••' : 'e.g. 123456'}" class="w-full border border-slate-300 rounded-lg px-3 py-2 font-mono"></div>
+      </div>
+      <div>
+        <label class="block font-bold mb-1">Access Role (Manage Roles in HR → Roles &amp; Permissions)</label>
+        <select id="dehabEmpLoginRole" class="w-full border border-slate-300 rounded-lg px-3 py-2 bg-white font-semibold">${roleOptsHtml}</select>
+      </div>
+    </div>
   `;
 
   const saveBtn = document.getElementById('hrModalSubmitBtn');
@@ -239,13 +264,13 @@ function openDehabEmployeeModal(empId = null) {
 
 function switchDehabEmpTab(tab) {
   dehabEmpModalTab = tab;
-  ['basic', 'job', 'bank'].forEach(t => {
+  ['basic', 'job', 'bank', 'login'].forEach(t => {
     document.getElementById(`dehabEmpTab-${t}`)?.classList.toggle('hidden', t !== tab);
     const btn = document.getElementById(`dehabEmpTabBtn-${t}`);
     if (btn) {
       btn.className = t === tab
-        ? 'px-3 py-2 text-xs font-bold border-b-2 border-[#0284c7] text-[#0284c7] cursor-pointer'
-        : 'px-3 py-2 text-xs font-semibold text-slate-500 cursor-pointer';
+        ? 'px-3 py-2 text-xs font-bold border-b-2 border-[#0284c7] text-[#0284c7] cursor-pointer whitespace-nowrap'
+        : 'px-3 py-2 text-xs font-semibold text-slate-500 cursor-pointer whitespace-nowrap';
     }
   });
 }
@@ -254,6 +279,7 @@ async function saveDehabEmployee() {
   const wtVal = document.getElementById('dehabEmpType').value;
   const commRate = Number(document.getElementById('dehabEmpComm')?.value || 0);
   const payType = wtVal === 'COMMISSION' ? 'COMMISSION' : (commRate > 0 ? 'BOTH' : 'SALARIED');
+  const wantLogin = Boolean(document.getElementById('dehabEmpCreateLogin')?.checked);
   const payload = {
     fullName: document.getElementById('dehabEmpName').value.trim(),
     phone: document.getElementById('dehabEmpPhone').value.trim(),
@@ -281,6 +307,12 @@ async function saveDehabEmployee() {
     emergencyContact: document.getElementById('dehabEmpEmgName').value.trim(),
     emergencyPhone: document.getElementById('dehabEmpEmgPhone').value.trim()
   };
+  if (wantLogin) {
+    payload.loginUsername = (document.getElementById('dehabEmpLoginUser')?.value || '').trim();
+    payload.loginPassword = (document.getElementById('dehabEmpLoginPass')?.value || '').trim();
+    payload.loginRole = document.getElementById('dehabEmpLoginRole')?.value || 'EMPLOYEE';
+    if (!payload.loginUsername) return alert('Enter a Login Username in Tab 4 or uncheck Enable System Login.');
+  }
   if (!payload.fullName || !payload.phone) return alert('Full Name and Phone are required');
 
   const url = dehabEditingEmpId ? `/api/hr/employees/${dehabEditingEmpId}` : '/api/hr/employees';
@@ -292,6 +324,7 @@ async function saveDehabEmployee() {
   const data = await res.json();
   if (!res.ok) return alert(data.error || 'Failed to save employee');
   closeModal('modalHrForm');
+  showToast(wantLogin ? '✅ Employee & login account saved!' : '✅ Employee saved!', 'success');
   await loadHrData();
 }
 

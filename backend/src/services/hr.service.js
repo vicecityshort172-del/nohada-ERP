@@ -1,16 +1,29 @@
+const CORE_SYSTEM_DEPARTMENTS = [
+  { id: 'dep-sys-admin', code: 'ADMIN', name: 'Admin', headName: '', location: 'Addis Head Office', description: 'Executive Administration & Management', isSystem: true },
+  { id: 'dep-sys-rec', code: 'REC', name: 'Reception', headName: '', location: 'Addis Head Office', description: 'Client Onboarding & 10-Point Document Checklist', isSystem: true },
+  { id: 'dep-sys-ops', code: 'OPS', name: 'Operations', headName: '', location: 'Addis / Mojo / Kaliti', description: 'Blue Job Files, Djibouti Transit & Customs Clearing', isSystem: true },
+  { id: 'dep-sys-hr', code: 'HR', name: 'HR', headName: '', location: 'Addis Head Office', description: 'Workforce, Attendance, Leave & Payroll Management', isSystem: true },
+  { id: 'dep-sys-fin', code: 'FIN', name: 'Finance', headName: '', location: 'Addis Head Office', description: 'Treasury, Petty Cash, CPO Guarantees & Billing', isSystem: true },
+  { id: 'dep-sys-trn', code: 'TRN', name: 'Transport', headName: '', location: 'Djibouti–Addis Corridor', description: 'Inland Fleet Dispatch & Waybills', isSystem: true }
+];
+
 function ensureHrCollections(db) {
   if (!db.hr) db.hr = {};
   if (!Array.isArray(db.hr.employees)) db.hr.employees = [];
   if (!Array.isArray(db.hr.contracts)) db.hr.contracts = [];
-  if (!Array.isArray(db.hr.departments)) {
-    db.hr.departments = [
-      { id: 'dep-1', code: 'OPS', name: 'Operations & Customs', headName: '', description: 'Addis / Mojo / Kaliti Customs Clearance' },
-      { id: 'dep-2', code: 'DJB', name: 'Djibouti Port', headName: '', description: 'Djibouti Port Transit & Loading' },
-      { id: 'dep-3', code: 'TRN', name: 'Inland Transport', headName: '', description: 'Fleet Dispatch & Waybills' },
-      { id: 'dep-4', code: 'FIN', name: 'Finance & Treasury', headName: '', description: 'Petty Cash, CPO, Invoicing & Payroll' },
-      { id: 'dep-5', code: 'ADM', name: 'Office Admin', headName: '', description: 'Reception & Administration' }
-    ];
-  }
+  if (!Array.isArray(db.hr.departments)) db.hr.departments = [];
+  CORE_SYSTEM_DEPARTMENTS.forEach(sysDep => {
+    const existing = db.hr.departments.find(d =>
+      (d.code || '').toUpperCase() === sysDep.code ||
+      (d.name || '').toLowerCase() === sysDep.name.toLowerCase()
+    );
+    if (existing) {
+      existing.isSystem = true;
+      if (!existing.location) existing.location = sysDep.location;
+    } else {
+      db.hr.departments.push({ ...sysDep });
+    }
+  });
   if (!Array.isArray(db.hr.grades)) {
     db.hr.grades = [
       { id: 'grd-1', code: 'G-1', title: 'Director / Operations Manager', level: 'Level 1', minSalary: 35000, maxSalary: 80000, annualLeaveDays: 25 },

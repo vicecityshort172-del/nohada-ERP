@@ -2751,6 +2751,7 @@ function switchView(viewName) {
       'hr-grades': 'HR — Grade & Level Structure',
       'hr-allowances': 'HR — Allowance Types',
       'hr-departments': 'HR — Departments',
+      'hr-roles': 'HR — Roles & Permissions',
       'hr-attendance': 'HR — Attendance Management',
       'hr-overtime': 'HR — Overtime (OT) Tracking',
       'hr-absences': 'HR — Absence Tracking',
@@ -2769,7 +2770,8 @@ function switchView(viewName) {
       'hr-recruitment': 'HR — Recruitment & Applicants'
     };
     breadcrumb.textContent = hrTitles[viewName] || 'Human Resources';
-    loadHrData();
+    if (viewName === 'hr-roles') loadHrRolesView();
+    else loadHrData();
   } else if (viewName === 'reports') {
     breadcrumb.textContent = 'Module 5: Reports, Export & Import';
     loadReportsView();
@@ -3567,14 +3569,14 @@ function renderHrDepartmentsTable() {
     ? `<tr><td colspan="7" class="py-8 text-center text-slate-400">No departments found.</td></tr>`
     : list.map(d => `<tr class="hover:bg-slate-50">
       <td class="font-bold text-[#0284c7] font-mono">${escapeHtml(d.code || (d.name || '').slice(0, 4).toUpperCase())}</td>
-      <td class="font-bold text-slate-900">${escapeHtml(d.name)}<div class="text-[10px] font-normal text-slate-400">${escapeHtml(d.description || '')}</div></td>
+      <td class="font-bold text-slate-900">${escapeHtml(d.name)}${d.isSystem ? ' <span class="ml-1.5 px-1.5 py-0.5 rounded bg-sky-50 border border-sky-200 text-[#0284c7] text-[9.5px] font-bold">System</span>' : ''}<div class="text-[10px] font-normal text-slate-400">${escapeHtml(d.description || '')}</div></td>
       <td class="text-slate-700">${escapeHtml(d.headName || '—')}</td>
       <td class="text-slate-600">${escapeHtml(d.location || 'Addis Head Office')}</td>
       <td class="text-center"><button type="button" onclick="filterEmployeesByDept('${escapeHtml(d.name)}')" class="px-2 py-0.5 rounded bg-sky-50 border border-sky-200 text-[#0284c7] font-bold text-[11px] cursor-pointer hover:bg-sky-100">${d.employeeCount ?? 0}</button></td>
       <td class="text-right font-bold tabular-nums text-slate-800">${fmt(d.monthlyPayrollCost || 0)} ETB</td>
       <td class="text-right whitespace-nowrap space-x-2">
         <button type="button" onclick="openHrModal('department','${d.id}')" class="text-[#0284c7] hover:underline font-bold cursor-pointer">Edit</button>
-        <button type="button" onclick="deleteHrDepartmentSafe('${d.id}', ${d.employeeCount ?? 0}, '${escapeHtml(d.name)}')" class="text-rose-500 hover:underline font-bold cursor-pointer">Delete</button>
+        ${d.isSystem ? '<span class="text-slate-400 font-semibold text-[10px] inline-flex items-center gap-0.5">Locked</span>' : `<button type="button" onclick="deleteHrDepartmentSafe('${d.id}', ${d.employeeCount ?? 0}, '${escapeHtml(d.name)}')" class="text-rose-500 hover:underline font-bold cursor-pointer">Delete</button>`}
       </td>
     </tr>`).join('');
 }
@@ -5086,6 +5088,99 @@ let cachedRemindersData = { today: '', summary: {}, reminders: [], history: [], 
 let activeNotifBellTab = 'bills';
 let activeRemindersSubTab = 'active';
 let remindersPollTimer = null;
+let remindersLiveTickTimer = null;
+
+function formatTitleCase(input) {
+  const acronyms = new Set(['ETB', 'USD', 'DJF', 'CNY', 'CPO', 'TIN', 'HR', 'OT', 'VAT', 'PDF', 'CSV', 'ID', 'BL', 'DO', 'EEU', 'ERCA', 'POESSA', 'ABM', 'MOJ', 'NAZ', 'KAL', 'DDL', 'FCL', 'LCL', 'PLC', 'ERP', 'SMS']);
+  return String(input || '')
+    .replace(/[_-]+/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .split(' ')
+    .filter(Boolean)
+    .map(w => {
+      const up = w.toUpperCase();
+      if (acronyms.has(up)) return up;
+      if (w.includes('/')) return w.split('/').map(p => acronyms.has(p.toUpperCase()) ? p.toUpperCase() : (p.charAt(0).toUpperCase() + p.slice(1).toLowerCase())).join('/');
+      return w.charAt(0).toUpperCase() + w.slice(1).toLowerCase();
+    })
+    .join(' ');
+}
+
+function getDueTargetMsEat(dateStr) {
+  const p = String(dateStr || '').slice(0, 10).split('-').map(Number);
+  if (p.length !== 3) return Date.now();
+  // End of due date in Africa/Addis_Ababa (GMT+3) = 23:59:59 EAT = 20:59:59 UTC
+  return Date.UTC(p[0], p[1] - 1, p[2], 20, 59, 59);
+}
+
+function startRemindersLiveTimer() {
+  if (remindersLiveTickTimer) clearInterval(remindersLiveTickTimer);
+  updateRemindersLiveTimers();
+  remindersLiveTickTimer = setInterval(() => {
+    const view = document.getElementById('view-reminders');
+    if (view && !view.classList.contains('hidden')) {
+      updateRemindersLiveTimers();
+    }
+  }, 1000);
+}
+
+function updateRemindersLiveTimers() {
+  const nowMs = Date.now();
+  const pad = (n) => String(Math.max(0, Math.floor(n))).padStart(2, '0');
+  const activeBills = (cachedRemindersData.reminders || []).filter(r => r.active !== false);
+
+  // Update Spotlight Live Timer Banner (most urgent / soonest active bill)
+  const nextBill = activeBills[0];
+  const titleEl = document.getElementById('remTimerBillTitle');
+  const metaEl = document.getElementById('remTimerBillMeta');
+  const badgeEl = document.getElementById('remTimerStatusBadge');
+  const dEl = document.getElementById('remTimerDays');
+  const hEl = document.getElementById('remTimerHours');
+  const mEl = document.getElementById('remTimerMins');
+  const sEl = document.getElementById('remTimerSecs');
+
+  if (nextBill && dEl && hEl && mEl && sEl) {
+    const diffMs = getDueTargetMsEat(nextBill.nextDueDate) - nowMs;
+    const isOver = diffMs < 0;
+    const absSec = Math.floor(Math.abs(diffMs) / 1000);
+    const days = Math.floor(absSec / 86400);
+    const hrs = Math.floor((absSec % 86400) / 3600);
+    const mins = Math.floor((absSec % 3600) / 60);
+    const secs = absSec % 60;
+
+    dEl.textContent = (isOver ? '+' : '') + pad(days);
+    hEl.textContent = pad(hrs);
+    mEl.textContent = pad(mins);
+    sEl.textContent = pad(secs);
+    dEl.className = `text-xl font-extrabold font-mono tabular-nums leading-none ${isOver ? 'text-rose-600' : (days <= 3 ? 'text-amber-600' : 'text-[#0284c7]')}`;
+
+    if (titleEl) titleEl.textContent = nextBill.title;
+    if (metaEl) metaEl.textContent = `Category: ${formatTitleCase(nextBill.category)} · Due: ${nextBill.nextDueDate}${Number(nextBill.estimatedAmountEtb || 0) > 0 ? ` · ${Number(nextBill.estimatedAmountEtb).toLocaleString()} ETB` : ''}`;
+    if (badgeEl) {
+      badgeEl.textContent = isOver ? 'Overdue' : formatTitleCase(nextBill.urgency || 'Upcoming');
+      badgeEl.className = `px-2 py-0.5 rounded border text-[10px] font-bold ${isOver ? 'bg-rose-50 border-rose-200 text-rose-700' : nextBill.urgency === 'URGENT' ? 'bg-orange-50 border-orange-200 text-orange-700' : nextBill.urgency === 'DUE_SOON' ? 'bg-amber-50 border-amber-300 text-amber-800' : 'bg-emerald-50 border-emerald-200 text-emerald-700'}`;
+    }
+  } else if (dEl && hEl && mEl && sEl) {
+    dEl.textContent = '00'; hEl.textContent = '00'; mEl.textContent = '00'; sEl.textContent = '00';
+    if (titleEl) titleEl.textContent = 'No Active Bills Yet';
+    if (metaEl) metaEl.textContent = 'Click Load Default Bills or + Add Reminder to start live countdown timers';
+  }
+
+  // Update per-row live countdown badges
+  document.querySelectorAll('.rem-live-countdown[data-due]').forEach(el => {
+    const diffMs = getDueTargetMsEat(el.dataset.due) - nowMs;
+    const isOver = diffMs < 0;
+    const absSec = Math.floor(Math.abs(diffMs) / 1000);
+    const days = Math.floor(absSec / 86400);
+    const hrs = Math.floor((absSec % 86400) / 3600);
+    const mins = Math.floor((absSec % 3600) / 60);
+    const secs = absSec % 60;
+    el.textContent = isOver
+      ? `Overdue +${pad(days)}d ${pad(hrs)}h ${pad(mins)}m`
+      : `${pad(days)}d ${pad(hrs)}h ${pad(mins)}m ${pad(secs)}s`;
+  });
+}
 
 function startRemindersPolling() {
   if (remindersPollTimer) clearInterval(remindersPollTimer);
@@ -5265,12 +5360,12 @@ function renderRemindersPage() {
           : 'bg-emerald-500';
         const cdText = r.daysRemaining < 0 ? `${Math.abs(r.daysRemaining)}d OVERDUE` : r.daysRemaining === 0 ? 'DUE TODAY' : `${r.daysRemaining} day(s) left`;
         return `<tr class="hover:bg-slate-50 ${r.active === false ? 'opacity-60' : ''}">
-          <td><div class="font-bold text-slate-900">${escapeHtml(r.title)}</div><div class="text-[10px] text-slate-500">${escapeHtml(r.category)}${r.vendorName ? ` · ${escapeHtml(r.vendorName)}` : ''}</div></td>
-          <td class="text-xs"><div><strong>Every ${r.cycleDays}d</strong> ${r.recurring !== false ? '<span class="text-[#0284c7] font-bold">(Auto)</span>' : '<span class="text-slate-400">(1-time)</span>'}</div><div class="text-[10px] text-slate-500">Alerts: ${(r.alertDays || []).join(', ')}d before</div></td>
+          <td><div class="font-bold text-slate-900">${escapeHtml(r.title)}</div><div class="text-[10px] text-slate-500">${escapeHtml(formatTitleCase(r.category))}${r.vendorName ? ` · ${escapeHtml(r.vendorName)}` : ''}</div></td>
+          <td class="text-xs"><div><strong>Every ${r.cycleDays}d</strong> ${r.recurring !== false ? '<span class="text-[#0284c7] font-bold">(Auto)</span>' : '<span class="text-slate-400">(One-Time)</span>'}</div><div class="text-[10px] text-slate-500">Alerts: ${(r.alertDays || []).join(', ')}d Before</div></td>
           <td class="font-mono font-semibold whitespace-nowrap">${escapeHtml(r.nextDueDate)}${r.lastPaidDate ? `<div class="text-[10px] text-slate-400 font-sans">Last: ${escapeHtml(r.lastPaidDate)}</div>` : ''}</td>
-          <td class="min-w-[150px]"><div class="flex justify-between text-[10px] font-bold mb-1"><span>${cdText}</span><span>${r.progressPct}%</span></div><div class="w-full h-1.5 bg-slate-200 rounded-full overflow-hidden"><div class="h-full ${barCls}" style="width:${r.progressPct}%"></div></div></td>
+          <td class="min-w-[175px]"><div class="flex justify-between text-[10px] font-bold mb-1"><span class="font-mono ${r.active === false ? 'text-slate-400' : 'rem-live-countdown text-slate-800'}" ${r.active === false ? '' : `data-due="${escapeHtml(r.nextDueDate)}"`}>${r.active === false ? 'Completed' : cdText}</span><span>${r.progressPct}%</span></div><div class="w-full h-1.5 bg-slate-200 rounded-full overflow-hidden"><div class="h-full ${barCls}" style="width:${r.progressPct}%"></div></div></td>
           <td class="text-right font-bold tabular-nums">${fmt(r.estimatedAmountEtb || 0)}</td>
-          <td class="text-center"><span class="px-2 py-0.5 rounded border text-[10px] font-bold ${badgeCls}">${r.active === false ? 'PAID/DONE' : r.urgency.replace('_', ' ')}</span></td>
+          <td class="text-center"><span class="px-2 py-0.5 rounded border text-[10px] font-bold ${badgeCls}">${r.active === false ? 'Paid / Done' : formatTitleCase(r.urgency)}</span></td>
           <td class="text-right whitespace-nowrap space-x-1.5">
             ${r.active !== false ? `<button type="button" onclick="openMarkReminderPaidModal('${r.id}')" class="px-2.5 py-1 rounded bg-emerald-600 hover:bg-emerald-700 text-white text-[10px] font-bold cursor-pointer">Mark Paid</button>` : ''}
             <button type="button" onclick="openReminderModal('${r.id}')" class="text-[#0284c7] hover:underline font-bold cursor-pointer">Edit</button>
@@ -5279,6 +5374,7 @@ function renderRemindersPage() {
         </tr>`;
       }).join('');
   }
+  startRemindersLiveTimer();
 
   const hHead = document.getElementById('remHistHead');
   const hBody = document.getElementById('remHistBody');
@@ -5724,7 +5820,7 @@ function applyStaffSessionUI() {
     EMPLOYEE: ['nav-my-portal', 'nav-chat'],
     RECEPTION: ['nav-dashboard', 'nav-my-portal', 'nav-chat', 'nav-rec-overview', 'nav-rec-new', 'nav-rec-files'],
     OPERATIONS: ['nav-dashboard', 'nav-my-portal', 'nav-chat', 'nav-jobs', 'nav-newjob', 'nav-shipment', 'nav-cockpit', 'nav-dj', 'nav-tax'],
-    HR: ['nav-dashboard', 'nav-my-portal', 'nav-chat', 'nav-hr-overview', 'nav-hr-employees', 'nav-hr-contracts', 'nav-hr-grades', 'nav-hr-allowances', 'nav-hr-departments', 'nav-hr-attendance', 'nav-hr-overtime', 'nav-hr-absences', 'nav-hr-leave', 'nav-hr-payroll-batch', 'nav-reminders'],
+    HR: ['nav-dashboard', 'nav-my-portal', 'nav-chat', 'nav-hr-overview', 'nav-hr-employees', 'nav-hr-contracts', 'nav-hr-grades', 'nav-hr-allowances', 'nav-hr-departments', 'nav-hr-roles', 'nav-hr-attendance', 'nav-hr-overtime', 'nav-hr-absences', 'nav-hr-leave', 'nav-hr-payroll-batch', 'nav-reminders'],
     FINANCE: ['nav-dashboard', 'nav-my-portal', 'nav-chat', 'nav-finance-overview', 'nav-finance-desk', 'nav-hr-payroll-batch', 'nav-pettycash', 'nav-cpo', 'nav-clients', 'nav-invoices', 'nav-reminders'],
     TRANSPORT: ['nav-dashboard', 'nav-my-portal', 'nav-chat', 'nav-transport-overview', 'nav-transport', 'nav-newtransport'],
     DJIBOUTI: ['nav-dashboard', 'nav-my-portal', 'nav-chat', 'nav-dj', 'nav-shipment', 'nav-transport-overview', 'nav-transport', 'nav-newtransport']
@@ -6221,11 +6317,44 @@ async function loadRolesView() {
       systemRolesList = systemRolesData;
       systemUsersData = data.users || [];
       renderRolesTable();
+      renderHrRolesDefinitionsTable();
       applyStaffSessionUI();
     }
   } catch (err) {
     console.error('Failed to load roles:', err);
   }
+}
+
+async function loadHrRolesView() {
+  await loadRolesView();
+}
+
+function renderHrRolesDefinitionsTable() {
+  const head = document.getElementById('hrRolesDefHead');
+  const body = document.getElementById('hrRolesDefBody');
+  const total = systemRolesData.length;
+  const sysCnt = systemRolesData.filter(r => r.isSystem).length;
+  const custCnt = systemRolesData.filter(r => !r.isSystem).length;
+  if (document.getElementById('hrRoleKpiTotal')) document.getElementById('hrRoleKpiTotal').textContent = total;
+  if (document.getElementById('hrRoleKpiSystem')) document.getElementById('hrRoleKpiSystem').textContent = sysCnt;
+  if (document.getElementById('hrRoleKpiCustom')) document.getElementById('hrRoleKpiCustom').textContent = custCnt;
+
+  if (!head || !body) return;
+  head.innerHTML = `<tr><th>Role Code</th><th>Display Name</th><th>Type</th><th class="text-center">Modules Allowed</th><th class="text-right">Actions</th></tr>`;
+  body.innerHTML = systemRolesData.length === 0
+    ? `<tr><td colspan="5" class="py-8 text-center text-slate-400">No roles configured.</td></tr>`
+    : systemRolesData.map(r => {
+      const modCount = r.permissions === null ? 'All Modules' : `${(r.permissions || []).length} Module(s)`;
+      return `<tr class="hover:bg-slate-50">
+        <td class="font-mono font-bold text-[#0284c7]">${escapeHtml(r.code)}</td>
+        <td class="font-bold text-slate-900">${escapeHtml(formatTitleCase(r.name || r.code))}</td>
+        <td>${r.isSystem ? '<span class="px-2 py-0.5 rounded border border-sky-200 bg-sky-50 text-[#0284c7] text-[10px] font-bold">System Role</span>' : '<span class="px-2 py-0.5 rounded border border-emerald-200 bg-emerald-50 text-emerald-700 text-[10px] font-bold">Custom Role</span>'}</td>
+        <td class="text-center font-semibold text-slate-700">${modCount}</td>
+        <td class="text-right whitespace-nowrap space-x-2">
+          ${r.isSystem ? '<span class="text-slate-400 text-[10px] font-semibold">Locked</span>' : `<button type="button" onclick="editCustomRole('${escapeHtml(r.code)}')" class="text-[#0284c7] hover:underline font-bold cursor-pointer">Edit</button><button type="button" onclick="deleteCustomRole('${escapeHtml(r.code)}')" class="text-rose-500 hover:underline font-bold cursor-pointer">Delete</button>`}
+        </td>
+      </tr>`;
+    }).join('');
 }
 
 function renderRolesTable() {
@@ -6245,58 +6374,85 @@ function renderRolesTable() {
     return;
   }
 
-  const rolePillStyles = {
-    ADMIN: 'bg-emerald-100 text-emerald-800 border-emerald-200',
-    RECEPTION: 'bg-sky-100 text-sky-800 border-sky-200',
-    OPERATIONS: 'bg-indigo-100 text-indigo-800 border-indigo-200',
-    HR: 'bg-amber-100 text-amber-800 border-amber-200',
-    FINANCE: 'bg-teal-100 text-teal-800 border-teal-200',
-    TRANSPORT: 'bg-rose-100 text-rose-800 border-rose-200',
-    DJIBOUTI: 'bg-sky-100 text-sky-800 border-sky-200'
-  };
-
   const roleDescMap = {
-    ADMIN: 'Full Access (Director / Admin)',
-    RECEPTION: 'Reception Desk & 10 Docs Only',
-    OPERATIONS: 'Blue Job Files & Clearing Only',
-    HR: 'Workforce, Employees & Payroll Only',
-    FINANCE: 'Petty Cash, CPO & Invoices Only',
-    TRANSPORT: 'Inland Fleet & Truck Dispatches Only',
-    DJIBOUTI: 'Djibouti Port & Inland Fleet Only'
+    ADMIN: 'Full System Access',
+    RECEPTION: 'Reception Desk & Docs',
+    OPERATIONS: 'Job Files & Clearing',
+    HR: 'Workforce, Roles & Payroll',
+    FINANCE: 'Treasury, CPO & Invoices',
+    TRANSPORT: 'Inland Fleet & Waybills',
+    DJIBOUTI: 'Djibouti Port & Fleet',
+    EMPLOYEE: 'My Portal & Staff Chat'
   };
 
   tbody.innerHTML = systemUsersData.map(u => {
     const roleCode = (u.role || 'ADMIN').toUpperCase();
-    const style = rolePillStyles[roleCode] || 'bg-slate-100 text-slate-800 border-slate-200';
-    const pagesDesc = roleDescMap[roleCode] || 'Custom Permission Access';
+    const roleObj = systemRolesData.find(r => r.code === roleCode);
+    const pagesDesc = roleDescMap[roleCode] || (roleObj && Array.isArray(roleObj.permissions) ? `${roleObj.permissions.length} Custom Module(s)` : 'Custom Access');
 
     return `
-      <tr class="hover:bg-slate-50 transition border-b border-slate-100">
-        <td class="py-3 px-3 font-bold text-slate-900 text-xs">
+      <tr class="hover:bg-slate-50 transition">
+        <td class="font-bold text-slate-900">
           ${escapeHtml(u.displayName || u.username)}
+          ${u.employeeId ? '<span class="ml-1.5 px-1.5 py-0.5 rounded bg-emerald-50 border border-emerald-200 text-emerald-700 text-[9.5px] font-bold">HR Linked</span>' : ''}
         </td>
-        <td class="py-3 px-3 font-mono font-bold text-sky-700 text-xs">
-          ${escapeHtml(u.username)}
-        </td>
-        <td class="py-3 px-3">
-          <span class="px-2.5 py-0.5 rounded-md font-bold text-[10px] border ${style}">
-            ${roleCode}
-          </span>
-        </td>
-        <td class="py-3 px-3 text-center text-xs font-medium text-slate-600">
-          ${pagesDesc}
-        </td>
-        <td class="py-3 px-3 text-right">
-          <button onclick="openResetPasswordModal('${u.username}')" class="px-2.5 py-1 rounded bg-amber-50 hover:bg-amber-100 text-amber-800 font-bold text-[11px] border border-amber-300 transition cursor-pointer flex items-center gap-1 ml-auto">
-            <i data-lucide="key-round" class="w-3.5 h-3.5"></i>
-            <span>Reset Password</span>
-          </button>
+        <td class="font-mono font-bold text-[#0284c7]">${escapeHtml(u.username)}</td>
+        <td><span class="px-2.5 py-0.5 rounded border border-sky-200 bg-sky-50 text-[#0284c7] font-bold text-[10px]">${escapeHtml(formatTitleCase(roleCode))}</span></td>
+        <td class="text-center text-slate-600 font-medium">${escapeHtml(pagesDesc)}</td>
+        <td class="text-right whitespace-nowrap space-x-1.5">
+          <button type="button" onclick="openChangeUserRoleModal('${escapeHtml(u.username)}')" class="px-2.5 py-1 rounded border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 font-bold text-[10.5px] cursor-pointer">Change Role</button>
+          <button type="button" onclick="openResetPasswordModal('${escapeHtml(u.username)}')" class="px-2.5 py-1 rounded bg-amber-50 hover:bg-amber-100 text-amber-800 font-bold text-[10.5px] border border-amber-300 cursor-pointer">Reset Password</button>
         </td>
       </tr>
     `;
   }).join('');
 
   refreshIcons();
+}
+
+function openChangeUserRoleModal(username) {
+  const user = systemUsersData.find(u => u.username.toLowerCase() === username.toLowerCase());
+  if (!user) return;
+  const opts = systemRolesData.map(r => `<option value="${escapeHtml(r.code)}" ${(user.role || '').toUpperCase() === r.code ? 'selected' : ''}>${escapeHtml(formatTitleCase(r.name || r.code))} (${escapeHtml(r.code)})</option>`).join('');
+  const modal = ensureDehabOverlayModal();
+  modal.innerHTML = `
+    <div class="bg-white rounded-xl shadow-2xl w-full max-w-md border border-slate-200 overflow-hidden">
+      <div class="px-5 py-4 bg-slate-50 border-b border-slate-200 flex items-center justify-between">
+        <div>
+          <h3 class="text-sm font-extrabold text-slate-900">Change Staff Role</h3>
+          <p class="text-[11px] text-slate-500">${escapeHtml(user.displayName || user.username)} (@${escapeHtml(user.username)})</p>
+        </div>
+        <button type="button" onclick="document.getElementById('dehabProfileBadgeModal').classList.add('hidden')" class="text-slate-400 hover:text-slate-700 font-bold text-lg cursor-pointer">&times;</button>
+      </div>
+      <div class="p-5 space-y-3 text-xs">
+        <div>
+          <label class="block font-bold mb-1">Assign Role</label>
+          <select id="chgUserRoleSelect" class="w-full border border-slate-300 rounded-lg px-3 py-2 bg-white font-semibold">${opts}</select>
+        </div>
+        <div class="flex justify-end gap-2 pt-2">
+          <button type="button" onclick="document.getElementById('dehabProfileBadgeModal').classList.add('hidden')" class="px-4 py-2 rounded-lg border border-slate-300 font-bold text-slate-700 cursor-pointer">Cancel</button>
+          <button type="button" onclick="submitChangeUserRole('${escapeHtml(user.username)}')" class="px-4 py-2 rounded-lg bg-[#0284c7] hover:bg-[#0369a1] text-white font-bold cursor-pointer">Save Role</button>
+        </div>
+      </div>
+    </div>`;
+  modal.classList.remove('hidden');
+}
+
+async function submitChangeUserRole(username) {
+  const role = document.getElementById('chgUserRoleSelect')?.value;
+  if (!role) return;
+  try {
+    const res = await fetch(`/api/admin/users/${encodeURIComponent(username)}/role`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ role })
+    });
+    const data = await res.json();
+    if (!res.ok) return alert(data.error || 'Failed to update role');
+    document.getElementById('dehabProfileBadgeModal').classList.add('hidden');
+    showToast(`✅ Role updated to ${formatTitleCase(role)} for @${username}`, 'success');
+    await loadRolesView();
+  } catch (err) { alert('Error: ' + err.message); }
 }
 
 function openResetPasswordModal(username) {

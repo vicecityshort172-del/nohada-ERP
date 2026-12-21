@@ -17,7 +17,7 @@ function getRoles(req, res) {
   res.json({
     success: true,
     roles,
-    users: users.map(u => ({ username: u.username, displayName: u.displayName, role: u.role }))
+    users: users.map(u => ({ username: u.username, displayName: u.displayName, role: u.role, employeeId: u.employeeId || '' }))
   });
 }
 
@@ -686,12 +686,35 @@ function bulkImport(req, res) {
   res.json({ success: true, importedCount, skippedCount });
 }
 
+function updateUserRole(req, res) {
+  const db = readDB();
+  if (!Array.isArray(db.users) || db.users.length === 0) {
+    db.users = [...DEFAULT_STAFF_USERS];
+  }
+  const usernameParam = (req.params.username || '').toLowerCase().trim();
+  const newRole = String(req.body?.role || '').toUpperCase().trim();
+  if (!newRole) return res.status(400).json({ error: 'Role code is required.' });
+
+  const user = db.users.find(u => (u.username || '').toLowerCase() === usernameParam);
+  if (!user) return res.status(404).json({ error: 'Staff user not found.' });
+  user.role = newRole;
+
+  if (db.hr && Array.isArray(db.hr.employees)) {
+    const emp = db.hr.employees.find(e => (user.employeeId && e.id === user.employeeId) || (e.username || '').toLowerCase() === usernameParam);
+    if (emp) emp.loginRole = newRole;
+  }
+
+  writeDB(db);
+  res.json({ success: true, user: { username: user.username, displayName: user.displayName, role: user.role, employeeId: user.employeeId || '' } });
+}
+
 module.exports = {
   getRoles,
   saveRole,
   deleteRole,
   createUser,
   resetUserPassword,
+  updateUserRole,
   getReports,
   bulkImport
 };
