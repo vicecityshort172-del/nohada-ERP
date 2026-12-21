@@ -440,7 +440,7 @@ function createJob(req, res) {
   }
   const resolvedDivision = division || (generatedRef.toUpperCase().startsWith('HALAL') ? 'HALAL' : 'ABM');
 
-  const resolvedStaff = Array.isArray(assignedStaff) ? assignedStaff.join(', ') : (assignedStaff || 'Imran (0911525317)');
+  const resolvedStaff = Array.isArray(assignedStaff) ? assignedStaff.join(', ') : (assignedStaff || '');
   const resolvedMode = modeOfOperation || modeOperation || 'Unimodal';
   const resolvedClientName = clientName || consigneeName;
   const resolvedDjAgent = djAgent || 'Alpha';
@@ -458,12 +458,12 @@ function createJob(req, res) {
     consignee: {
       name: consigneeName,
       clientName: resolvedClientName,
-      tin: consigneeTin || 'Pending TIN',
+      tin: consigneeTin || '',
       phone: consigneePhone || '',
-      address: consigneeAddress || 'Addis Ababa',
+      address: consigneeAddress || '',
       customerRep: customerName || consigneeRep || consigneeName
     },
-    declarantName: declarantName || 'ABEMHUT TRADING PLC',
+    declarantName: declarantName || '',
     exporterName: exporterName || '',
     assignedStaff: resolvedStaff,
     modeOfOperation: resolvedMode,
@@ -473,18 +473,18 @@ function createJob(req, res) {
     blNumber: safeBlNumber,
     permitNo: permitNo || '',
     containerOpeningNo: containerOpeningNo || '',
-    mark: mark || 'CY/TO CY',
-    shippingLine: shippingLine || 'CMA CGM',
+    mark: mark || '',
+    shippingLine: shippingLine || '',
     vesselName: vesselName || '',
     voyageNumber: voyageNumber || '',
-    originPort: 'Nansha Pt (China)',
-    destinationPort: portNames[resolvedPort] || 'Mojo Dry Port',
-    deliveryTerms: deliveryTerms || 'FOB',
-    cargoDescription: cargoDescription || 'General Commercial Cargo',
-    packageQty: Number(packageQty) || 100,
-    packageType: 'Packages (PK)',
+    originPort: '',
+    destinationPort: portNames[resolvedPort] || '',
+    deliveryTerms: deliveryTerms || '',
+    cargoDescription: cargoDescription || '',
+    packageQty: Number(packageQty) || 0,
+    packageType: '',
     grossWeightKg: Number(grossWeightKg) || 0,
-    tareWeightKg: 2180,
+    tareWeightKg: 0,
     cbm: Number(cbm) || 0,
     containerNumber: primaryContainer.containerNumber,
     containerType: primaryContainer.containerType,
@@ -523,16 +523,16 @@ function createJob(req, res) {
     deposits: initialDeposits,
     expenses: [],
     documents: [
-      { code: '001', name: 'Import Licence', ref: 'Verified in eCMS', date: new Date().toISOString().split('T')[0], status: 'verified' },
-      { code: '004', name: 'Commercial Invoice', ref: 'INV-' + blNumber, date: new Date().toISOString().split('T')[0], status: 'verified' },
-      { code: '005', name: 'Packing List', ref: 'PL-' + blNumber, date: new Date().toISOString().split('T')[0], status: 'verified' },
-      { code: '006', name: 'Bill of Lading', ref: blNumber, date: new Date().toISOString().split('T')[0], status: 'verified' },
-      { code: '007', name: 'Certificate of Origin', ref: 'CO-CN', date: new Date().toISOString().split('T')[0], status: 'verified' },
-      { code: '008', name: 'Bank Permit / Debit Advice', ref: permitNo || 'BP-PENDING', date: permitNo ? new Date().toISOString().split('T')[0] : null, status: permitNo ? 'verified' : 'missing' },
-      { code: '034', name: 'Insurance Cost Voucher', ref: 'INS-PENDING', date: null, status: 'missing' },
-      { code: 'DEC', name: 'Customs Assessment Notice', ref: 'Assessment Pending', date: null, status: 'missing' },
-      { code: 'GRN', name: 'Guarantee Letter for Empty Return', ref: 'Pending Approval', date: null, status: 'missing' },
-      { code: 'INT', name: 'Empty Container Interchange Receipt', ref: 'Pending Return', date: null, status: 'missing' }
+      { code: '001', name: 'Import Licence', ref: '', date: null, status: 'pending' },
+      { code: '004', name: 'Commercial Invoice', ref: '', date: null, status: 'pending' },
+      { code: '005', name: 'Packing List', ref: '', date: null, status: 'pending' },
+      { code: '006', name: 'Bill of Lading', ref: blNumber || '', date: null, status: 'pending' },
+      { code: '007', name: 'Certificate of Origin', ref: '', date: null, status: 'pending' },
+      { code: '008', name: 'Bank Permit / Debit Advice', ref: permitNo || '', date: null, status: 'pending' },
+      { code: '034', name: 'Insurance Cost Voucher', ref: '', date: null, status: 'pending' },
+      { code: 'DEC', name: 'Customs Assessment Notice', ref: '', date: null, status: 'pending' },
+      { code: 'GRN', name: 'Guarantee Letter for Empty Return', ref: '', date: null, status: 'pending' },
+      { code: 'INT', name: 'Empty Container Interchange Receipt', ref: '', date: null, status: 'pending' }
     ]
   };
 
@@ -714,7 +714,7 @@ function saveDjCosts(req, res) {
       blNumber: ni.blNumber || '',
       containerNo: ni.containerNo || '',
       description: ni.description || '',
-      freightForwarder: ni.freightForwarder || 'ABEMHUT CUSTOMS',
+      freightForwarder: ni.freightForwarder || '',
       shipper: ni.shipper || '',
       reference: ni.reference || '',
       operationNo: ni.operationNo || '',
@@ -724,8 +724,8 @@ function saveDjCosts(req, res) {
       status: ni.status || 'OPEN',
       remarks: ni.remarks || '',
       djfRate: Number(ni.djfRate) || 175,
-      accountNo: ni.accountNo || '1003552120',
-      bankName: ni.bankName || 'CAC Bank',
+      accountNo: ni.accountNo || '',
+      bankName: ni.bankName || '',
       items,
       subTotal1: Number(subTotal1.toFixed(2)),
       subTotal2: Number(subTotal2.toFixed(2)),

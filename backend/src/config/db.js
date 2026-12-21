@@ -160,6 +160,26 @@ async function initPostgres() {
     const KNOWN_DEMO_REC_NAMES = ['Abebe Bikila', 'Selamawit Kebede'];
     const KNOWN_DEMO_CHAT_IDS = ['msg-1', 'msg-2', 'msg-3'];
     const KNOWN_DEMO_ALERT_IDS = ['alert-1'];
+    const KNOWN_DEMO_REM_PREFIXES = ['rem-elec-', 'rem-rent-', 'rem-wifi-', 'rem-sal-'];
+    const KNOWN_DEMO_REM_NOTES = [
+      'Monthly office electricity bill reminder',
+      'Monthly office rent payment reminder',
+      'Monthly office broadband internet bill',
+      'Monthly payroll run & salary transfer reminder'
+    ];
+    const KNOWN_DEMO_GRADE_IDS = ['grd-1', 'grd-2', 'grd-3', 'grd-4', 'grd-5'];
+    const KNOWN_DEMO_GRADE_TITLES = [
+      'Director / Operations Manager',
+      'Director / Department Head',
+      'Senior Customs Declarant / Accountant',
+      'Senior Officer / Team Lead',
+      'Clearing / Transit Officer',
+      'Clearing / Operations Officer',
+      'Field / Port Commission Worker & Driver',
+      'Junior / Admin Staff',
+      'Field / Commission Agent'
+    ];
+    const KNOWN_DEMO_ALLOW_IDS = ['alw-1', 'alw-2', 'alw-3'];
 
     function stripKnownDemoData(state) {
       if (!state || typeof state !== 'object') return false;
@@ -191,6 +211,34 @@ async function initPostgres() {
         const nextAlerts = state.demurrageAlerts.filter(a => !KNOWN_DEMO_ALERT_IDS.includes(a.id));
         if (nextAlerts.length !== state.demurrageAlerts.length) {
           state.demurrageAlerts = nextAlerts;
+          changed = true;
+        }
+      }
+      if (Array.isArray(state.reminders)) {
+        const nextRem = state.reminders.filter(r => {
+          const id = String(r.id || '');
+          const isSeedId = KNOWN_DEMO_REM_PREFIXES.some(p => id.startsWith(p));
+          const isSeedNote = KNOWN_DEMO_REM_NOTES.includes(String(r.notes || '').trim());
+          return !(isSeedId || isSeedNote);
+        });
+        if (nextRem.length !== state.reminders.length) {
+          state.reminders = nextRem;
+          changed = true;
+        }
+      }
+      if (state.hr && Array.isArray(state.hr.grades)) {
+        const nextGrades = state.hr.grades.filter(g =>
+          !(KNOWN_DEMO_GRADE_IDS.includes(g.id) && KNOWN_DEMO_GRADE_TITLES.includes(String(g.title || '').trim()))
+        );
+        if (nextGrades.length !== state.hr.grades.length) {
+          state.hr.grades = nextGrades;
+          changed = true;
+        }
+      }
+      if (state.hr && Array.isArray(state.hr.allowances)) {
+        const nextAllow = state.hr.allowances.filter(a => !KNOWN_DEMO_ALLOW_IDS.includes(a.id));
+        if (nextAllow.length !== state.hr.allowances.length) {
+          state.hr.allowances = nextAllow;
           changed = true;
         }
       }

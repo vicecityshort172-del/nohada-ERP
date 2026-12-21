@@ -2527,16 +2527,7 @@ function openPrintStatementModal() {
   const expenses = job.expenses || [];
   if (expenses.length === 0) {
     const tr = document.createElement('tr');
-    tr.innerHTML = `
-      <td class="text-center">1</td>
-      <td>Initial Port Terminal & Transit Processing Fee</td>
-      <td class="text-center">Job</td>
-      <td class="text-center">1</td>
-      <td class="receipt-money-cell">0</td>
-      <td class="text-center font-mono">00</td>
-      <td class="receipt-money-cell">0</td>
-      <td class="text-center font-mono">00</td>
-    `;
+    tr.innerHTML = `<td colspan="8" class="text-center text-slate-400 py-3">No operational expenses recorded yet.</td>`;
     tbody.appendChild(tr);
   } else {
     expenses.forEach((exp, idx) => {
@@ -5473,7 +5464,7 @@ function updateRemindersLiveTimers() {
   } else if (dEl && hEl && mEl && sEl) {
     dEl.textContent = '00'; hEl.textContent = '00'; mEl.textContent = '00'; sEl.textContent = '00';
     if (titleEl) titleEl.textContent = 'No Active Bills Yet';
-    if (metaEl) metaEl.textContent = 'Click Load Default Bills or + Add Reminder to start live countdown timers';
+    if (metaEl) metaEl.textContent = 'Click + Add Reminder to start live countdown timers';
   }
 
   // Update per-row live countdown badges
@@ -5657,7 +5648,7 @@ function renderRemindersPage() {
       <th>Bill / Category</th><th>Cycle &amp; Alert Days</th><th>Next Due Date</th><th>Countdown / Progress</th><th class="text-right">Est. Amount (ETB)</th><th class="text-center">Status</th><th class="text-right">Actions</th>
     </tr>`;
     body.innerHTML = list.length === 0
-      ? `<tr><td colspan="7" class="py-8 text-center text-slate-400">No reminders found. Click <strong>Load Default Bills</strong> (Electricity, Rent, Wi-Fi, Salary) or <strong>+ Add Reminder</strong>.</td></tr>`
+      ? `<tr><td colspan="7" class="py-8 text-center text-slate-400">No active bill reminders yet. Click <strong>+ Add Reminder</strong> to add one.</td></tr>`
       : list.map(r => {
         const badgeCls = (r.urgency === 'OVERDUE' || r.urgency === 'DUE_TODAY') ? 'bg-rose-50 border-rose-200 text-rose-700'
           : r.urgency === 'URGENT' ? 'bg-orange-50 border-orange-200 text-orange-700'
@@ -5920,12 +5911,7 @@ function openAddEmployeeModal() {
 
   const deptSelect = document.getElementById('empFormDepartment');
   if (deptSelect) {
-    const depts = cachedHrData.departments || [
-      { id: 'dept-1', name: 'Operations & Customs Clearing' },
-      { id: 'dept-2', name: 'Finance & Treasury' },
-      { id: 'dept-3', name: 'Inland Transport & Logistics' },
-      { id: 'dept-4', name: 'Reception & Customer Service' }
-    ];
+    const depts = cachedHrData.departments || [];
     deptSelect.innerHTML = depts.map(d => `<option value="${d.id || d.name}">${d.name}</option>`).join('');
   }
 
@@ -6918,13 +6904,6 @@ async function saveStaffUser() {
   }
 }
 
-function fillGateLogin(u, p) {
-  document.getElementById('gateUsernameInput').value = u;
-  document.getElementById('gatePasswordInput').value = p;
-  const errEl = document.getElementById('gateLoginError');
-  if (errEl) errEl.classList.add('hidden');
-}
-
 function toggleGatePassword() {
   const inp = document.getElementById('gatePasswordInput');
   if (!inp) return;
@@ -7058,11 +7037,6 @@ function openLoginModal() {
   document.getElementById('loginPasswordInput').value = '';
   document.getElementById('modalStaffLogin').classList.remove('hidden');
   refreshIcons();
-}
-
-function fillDemoLogin(u, p) {
-  document.getElementById('loginUsernameInput').value = u;
-  document.getElementById('loginPasswordInput').value = p;
 }
 
 async function submitStaffLogin() {
